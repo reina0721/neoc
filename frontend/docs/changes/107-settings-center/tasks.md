@@ -40,7 +40,7 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
 - [ ] `SET-002-004`（其余）density/fontScale/contentWidth/contrast 语义的 schema 源 + token
       增补与 Host 装配消费（跟进 SET-003/004 展示策略）→ `codegen:design` + fresh。
 - [x] `SET-002-005`（列显隐/顺序分片）插件层列设置：`page-archetypes/stores/
-  column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
+column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
       按 pageId 存 visibleOrder；normalize 过滤已退役列 + workstream 标识列强制首位 +
       **保存序缺失列 = 显式隐藏不补回**）+ resource-list"列设置"对话框（CheckboxField
       显隐 + 键盘可操作 ←/→ 前移后移，标识列锁定；**rememberColumnLayout 门控**：
@@ -48,8 +48,13 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       即存）。证据：column-layout.test.ts 4 tests（normalize 过滤/退役/缺省隐藏/
       持久化/rehydrate 落地）+ column-settings.spec.ts e2e 2 passed（隐藏状态列立即
       消失；重载后仍隐藏）；architecture 421 files + reference/visual/page-size
-      19 e2e 全过。**剩余**：ui-adapter DataTable ResizableContainer/ColumnResizer
-      列宽封装 + /ui-elements Showcase 同步 + rememberSort 消费。
+      19 e2e 全过。**排序记忆落地**：per-page 记录增 `sort` 字段（与 visibleOrder
+      合并持久化，互不覆盖）；resource-list 订阅 rememberSort（默认关）——排序
+      变化即存、进入页面恢复。证据：remember-sort.spec.ts e2e 2 passed（默认关
+      重载回默认；开：工作流升序重载保持）；architecture 422 files + column-
+      settings/reference 10 e2e 全过。
+      **剩余**：ui-adapter DataTable ResizableContainer/ColumnResizer 列宽封装 +
+      /ui-elements Showcase 同步（HeroUI v3.2.4 无 resizable 导出，见下条）。
 - [ ] `SET-002-005`（剩余）DataTable 列宽 Resizable：**HeroUI v3.2.4 安装面无
       `./resizable` 子路径导出**（`@heroui/react` exports 仅 table/styles 等；无
       ResizableContainer/ColumnResizer 可用）——列宽能力依赖未来 HeroUI resizable
@@ -485,7 +490,7 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
 - [ ] `SET-008-006` 工程门禁：codegen:plugins:check + codegen:design:check fresh、全部旧符号
       引用检查、`pnpm check` 全绿。
 - [x] `SET-008-007` 审阅完整 Diff；Conventional Commit：`be87704c feat(settings): add
-  independent settings center with real preference consumers`（163 变更路径全部
+independent settings center with real preference consumers`（163 变更路径全部
       收敛，无推送）；提交前最后验证：foundation/architecture 418/dependency/
       codegen×2/docs gates 全绿 + apps/web 24 测试文件通过；全套 e2e 149/149（本轮
       早前快照）。commit 后工作区 clean。

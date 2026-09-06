@@ -13,6 +13,8 @@ import { createPersistStore, createLocalStorage } from '@community-go/state-foun
 type PageColumnLayout = {
   /** 当前可见列的显示顺序（其余 = 隐藏；不含已退役 id）。 */
   visibleOrder: readonly string[];
+  /** 排序记忆（数据展示 → rememberSort；缺省 = 页面默认排序）。 */
+  sort?: Readonly<{ columnId: string; direction: 'ascending' | 'descending' }>;
 };
 
 export type ColumnLayoutState = {

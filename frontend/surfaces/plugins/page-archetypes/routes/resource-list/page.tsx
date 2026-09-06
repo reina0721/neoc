@@ -321,8 +321,10 @@ export default function ReferenceWorkspacePage() {
   const persistColumnLayout = (order: readonly string[]) => {
     setVisibleOrder(order);
     if (rememberColumnLayout) {
+      const prior = useColumnLayoutStore.getState().layouts['page-archetypes.resource-list'];
       useColumnLayoutStore.getState().saveLayout('page-archetypes.resource-list', {
         visibleOrder: order,
+        ...(prior?.sort ? { sort: prior.sort } : {}),
       });
     }
   };
@@ -339,6 +341,26 @@ export default function ReferenceWorkspacePage() {
     persistColumnLayout(next);
   };
   const [columnSettingsOpen, setColumnSettingsOpen] = useState(false);
+
+  // 排序记忆（数据展示 → rememberSort，默认关）：页码排序状态变化即存（与列布局
+  // 同一 per-page 记录合并），进入页面恢复。
+  const rememberSort = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.rememberSort,
+    () => preferencesPort.getSnapshot().dataDisplay.rememberSort,
+  );
+  const persistSort = (nextSort: typeof sort) => {
+    useColumnLayoutStore.getState().saveLayout('page-archetypes.resource-list', {
+      visibleOrder: orderedIds,
+      ...(nextSort ? { sort: nextSort } : {}),
+    });
+  };
+  useEffect(() => {
+    if (!rememberSort) return;
+    rehydrateStore(useColumnLayoutStore);
+    if (savedLayout?.sort) setSort(savedLayout.sort);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rememberSort, savedLayout]);
   const visibleRecords = sceneMode === 'empty' ? [] : sortedRecords;
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -903,6 +925,7 @@ export default function ReferenceWorkspacePage() {
                     ...sort,
                     onSortChange: (columnId, direction) => {
                       setSort({ columnId, direction });
+                      if (rememberSort) persistSort({ columnId, direction });
                       setPage(1);
                     },
                   }}
