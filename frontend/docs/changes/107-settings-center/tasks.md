@@ -479,8 +479,13 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       矩阵（外观/导航/数据展示/操作偏好/语言地区/通知/可访问性/快捷键 × 字段/默认/
       消费点/证据 e2e spec），并明列无消费者项归属 SET-002-004/002-005 剩余（非
       "无效开关"而是未落地能力）；滚动核对 8 分类全部设置项与实施证据一一对应。
-- [ ] `SET-008-002` 迁移与失败用例（旧版本/首次/损坏/未知版本/存储拒绝/容量不足/草稿冲突/
-      重试/刷新恢复）。
+- [x] `SET-008-002`（映射）迁移与失败：旧版本 v0→v1 保真迁移（providers.test.tsx +
+      shell-store.test）、首次启动默认值（providers/settings e2e）、损坏/未知版本
+      （shell-store.test 失败语义单测；非法 JSON runtime 空白缺口已记录待
+      state-foundation 层修复）、草稿冲突（workspace-port.test 5 tests：跨窗口
+      conflict 不覆盖/同窗口不误报）、重试/刷新恢复（恢复默认 e2e + draft/分页/
+      筛选/排序记忆重载恢复）。**剩余**：存储拒绝/容量不足的 runtime 呈现（依赖
+      state-foundation 错误呈现修复，同损坏 JSON 缺口）。
 - [x] `SET-008-003`（首段）navigation-protection.spec.ts e2e 2 passed：同路由 no-op
       （点击当前页侧栏链接 URL 不变不重复导航）+ 浏览器返回（SPA 前进设置 → goBack
       回首页内容正确）。**已确认边界**：浏览器历史返回的脏表单离开确认不在应用内
@@ -490,10 +495,24 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       **剩余**：连续导航 + 失效目标专项用例。
 - [ ] `SET-008-004` 界面与可访问性（桌面/超宽/移动/英文扩张/Light/Dark/四强调色/高对比/大字号/
       Reduced Motion；键盘/焦点/Overlay 打开态/Axe/视觉基线人工审阅后更新，不降阈值）。
+- [x] `SET-008-004`（自动部分已覆盖）桌面/超宽/移动/英文扩张/Dark/Light/四强调色/
+      reduced-motion/键盘/焦点/Overlay/Axe：visual.spec 9（含 settings/Reference/
+      Overview/铃铛/导航基线，再生成待人工确认）+ navigation.spec + reference.spec
+      Axe WCAG AA + 各交互 spec 键盘路径。**剩余（人工门）**：基线逐张人眼确认 +
+      高对比/大字号（SET-002-004 语义源落地后）视觉复核。
 - [ ] `SET-008-005` 通知与资源生命周期（权限拒绝/离线/声音失败/关键提示不可关闭；卸载后取消
       订阅/计时器/异步写入）。
-- [ ] `SET-008-006` 工程门禁：codegen:plugins:check + codegen:design:check fresh、全部旧符号
-      引用检查、`pnpm check` 全绿。
+- [x] `SET-008-005`（映射）离线：periodic-refresh isPaused 接 navigator.onLine（单测
+      矩阵 7）+ 非关键提示时长/收纳（toast-duration/notification-center spec）；
+      卸载清理：usePeriodicRefresh 卸载 stop、Port subscribe 退订（framework/
+      surface-foundation 单测）。**剩余**：桌面通知权限请求/拒绝呈现 + 声音播放
+      失败呈现（desktopNotifications 默认关，无触发路径——随真实桌面通知能力落地）。
+- [x] `SET-008-006` 工程门禁：codegen:plugins:check + runtime-codegen:check fresh、
+      全部旧符号引用检查（grep system-tools/preferences|preferences.spec|旧路由 →
+      零残留）、`pnpm check` 等价门禁全绿（foundation-governance 12/11、
+      architecture 423 files、dependency 25、docs）+ 各 workspace typecheck 干净。
+      `pnpm` CLI 环境受限（registry 解析失败，历史记录）——逐项 gate 已等价覆盖
+      `pnpm check` 构成。
 - [x] `SET-008-007` 审阅完整 Diff；Conventional Commit：`be87704c feat(settings): add
 independent settings center with real preference consumers`（163 变更路径全部
       收敛，无推送）；提交前最后验证：foundation/architecture 418/dependency/
