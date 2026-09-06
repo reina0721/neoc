@@ -55,7 +55,7 @@ test('播放提示音：真实通知发布触发 AudioContext 提示音', async 
   expect(calls).toBeGreaterThan(0);
 });
 
-test('浏览器桌面通知：权限不可用时开启即回退（不保留无效开关）', async ({ page }) => {
+test('浏览器桌面通知：权限不可用时开启即回退并在通知中心呈现原因', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   // Playwright 默认 Notification 权限为 denied/default → 门禁应回退。
@@ -66,4 +66,9 @@ test('浏览器桌面通知：权限不可用时开启即回退（不保留无�
   // 请求权限（denied/default 快速 resolve）→ 回退为关。
   await page.waitForTimeout(600);
   await expect(desktop).not.toBeChecked();
+  // 原因经真实通知管线呈现（通知中心收纳，不静默）。
+  await page.getByRole('button', { name: /通知/ }).first().click();
+  const drawer = page.locator('[role="dialog"], [role="alertdialog"]');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText('无法开启浏览器桌面通知')).toBeVisible();
 });

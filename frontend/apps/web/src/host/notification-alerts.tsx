@@ -13,6 +13,8 @@
  */
 import { useEffect, useRef } from 'react';
 
+import { useFrontendTranslation } from '@community-go/i18n';
+
 import { useShellStore } from '../state/use-shell-store';
 import { useNotificationsStore } from '../state/use-notifications-store';
 
@@ -63,6 +65,7 @@ export async function requestDesktopNotificationPermission(): Promise<
 
 /** RuntimeProviders 装配：desktopNotifications 开启时请求权限；拒绝/不支持 → 回退偏好。 */
 export function useDesktopNotificationGate(): void {
+  const { t } = useFrontendTranslation();
   const desktopNotifications = useShellStore(
     (state) => state.preferences.notifications.desktopNotifications,
   );
@@ -72,10 +75,20 @@ export function useDesktopNotificationGate(): void {
     handledRef.current = true;
     void requestDesktopNotificationPermission().then((status) => {
       if (status === 'granted') return;
-      // 拒绝或不支持：回退偏好（避免"无效开关"——无法交付时不让开关保留假象）。
+      // 拒绝或不支持：回退偏好（避免"无效开关"——无法交付时不让开关保留假象），
+      // 并经真实通知管线（应用内通知中心）呈现原因——不静默。
       useShellStore.getState().updateCategory('notifications', { desktopNotifications: false });
+      useNotificationsStore.getState().publish({
+        category: 'warning',
+        severity: 'notice',
+        title: t('shell.desktopNotificationDeniedTitle'),
+        description:
+          status === 'unsupported'
+            ? t('shell.desktopNotificationUnsupported')
+            : t('shell.desktopNotificationDenied'),
+      });
     });
-  }, [desktopNotifications]);
+  }, [desktopNotifications, t]);
 }
 
 /** 真实新通知到达 → 按偏好发声 / 桌面通知。 */

@@ -519,10 +519,10 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       subscribe 退订（framework/surface-foundation 单测）；**声音/桌面通知真实
       消费**——Host NotificationAlerts（真实新通知 → WebAudio 提示音，无资源文件；
       granted 时 new Notification）+ useDesktopNotificationGate（开启桌面通知即请求
-      权限；拒绝/不支持 → 回退偏好，不保留无效开关）。证据：
+      权限；拒绝/不支持 → 回退偏好，不保留无效开关 + **经真实通知管线呈现原因**：
+      通知中心收纳"无法开启浏览器桌面通知"+ 拒绝/不支持文案）。证据：
       notification-alerts.spec.ts e2e 2 passed（AudioContext 探针：保存发布触发
-      提示音；权限不可用开启即回退）。**剩余**：拒绝状态的主动呈现文案（当前为
-      回退开关，不静默保留假象）。
+      提示音；权限不可用开启即回退且通知中心出现原因条目）。SET-008-005 **完成**。
 - [x] `SET-008-006` 工程门禁：codegen:plugins:check + runtime-codegen:check fresh、
       全部旧符号引用检查（grep system-tools/preferences|preferences.spec|旧路由 →
       零残留）、`pnpm check` 等价门禁全绿（foundation-governance 12/11、
