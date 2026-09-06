@@ -52,6 +52,7 @@
 | 离开提醒             | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）                                         | leave-confirm.spec                        |
 | 重置前确认           | confirmReset                            | true    | reference edit 重置 ConfirmDialog                                                       | confirm-reset.spec                        |
 | 批量操作前确认       | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                                                    | confirm-bulk.spec                         |
+| 首字段自动聚焦       | focusFirstField                         | false   | reference create 表单：开 → 进入聚焦首个文本输入；关 → 不聚焦                           | form-focus-relative.spec                  |
 | 首错误聚焦           | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError                                | focus-first-error.spec                    |
 | 复制反馈             | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                                                   | copy-feedback.spec                        |
 | 自动刷新             | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示                                              | auto-refresh.spec                         |
@@ -64,11 +65,11 @@
 
 ## 语言与地区 Locale
 
-| 设置                              | 字段                  | 默认       | 真实消费者                                                                                    | 证据                                         |
-| --------------------------------- | --------------------- | ---------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| 界面语言                          | localeRegion.language | zh-CN      | i18n locale + html lang                                                                       | settings.spec（English 即时生效持久化）      |
-| 日期格式                          | dateFormat            | YYYY-MM-DD | resource-list updated 列 formatDateOnly                                                       | date-format.spec                             |
-| 时区/时间格式/秒/相对/数字/周起始 | 其余 localeRegion     | —          | 时刻显示（timeZone/hourCycle/showSeconds）→ i18n `formatTimeOfDay` → 通知中心条目时间 caption | time-display.spec（24h；12h AM/PM 真实联动） |
+| 设置                      | 字段                  | 默认       | 真实消费者                                                                                                               | 证据                                         |
+| ------------------------- | --------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| 界面语言                  | localeRegion.language | zh-CN      | i18n locale + html lang                                                                                                  | settings.spec（English 即时生效持久化）      |
+| 日期格式                  | dateFormat            | YYYY-MM-DD | resource-list updated 列 formatDateOnly                                                                                  | date-format.spec                             |
+| 时区/时间格式/秒/相对时间 | 其余 localeRegion     | —          | 时刻显示（timeZone/hourCycle/showSeconds）→ i18n `formatTimeOfDay`；相对时间 relative → `formatRelativeTime`（N 分钟前） | time-display.spec + form-focus-relative.spec |
 
 ## 通知 Notifications
 

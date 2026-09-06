@@ -79,6 +79,21 @@ export default function ReferenceResourcesCreatePage() {
     void navigate(route('reference-resources'));
   };
 
+  // 自动聚焦首个可编辑字段（操作偏好 focusFirstField，默认关）：开时进入页面
+  // 聚焦第一个文本输入。
+  const focusFirstField = preferencesPort.getSnapshot().actionPreferences.focusFirstField;
+  useEffect(() => {
+    if (!focusFirstField) return;
+    const frame = requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        '#create-form input[type="text"], #create-form input:not([type])',
+      );
+      input?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <Page>
       <PageHeader
@@ -94,6 +109,7 @@ export default function ReferenceResourcesCreatePage() {
       <Section title={t('referenceResources.create.title')}>
         <form
           className="grid gap-5 p-5"
+          id="create-form"
           onSubmit={(event) => {
             event.preventDefault();
             submit();

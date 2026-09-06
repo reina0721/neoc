@@ -3,13 +3,23 @@
 import { Bell, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
 
-import { useFrontendTranslation, formatTimeOfDay } from '@community-go/i18n';
+import { formatRelativeTime, formatTimeOfDay, useFrontendTranslation } from '@community-go/i18n';
 import { Action } from '@community-go/ui-adapter/action';
 import { Badge } from '@community-go/ui-adapter/feedback';
 import { StatusPill } from '@community-go/ui-adapter/status-pill';
 import { DrawerSurface } from '@community-go/ui-adapter/overlays';
 import { useNotificationsStore } from '../state/use-notifications-store';
 import { useShellStore } from '../state/use-shell-store';
+
+/** 相对时间 caption（语言与地区 relativeTime=relative）：按分钟/小时差输出。 */
+function relativeCaption(locale: string, createdAt: number): string {
+  const diffMs = Date.now() - createdAt;
+  const minutes = Math.max(0, Math.round(diffMs / 60_000));
+  if (minutes < 60) return formatRelativeTime(locale, -minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return formatRelativeTime(locale, -hours, 'hour');
+  return formatRelativeTime(locale, -Math.floor(hours / 24), 'day');
+}
 
 /**
  * Shell 通知中心（SET-006-005 呈现层）：顶部铃铛 + 未读角标 → 受控 Drawer 收纳
@@ -111,15 +121,17 @@ export function NotificationCenter() {
                       </span>
                     ) : null}
                     <span className="mt-0.5 block text-xs text-ink-muted">
-                      {formatTimeOfDay(
-                        locale,
-                        {
-                          timeZone: localeRegion.timeZone,
-                          hourCycle: localeRegion.hourCycle,
-                          showSeconds: localeRegion.showSeconds,
-                        },
-                        item.createdAt,
-                      )}
+                      {localeRegion.relativeTime === 'relative'
+                        ? relativeCaption(locale, item.createdAt)
+                        : formatTimeOfDay(
+                            locale,
+                            {
+                              timeZone: localeRegion.timeZone,
+                              hourCycle: localeRegion.hourCycle,
+                              showSeconds: localeRegion.showSeconds,
+                            },
+                            item.createdAt,
+                          )}
                     </span>
                   </button>
                 </li>
