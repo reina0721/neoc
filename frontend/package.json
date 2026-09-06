@@ -23,8 +23,11 @@
     "codegen:plugins": "node tooling/plugin-codegen/codegen.mjs",
     "codegen:plugins:check": "node tooling/plugin-codegen/codegen.mjs --check",
     "codegen:plugins:watch": "node tooling/plugin-codegen/watch.mjs",
+    "codegen:design": "node tooling/runtime-codegen/codegen.mjs",
+    "codegen:design:check": "node tooling/runtime-codegen/codegen.mjs --check",
+    "codegen:design:watch": "node tooling/runtime-codegen/watch.mjs",
     "docs:check": "node tooling/check-docs.mjs",
-    "check": "pnpm foundation:check && pnpm architecture:check && pnpm dependency:check && pnpm codegen:plugins:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm performance:check && pnpm test:browser && pnpm format:check && pnpm docs:check"
+    "check": "pnpm foundation:check && pnpm architecture:check && pnpm dependency:check && pnpm codegen:plugins:check && pnpm codegen:design:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm performance:check && pnpm test:browser && pnpm format:check && pnpm docs:check"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

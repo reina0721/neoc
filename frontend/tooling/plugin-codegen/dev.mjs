@@ -3,9 +3,10 @@
  *
  * 并行运行：
  * 1. plugin-codegen watch（Plugin 自动发现/生成/清理）；
- * 2. next dev（apps/web，唯一 Next dev server）。
+ * 2. runtime-codegen watch（Design System Schema Watcher：Schema 变更 → 校验 + 生成 tokens.css/motion.css）；
+ * 3. next dev（apps/web，唯一 Next dev server）。
  *
- * 任一进程退出：另一进程被终止（Ctrl+C 时同时收尾）。
+ * 任一进程退出：其余进程被终止（Ctrl+C 时同时收尾）。
  * Windows 兼容：全部经 spawn（shell: false），stdin 直通以支持 Ctrl+C。
  */
 
@@ -19,6 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const frontendRoot = resolve(here, '..', '..');
 const watchCli = join(here, 'watch.mjs');
+const schemaWatchCli = join(frontendRoot, 'tooling', 'runtime-codegen', 'watch.mjs');
 const webRoot = join(frontendRoot, 'apps', 'web');
 
 /** 解析 next dev 可执行 JS：优先 Web Host node_modules 内 next 包，其次 require.resolve。 */
@@ -76,7 +78,9 @@ function shutdown(exitCode = 0) {
 
 // 1. Plugin codegen watch（自动 reconcile）。
 run('plugin-codegen watch', process.execPath, [watchCli]);
-// 2. Next dev server（Web Host）。
+// 2. Schema runtime watch（Design System Schema → tokens.css/motion.css）。
+run('schema-codegen watch', process.execPath, [schemaWatchCli]);
+// 3. Next dev server（Web Host）。
 run(
   'next dev',
   process.execPath,

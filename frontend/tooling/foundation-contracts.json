@@ -34,11 +34,18 @@
     },
     "@community-go/schemas": {
       "layer": "universal",
-      "owner": "schema contract primitives",
+      "owner": "schema contract and authority runtime primitives",
       "maturity": "stable",
-      "exports": ["."],
+      "exports": [".", "./runtime"],
       "authorityRoutes": ["/foundations"],
-      "evidence": ["packages/schemas/src/index.test.ts"]
+      "evidence": [
+        "packages/schemas/src/index.test.ts",
+        "packages/schemas/src/runtime/patch.test.ts",
+        "packages/schemas/src/runtime/protocol-validate.test.ts",
+        "packages/schemas/src/runtime/generator-token-regions.test.ts",
+        "packages/schemas/src/runtime/generator-motion-language.test.ts",
+        "packages/schemas/src/runtime/runtime-integration.test.ts"
+      ]
     },
     "@community-go/types": {
       "layer": "universal",

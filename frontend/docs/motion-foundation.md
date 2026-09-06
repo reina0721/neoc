@@ -28,7 +28,8 @@ Semantic Component 绑定真实生命周期，决定为什么动、何时动
 
 ## 3. Design Token 与 Recipe Registry
 
-基础参数的单一权威是 `packages/design-system/src/tokens.css`：
+基础参数的单一权威是 `packages/design-system/src/tokens.css`（其受控区段由
+`packages/design-system/design-system.schema.json` 生成，见下）：
 
 - `--motion-duration-fast/standard/slow`：基础档位，并受 development 慢速倍率控制。
 - `--motion-duration-control/feedback/page`：用途语义。
@@ -45,6 +46,25 @@ Universal recipe 的单一登记文件是 `packages/design-system/src/motion.css
 | `media.ready`       | `ReadyImage`                         | `media` 分类关闭时直接显示               |
 
 Surface `screen.enter/exit`、Shell 锚定、Route content、Viewport 与 State recipe 的具体绑定继续由 `packages/surface-foundation/src/styles.css` 持有。非上述权威文件禁止声明 `@keyframes`。
+
+### Schema-Controlled 生成（Design System 单一 Schema）
+
+Design System Token 与 Motion Language facts 的唯一 Source 是
+`packages/design-system/design-system.schema.json`（Schema-Controlled Authority
+第一例，协议见 `docs/frontend-foundation.md` §Schema-Controlled Authority）：
+
+- `tokens.css` 由内置 Generator `css-token-regions-v1` 生成**受控 marker 区段**
+  （`@theme`、`:root` motion、light/dark `--ds-*`），marker 外的 selector、
+  reduced-motion policy 与实现型 CSS 保持手写；`motion.css` 由
+  `css-motion-language-v1` 从受控 Motion Language（opacity enter/exit、
+  token-driven translate、progress width operation）**整文件**生成。两文件路径与
+  export（`@community-go/design-system/tokens.css`、`/motion.css`）不变。
+- 修改 Token/Motion 事实 = 编辑 Schema 的 `source`（唯一可配置值域），运行
+  `pnpm codegen:design` 重新生成；`pnpm codegen:design:check` 与完整 `pnpm check`
+  做 freshness（受控区段逐字节 / motion.css 整文件逐字节）。`pnpm dev` 启动
+  Schema Watcher 自动重新生成并触发 CSS HMR。
+- surface-specific keyframes、Host 生命周期绑定与 UI Adapter 使用方式**不进入**
+  Design System Source（仍属 Surface Foundation / Host / Adapter 所有权）。
 
 ## 4. Readiness 单一语义
 

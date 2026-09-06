@@ -120,6 +120,11 @@
       "allowed": ["packages/state-foundation"],
       "category": "client-state"
     },
+    "ajv": {
+      "owner": "JSON Schema draft-2020-12 validation",
+      "allowed": ["packages/schemas"],
+      "category": "schema"
+    },
     "@community-go/state-foundation": {
       "owner": "product state foundation (Store mechanics)",
       "allowed": ["apps/web", "surfaces"],
