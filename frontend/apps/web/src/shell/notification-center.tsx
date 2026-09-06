@@ -37,6 +37,9 @@ export function NotificationCenter() {
     (state) => state.preferences.notifications.inAppNotifications,
   );
   const showBadge = useShellStore((state) => state.preferences.notifications.showBadge);
+  // 未读提醒（通知偏好 unreadReminder，默认开）：未读行的高亮与"现在"标记。
+  // 关时未读行视觉与已读一致（角标/计数仍由 showBadge/unread 独立管理）。
+  const unreadReminder = useShellStore((state) => state.preferences.notifications.unreadReminder);
   // 时刻显示（语言与地区 hourCycle/showSeconds/timeZone）：通知条目真实时钟消费。
   const localeRegion = useShellStore((state) => state.preferences.localeRegion);
 
@@ -100,7 +103,7 @@ export function NotificationCenter() {
               {items.map((item) => (
                 <li key={item.id}>
                   <button
-                    className={`w-full rounded-panel border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-muted ${item.read ? '' : 'border-brand/40 bg-brand-soft/60'}`}
+                    className={`w-full rounded-panel border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-surface-muted ${item.read || !unreadReminder ? '' : 'border-brand/40 bg-brand-soft/60'}`}
                     onClick={() => useNotificationsStore.getState().markRead(item.id)}
                     type="button"
                   >
@@ -115,7 +118,7 @@ export function NotificationCenter() {
                         {item.description}
                       </span>
                     ) : null}
-                    {!item.read ? (
+                    {!item.read && unreadReminder ? (
                       <span className="mt-1 block text-xs font-bold uppercase tracking-wider text-brand">
                         {t('shell.notificationNow')}
                       </span>

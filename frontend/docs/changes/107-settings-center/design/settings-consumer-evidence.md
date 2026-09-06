@@ -76,6 +76,7 @@
 | 设置           | 字段                 | 默认     | 真实消费者                                                                                                             | 证据                                              |
 | -------------- | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | 应用内通知     | inAppNotifications   | true     | Shell 铃铛入口隐藏                                                                                                     | notification-center.spec                          |
+| 未读提醒       | unreadReminder       | true     | 通知中心未读行高亮 + "刚刚"标记；关 → 视觉同已读（角标计数仍独立）                                                     | unread-reminder.spec                              |
 | 显示通知角标   | showBadge            | true     | 铃铛未读 Badge                                                                                                         | notification-center.spec                          |
 | 非关键提示时长 | toastDuration        | standard | FeedbackProvider toastDurationMs（3/5/8s）                                                                             | toast-duration.spec                               |
 | 播放提示音     | sound                | false    | Host NotificationAlerts：真实新通知到达 → WebAudio 提示音（无资源文件）                                                | notification-alerts.spec（AudioContext 探针触发） |
