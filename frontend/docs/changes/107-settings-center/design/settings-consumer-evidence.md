@@ -73,14 +73,15 @@
 
 ## 通知 Notifications
 
-| 设置           | 字段                 | 默认     | 真实消费者                                                                                                             | 证据                                              |
-| -------------- | -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 应用内通知     | inAppNotifications   | true     | Shell 铃铛入口隐藏                                                                                                     | notification-center.spec                          |
-| 未读提醒       | unreadReminder       | true     | 通知中心未读行高亮 + "刚刚"标记；关 → 视觉同已读（角标计数仍独立）                                                     | unread-reminder.spec                              |
-| 显示通知角标   | showBadge            | true     | 铃铛未读 Badge                                                                                                         | notification-center.spec                          |
-| 非关键提示时长 | toastDuration        | standard | FeedbackProvider toastDurationMs（3/5/8s）                                                                             | toast-duration.spec                               |
-| 播放提示音     | sound                | false    | Host NotificationAlerts：真实新通知到达 → WebAudio 提示音（无资源文件）                                                | notification-alerts.spec（AudioContext 探针触发） |
-| 浏览器桌面通知 | desktopNotifications | false    | Host useDesktopNotificationGate：开启时请求权限，拒绝/不支持 → 回退偏好（无无效开关）；granted 时真实 new Notification | notification-alerts.spec（权限不可用回退）        |
+| 设置           | 字段                       | 默认     | 真实消费者                                                                                                             | 证据                                              |
+| -------------- | -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 应用内通知     | inAppNotifications         | true     | Shell 铃铛入口隐藏                                                                                                     | notification-center.spec                          |
+| 未读提醒       | unreadReminder             | true     | 通知中心未读行高亮 + "刚刚"标记；关 → 视觉同已读（角标计数仍独立）                                                     | unread-reminder.spec                              |
+| 显示通知角标   | showBadge                  | true     | 铃铛未读 Badge                                                                                                         | notification-center.spec                          |
+| 非关键提示时长 | toastDuration              | standard | FeedbackProvider toastDurationMs（3/5/8s）                                                                             | toast-duration.spec                               |
+| 播放提示音     | sound                      | false    | Host NotificationAlerts：真实新通知到达 → WebAudio 提示音（无资源文件）                                                | notification-alerts.spec（AudioContext 探针触发） |
+| 收纳非关键通知 | collectNonCriticalToCenter | true     | reference detail 复制反馈：开 → toast 同步 publish 进通知中心；关 → 仅 toast                                           | collect-noncritical.spec                          |
+| 浏览器桌面通知 | desktopNotifications       | false    | Host useDesktopNotificationGate：开启时请求权限，拒绝/不支持 → 回退偏好（无无效开关）；granted 时真实 new Notification | notification-alerts.spec（权限不可用回退）        |
 
 ## 可访问性 Accessibility
 

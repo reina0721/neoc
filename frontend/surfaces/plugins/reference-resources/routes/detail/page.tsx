@@ -8,6 +8,7 @@ import { DescriptionList } from '@community-go/ui-adapter/description-list';
 import { useFeedback } from '@community-go/ui-adapter/feedback-context';
 import { Panel } from '@community-go/ui-adapter/panel';
 import { usePreferencesPort } from '@community-go/plugin-framework/preferences';
+import { useNotificationsPort } from '@community-go/plugin-framework/notifications';
 import { useWorkbenchPort } from '@community-go/plugin-framework/workbench';
 import { route, RouteLink } from '@community-go/plugin-framework/plugin';
 import { useFrontendTranslation } from '@community-go/i18n';
@@ -27,6 +28,7 @@ export default function ReferenceResourcesDetailPage() {
   const { t } = useFrontendTranslation();
   const { notify } = useFeedback();
   const preferencesPort = usePreferencesPort<Preferences>();
+  const notifications = useNotificationsPort();
   const resource = getReferenceResources()[0] ?? null;
   const [copied, setCopied] = useState(false);
   // 面包屑（导航偏好 breadcrumbs，默认开）：canonical hierarchy 列表 → 详情。
@@ -58,6 +60,16 @@ export default function ReferenceResourcesDetailPage() {
     // 复制后反馈（操作偏好 copyFeedback，默认开）：真实复制成功 → 提示。
     if (preferencesPort.getSnapshot().actionPreferences.copyFeedback) {
       notify({ title: t('referenceResources.detail.copyFeedbackTitle'), tone: 'success' });
+      // 收纳非关键通知（通知偏好 collectNonCriticalToCenter，默认开）：非关键
+      // 成功反馈同时进通知中心；关 → 仅 toast。
+      if (preferencesPort.getSnapshot().notifications.collectNonCriticalToCenter) {
+        notifications.publish({
+          category: 'success',
+          severity: 'info',
+          title: t('referenceResources.detail.copyFeedbackTitle'),
+          description: t('referenceResources.detail.copyFeedbackDescription'),
+        });
+      }
     }
     setCopied(true);
   };
