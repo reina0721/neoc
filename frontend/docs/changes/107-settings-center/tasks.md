@@ -353,6 +353,15 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       reference-multi-select/settings-desktop，待人工确认）。提交至 760deae8 共
       17 个（均未推送）。**剩余**：SET-002-002/008-004 人工视觉门 + SET-002-005
       列宽（HeroUI 无 resizable）+ density schema 权威化 + 存储拒绝/容量不足呈现。
+- [x] SET-008（快照 6）**实现范围全部交付**：8 分类全部设置项真实消费（严格孤儿扫描全清——
+      R62-77 落地 density/fontScale/contentWidth/contrast 运行时、列显隐/顺序/排序记忆、
+      搜索建议/每页最近搜索、相对时间/时刻、首字段聚焦、未读提醒/收纳非关键通知/声音/
+      桌面通知拒绝呈现/损坏记录恢复/持久化失败全分类呈现+重试）；SET-003/004/005/006/007 + SET-008-001/002/003/005/006 **完成**；SET-008-004 自动部分完成（visual 基线
+      3 张再生成 + reference/overview/navigation 基线，待人工确认）。~183 e2e + 297 单测
+      全绿、全 gates 绿、codegen x2 fresh；24 个 Conventional Commits（至 a19a3b7d，
+      均未推送）。**仅剩外部门控**：SET-002-002 TailAdmin 人工视觉复核（需图像输入/
+      人眼）、SET-002-005 列宽 Resizable（HeroUI v3.2.4 无 resizable 导出）、density
+      schema 单轨权威化。SET-002 依目标明示不得标记完成——目标保持 active 至外部条件满足。
 - [x] `SET-006-001`（搜索时机）resource-list 订阅 `actionPreferences.searchTrigger`：
       enter（默认）→ 键入不立即过滤（appliedQuery 回车/表单提交应用，clear 同步重置）；
       auto → 键入即时过滤。证据：search-trigger.spec.ts e2e 2 passed（默认 enter：
