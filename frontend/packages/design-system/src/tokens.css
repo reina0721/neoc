@@ -289,3 +289,25 @@ html[data-contrast='high'] {
   --spacing-focus-ring-width: 0.1875rem;
   --spacing-focus-ring-offset: 0.1875rem;
 }
+
+/* 可访问性增强（默认关；只增强不降低产品焦点/键盘底线）。 */
+
+/* 增强焦点轮廓：更粗焦点环 + 更强可见性。 */
+html[data-enhance-focus='on'] {
+  --spacing-focus-ring-width: 0.25rem;
+  --spacing-focus-ring-offset: 0.25rem;
+}
+
+/* 增强交互区域尺寸：重映射控件/选项 spacing（置于密度规则之后 → 优先于紧凑密度；
+   大文字/增强点击区优先于紧凑密度）。 */
+html[data-enhance-target='on'] {
+  --spacing-control-sm: 2.75rem;
+  --spacing-control: 3.25rem;
+  --spacing-control-lg: 3.5rem;
+}
+
+/* 跟随系统辅助设置：操作系统请求更高对比度时强化分隔（仅 followSystemAssistive=on
+   且 data-system-contrast=more 时生效；系统强制颜色模式保留浏览器控制权）。 */
+html[data-follow-system='on'][data-system-contrast='more'] {
+  --color-border-strong: color-mix(in srgb, var(--color-ink) 32%, var(--color-border-strong));
+}

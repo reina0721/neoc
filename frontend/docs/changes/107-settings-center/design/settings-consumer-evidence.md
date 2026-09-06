@@ -77,9 +77,13 @@
 
 ## 可访问性 Accessibility
 
-| 设置                         | 字段         | 默认 | 真实消费者                                        | 证据                         |
-| ---------------------------- | ------------ | ---- | ------------------------------------------------- | ---------------------------- |
-| 同义共享（字号/动效/对比度） | 引用外观字段 | —    | AccessibilitySection 引用块（同字段不重复建开关） | settings 页面 + 搜索定位 e2e |
+| 设置                         | 字段                                | 默认  | 真实消费者                                                                           | 证据                         |
+| ---------------------------- | ----------------------------------- | ----- | ------------------------------------------------------------------------------------ | ---------------------------- |
+| 增强焦点轮廓                 | accessibility.enhanceFocus          | false | Host `html[data-enhance-focus]` → tokens.css 焦点环 .25rem（只增强不降底线）         | accessibility-effects.spec   |
+| 增强交互区域尺寸             | accessibility.enhanceTargetSize     | false | Host `html[data-enhance-target]` → tokens.css 控件 spacing 3.25rem（优先于紧凑密度） | accessibility-effects.spec   |
+| 跟随系统辅助设置             | accessibility.followSystemAssistive | true  | Host 监听 `prefers-contrast: more` → `html[data-system-contrast]`（关时清除）        | accessibility-effects.spec   |
+| 显示键盘提示                 | accessibility.showKeyboardHints     | true  | 与快捷键 showHints 共享（命令菜单提示）                                              | commands.spec                |
+| 同义共享（字号/动效/对比度） | 引用外观字段                        | —     | AccessibilitySection 引用块（同字段不重复建开关）                                    | settings 页面 + 搜索定位 e2e |
 
 ## 快捷键 Shortcuts
 

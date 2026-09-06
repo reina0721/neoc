@@ -104,6 +104,22 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
     html.dataset.fontScale = preferences.appearance.fontScale;
     html.dataset.contentWidth = preferences.appearance.contentWidth;
     html.dataset.contrast = preferences.appearance.contrast;
+    // 可访问性增强（默认关；只增强）：焦点轮廓 / 交互区域尺寸 data-* → tokens.css
+    // 保留外层覆盖；跟随系统辅助设置 → 监听 prefers-contrast 写 data-system-contrast。
+    html.dataset.enhanceFocus = preferences.accessibility.enhanceFocus ? 'on' : 'off';
+    html.dataset.enhanceTarget = preferences.accessibility.enhanceTargetSize ? 'on' : 'off';
+    html.dataset.followSystem = preferences.accessibility.followSystemAssistive ? 'on' : 'off';
+    const contrastQuery =
+      typeof window !== 'undefined' ? window.matchMedia('(prefers-contrast: more)') : null;
+    const applySystemContrast = () => {
+      if (!preferences.accessibility.followSystemAssistive) {
+        delete html.dataset.systemContrast;
+        return;
+      }
+      html.dataset.systemContrast = contrastQuery?.matches ? 'more' : 'standard';
+    };
+    applySystemContrast();
+    contrastQuery?.addEventListener('change', applySystemContrast);
     html.lang = locale;
     delete html.dataset.hydrated;
     void appI18n.changeLocale(locale).then(() => {
@@ -119,6 +135,7 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
       cancelled = true;
       cancelAnimationFrame(firstFrame);
       cancelAnimationFrame(stableFrame);
+      contrastQuery?.removeEventListener('change', applySystemContrast);
     };
   }, [
     hasHydrated,
@@ -129,6 +146,9 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
     preferences.appearance.fontScale,
     preferences.appearance.contentWidth,
     preferences.appearance.contrast,
+    preferences.accessibility.enhanceFocus,
+    preferences.accessibility.enhanceTargetSize,
+    preferences.accessibility.followSystemAssistive,
   ]);
 
   if (!hasHydrated || !workspaceHasHydrated) {
