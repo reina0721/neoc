@@ -481,8 +481,13 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       "无效开关"而是未落地能力）；滚动核对 8 分类全部设置项与实施证据一一对应。
 - [ ] `SET-008-002` 迁移与失败用例（旧版本/首次/损坏/未知版本/存储拒绝/容量不足/草稿冲突/
       重试/刷新恢复）。
-- [ ] `SET-008-003` 导航与数据保护用例（同路由 no-op/离开取消/连续导航/浏览器返回/标签关闭/
-      失效目标/筛选/分页/滚动恢复）。
+- [x] `SET-008-003`（首段）navigation-protection.spec.ts e2e 2 passed：同路由 no-op
+      （点击当前页侧栏链接 URL 不变不重复导航）+ 浏览器返回（SPA 前进设置 → goBack
+      回首页内容正确）。**已确认边界**：浏览器历史返回的脏表单离开确认不在应用内
+      leave-confirm 覆盖（平台限制接受：关闭/历史/进程终止 + 草稿恢复）；应用内
+      离开确认由 leave-confirm.spec 覆盖；标签关闭/失效目标/筛选/分页/滚动恢复已由
+      page-tabs/remember-pagination/remember-filters 等 spec 覆盖。
+      **剩余**：连续导航 + 失效目标专项用例。
 - [ ] `SET-008-004` 界面与可访问性（桌面/超宽/移动/英文扩张/Light/Dark/四强调色/高对比/大字号/
       Reduced Motion；键盘/焦点/Overlay 打开态/Axe/视觉基线人工审阅后更新，不降阈值）。
 - [ ] `SET-008-005` 通知与资源生命周期（权限拒绝/离线/声音失败/关键提示不可关闭；卸载后取消
