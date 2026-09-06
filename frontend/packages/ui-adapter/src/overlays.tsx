@@ -150,6 +150,12 @@ export type ConfirmDialogProps = Readonly<{
   defaultOpen?: boolean;
   confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>;
+  /**
+   * 受控模式：提供 isOpen/onOpenChange 时隐藏 trigger，由父级控制开关
+   * （Host leave-confirm 等命令式确认场景）。triggerLabel 仍须提供（无障碍命名）。
+   */
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }>;
 
 export function ConfirmDialog({
@@ -164,8 +170,16 @@ export function ConfirmDialog({
   defaultOpen = false,
   confirmDisabled = false,
   onConfirm,
+  isOpen,
+  onOpenChange,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const controlled = isOpen !== undefined;
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = controlled ? isOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlled) onOpenChange?.(next);
+    else setInternalOpen(next);
+  };
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -184,12 +198,14 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog isOpen={open} onOpenChange={setOpen}>
-      <OverlayTriggerAction
-        tone={tone === 'danger' ? 'danger' : 'default'}
-        onPress={() => setOpen(true)}
-      >
-        {triggerLabel}
-      </OverlayTriggerAction>
+      {controlled ? null : (
+        <OverlayTriggerAction
+          tone={tone === 'danger' ? 'danger' : 'default'}
+          onPress={() => setOpen(true)}
+        >
+          {triggerLabel}
+        </OverlayTriggerAction>
+      )}
       <AlertDialog.Backdrop className="bg-scrim backdrop-blur-sm">
         <AlertDialog.Container placement="center" size="md">
           <AlertDialog.Dialog className="ui-overlay-surface w-full">
@@ -245,6 +261,9 @@ export type DrawerSurfaceProps = Readonly<{
   children: ReactNode;
   closeLabel: string;
   defaultOpen?: boolean;
+  /** 受控模式：提供 isOpen/onOpenChange 时隐藏 trigger，由父级控制开关。 */
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }>;
 
 export function DrawerSurface({
@@ -254,10 +273,19 @@ export function DrawerSurface({
   children,
   closeLabel,
   defaultOpen = false,
+  isOpen,
+  onOpenChange,
 }: DrawerSurfaceProps) {
+  const controlled = isOpen !== undefined;
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = controlled ? isOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlled) onOpenChange?.(next);
+    else setInternalOpen(next);
+  };
   return (
-    <Drawer defaultOpen={defaultOpen}>
-      <OverlayTriggerAction>{triggerLabel}</OverlayTriggerAction>
+    <Drawer isOpen={open} onOpenChange={setOpen}>
+      {controlled ? null : <OverlayTriggerAction>{triggerLabel}</OverlayTriggerAction>}
       <Drawer.Backdrop className="bg-scrim backdrop-blur-sm">
         <Drawer.Content placement="right">
           <Drawer.Dialog className="ui-overlay-surface relative h-full w-full max-w-lg rounded-none">

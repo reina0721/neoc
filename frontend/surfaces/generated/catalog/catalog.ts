@@ -9,6 +9,7 @@ export const generatedRouteCatalog: RouteCatalog = {
     { pluginId: 'page-archetypes', mount: '/page-archetypes' },
     { pluginId: 'page-patterns', mount: '/page-patterns' },
     { pluginId: 'reference-resources', mount: '/reference-resources' },
+    { pluginId: 'settings', mount: '/settings' },
     { pluginId: 'states', mount: '/states' },
     { pluginId: 'system-tools', mount: '/system-tools' },
     { pluginId: 'ui-elements', mount: '/ui-elements' },
@@ -159,6 +160,14 @@ export const generatedRouteCatalog: RouteCatalog = {
       paramNames: [],
     },
     {
+      routeId: 'settings',
+      pluginId: 'settings',
+      path: '',
+      segments: [],
+      pattern: '/settings',
+      paramNames: [],
+    },
+    {
       routeId: 'states',
       pluginId: 'states',
       path: '',
@@ -172,14 +181,6 @@ export const generatedRouteCatalog: RouteCatalog = {
       path: 'icons',
       segments: ['icons'],
       pattern: '/system-tools/icons',
-      paramNames: [],
-    },
-    {
-      routeId: 'system-tools.preferences',
-      pluginId: 'system-tools',
-      path: 'preferences',
-      segments: ['preferences'],
-      pattern: '/system-tools/preferences',
       paramNames: [],
     },
     {
@@ -413,6 +414,20 @@ export const generatedRouteCatalog: RouteCatalog = {
       },
     },
     {
+      pluginId: 'settings',
+      contribution: {
+        parents: [
+          {
+            navigationId: 'settings.root',
+            labelKey: 'settingsNav.root',
+            groupId: 'system',
+            iconId: 'settings',
+            routeId: 'settings',
+          },
+        ],
+      },
+    },
+    {
       pluginId: 'states',
       contribution: {
         parents: [
@@ -432,23 +447,10 @@ export const generatedRouteCatalog: RouteCatalog = {
         parents: [
           {
             navigationId: 'system-tools.root',
-            labelKey: 'systemTools.nav.root',
+            labelKey: 'systemTools.nav.icons',
             groupId: 'system',
             iconId: 'settings',
-            children: [
-              {
-                navigationId: 'system-tools.root.icons',
-                labelKey: 'systemTools.nav.icons',
-                routeId: 'system-tools.icons',
-                order: 0,
-              },
-              {
-                navigationId: 'system-tools.root.preferences',
-                labelKey: 'systemTools.nav.preferences',
-                routeId: 'system-tools.preferences',
-                order: 1,
-              },
-            ],
+            routeId: 'system-tools.icons',
           },
         ],
       },

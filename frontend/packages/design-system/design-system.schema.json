@@ -91,9 +91,10 @@
     "tokenSource": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["colors", "theme", "rootMotion"],
+      "required": ["colors", "accents", "theme", "rootMotion"],
       "properties": {
         "colors": { "$ref": "#/$defs/colorSource" },
+        "accents": { "$ref": "#/$defs/accentSource" },
         "theme": { "$ref": "#/$defs/themeSource" },
         "rootMotion": { "$ref": "#/$defs/rootMotionSource" }
       }
@@ -110,6 +111,41 @@
         },
         "light": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cssValue" } },
         "dark": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cssValue" } }
+      }
+    },
+    "accentSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "roles", "palettes"],
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "roles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "palettes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["light", "dark"],
+            "properties": {
+              "light": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/cssValue" }
+              },
+              "dark": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/cssValue" }
+              }
+            }
+          }
+        }
       }
     },
     "themeSource": {
@@ -410,6 +446,76 @@
             "scrim": "rgb(0 0 0 / 0.58)"
           }
         },
+        "accents": {
+          "order": ["purple", "blue", "green", "orange"],
+          "roles": ["brand", "brand-strong", "brand-soft", "on-brand", "focus-ring"],
+          "palettes": {
+            "purple": {
+              "light": {
+                "brand": "#5d49d6",
+                "brand-strong": "#4e3bc3",
+                "brand-soft": "#eeebff",
+                "on-brand": "#ffffff",
+                "focus-ring": "#5d49d6"
+              },
+              "dark": {
+                "brand": "#9b8cff",
+                "brand-strong": "#b0a5ff",
+                "brand-soft": "#29244d",
+                "on-brand": "#17122d",
+                "focus-ring": "#b0a5ff"
+              }
+            },
+            "blue": {
+              "light": {
+                "brand": "#2563eb",
+                "brand-strong": "#1e40af",
+                "brand-soft": "#e9f0ff",
+                "on-brand": "#ffffff",
+                "focus-ring": "#2563eb"
+              },
+              "dark": {
+                "brand": "#8ab0ff",
+                "brand-strong": "#a5c3ff",
+                "brand-soft": "#1c2d52",
+                "on-brand": "#17122d",
+                "focus-ring": "#8ab0ff"
+              }
+            },
+            "green": {
+              "light": {
+                "brand": "#047857",
+                "brand-strong": "#065f46",
+                "brand-soft": "#e4f5ee",
+                "on-brand": "#ffffff",
+                "focus-ring": "#047857"
+              },
+              "dark": {
+                "brand": "#5fd0a8",
+                "brand-strong": "#7de0ba",
+                "brand-soft": "#12382b",
+                "on-brand": "#17122d",
+                "focus-ring": "#5fd0a8"
+              }
+            },
+            "orange": {
+              "light": {
+                "brand": "#c2410c",
+                "brand-strong": "#9a3412",
+                "brand-soft": "#ffecdf",
+                "on-brand": "#ffffff",
+                "focus-ring": "#c2410c"
+              },
+              "dark": {
+                "brand": "#fdab6d",
+                "brand-strong": "#febf8f",
+                "brand-soft": "#45230f",
+                "on-brand": "#17122d",
+                "focus-ring": "#fdab6d"
+              }
+            }
+          }
+        },
         "theme": {
           "fontSans": "'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif",
           "radii": {
@@ -691,6 +797,13 @@
         "evidence": "packages/design-system/src/tokens.css"
       },
       {
+        "id": "ds.accent-palettes",
+        "description": "四套受控强调色（purple/blue/green/orange）的 light/dark brand 语义角色单一事实。",
+        "sourcePointer": "/x-community-go/source/tokens/accents",
+        "implementation": "css-token-regions-v1",
+        "evidence": "packages/design-system/src/tokens.css"
+      },
+      {
         "id": "ds.motion-language",
         "description": "Universal Motion Language：recipes 与受控 operation keyframes（opacity/translate/width）。",
         "sourcePointer": "/x-community-go/source/motionLanguage",
@@ -701,6 +814,7 @@
     "authoring": {
       "patchableSourcePointers": [
         "/x-community-go/source/tokens/colors",
+        "/x-community-go/source/tokens/accents",
         "/x-community-go/source/tokens/theme",
         "/x-community-go/source/tokens/rootMotion",
         "/x-community-go/source/motionLanguage"
@@ -855,6 +969,94 @@
                   "kind": "keyed",
                   "keysPointer": "/x-community-go/source/tokens/colors/roleOrder",
                   "valuesPointer": "/x-community-go/source/tokens/colors/dark",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-purple-light",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/purple/light",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-purple-dark",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/purple/dark",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-blue-light",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/blue/light",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-blue-dark",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/blue/dark",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-green-light",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/green/light",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-green-dark",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/green/dark",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-orange-light",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/orange/light",
+                  "template": "  --ds-{key}: {value};"
+                }
+              ]
+            },
+            {
+              "regionId": "accent-orange-dark",
+              "bindings": [
+                {
+                  "kind": "keyed",
+                  "keysPointer": "/x-community-go/source/tokens/accents/roles",
+                  "valuesPointer": "/x-community-go/source/tokens/accents/palettes/orange/dark",
                   "template": "  --ds-{key}: {value};"
                 }
               ]

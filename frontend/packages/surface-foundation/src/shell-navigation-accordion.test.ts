@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   accordionRootScope,
+  carryAccordionModel,
   effectiveExplorationOf,
   emptyAccordionModel,
   isBranchExpanded,
   reduceNavigationAccordion,
   resetAccordionModel,
   type AccordionExploration,
+  type AccordionModel,
 } from './shell-navigation-accordion';
 
 /** 构造 descendantBranchIds：每个 branch -> 其子树全部 branch id（含自身）。 */
@@ -208,5 +210,52 @@ describe('resetAccordionModel', () => {
     const result = resetAccordionModel('/fresh');
     expect(result.routeKey).toBe('/fresh');
     expect(result.exploration.size).toBe(0);
+  });
+});
+
+describe('carryAccordionModel（menuMemory=开，跨路由携带 exploration）', () => {
+  it('推进 routeKey 并保留 exploration（可跨路由渲染展开）', () => {
+    const model: AccordionModel = {
+      routeKey: '/a',
+      exploration: new Map([[accordionRootScope, 'B']]),
+    };
+    const carried = carryAccordionModel(model, '/b');
+    expect(carried.routeKey).toBe('/b');
+    expect(carried.exploration.get(accordionRootScope)).toBe('B');
+    // 渲染门控：新 routeKey 下 exploration 有效（不再被清空）。
+    expect(effectiveExplorationOf(carried, '/b').get(accordionRootScope)).toBe('B');
+  });
+
+  it('routeKey 一致时原样返回（不重建）', () => {
+    const model = emptyAccordionModel('/a');
+    expect(carryAccordionModel(model, '/a')).toBe(model);
+  });
+
+  it('携带后用户仍可收起该 exploration（约束不失效）', () => {
+    const carried = carryAccordionModel(
+      { routeKey: '/a', exploration: new Map([[accordionRootScope, 'B']]) },
+      '/b',
+    );
+    const result = reduceNavigationAccordion(
+      carried,
+      { branchId: 'B', scopeKey: accordionRootScope, expand: false, routeKey: '/b' },
+      { activeBranchIds: new Set<string>(), descendantBranchIds: rootTree },
+    );
+    expect(result.exploration.size).toBe(0);
+  });
+
+  it('active ancestor 仍锚定展开（不受携带影响）', () => {
+    const carried = carryAccordionModel(
+      { routeKey: '/a', exploration: new Map([[accordionRootScope, 'B']]) },
+      '/c',
+    );
+    expect(
+      isBranchExpanded({
+        branchId: 'A',
+        scopeKey: accordionRootScope,
+        isActiveAncestor: true,
+        exploration: effectiveExplorationOf(carried, '/c'),
+      }),
+    ).toBe(true);
   });
 });

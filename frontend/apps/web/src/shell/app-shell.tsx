@@ -19,20 +19,25 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useFrontendTranslation } from '@community-go/i18n';
 import type { ReactNode } from 'react';
 
 import { markForwardRouteIntent, pageTransitionTypes } from '../host/route-transition-constants';
 import { HostNavigationPortProvider } from '../host/navigation-port';
 import { routeTargetResolver } from '../host/route-target-resolver';
-import { shouldProceedWithNavigation } from '../host/navigation-lifecycle';
+import { proceedAfterLeaveConfirm } from '../host/leave-confirm';
+import { resolveScrollOption } from '../host/scroll-preference';
+import { useRecentVisitRecorder } from '../host/recent-visit-recorder';
 import { RouteTransition } from '../host/route-transition';
 import { TopProgress } from '../host/top-progress';
 import { useShellStore } from '../state/use-shell-store';
+import { useCommandsPort } from '@community-go/plugin-framework/commands';
 import { BrandMark } from './brand-mark';
 import { combinedShellNavigationGroups } from './navigation';
 import { NavigationTree } from './navigation-tree';
+import { NotificationCenter } from './notification-center';
+import { PageTabs, usePageTabsRecorder } from './page-tabs';
 
 const CommandMenu = dynamic(
   () => import('@community-go/ui-adapter/command-menu').then((module) => module.CommandMenu),
@@ -99,29 +104,79 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const setLocale = useShellStore((state) => state.setLocale);
   const setMobileNavigationOpen = useShellStore((state) => state.setMobileNavigationOpen);
   const setSidebarCollapsed = useShellStore((state) => state.setSidebarCollapsed);
+  const shortcutsEnabled = useShellStore((state) => state.preferences.shortcuts.enabled);
+  const commandsPort = useCommandsPort();
   const [commandOpen, setCommandOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // 输入框/IME 组合期间避让普通导航/命令快捷键。
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target?.isContentEditable ?? false) ||
+        event.isComposing;
+      if (!shortcutsEnabled || isTyping) return;
+      // Ctrl/Cmd+K：命令菜单（保留既有组合）。
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandOpen(true);
+        return;
+      }
+      // 统一 Alt+Shift 组合 → 命令（同一执行函数与可用性，经 commandsPort.runCommand）。
+      if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'n') {
+          event.preventDefault();
+          const result = commandsPort.runCommand('reference-resources.new');
+          if (!result.ok) setCommandOpen(true); // 不可用时退回命令菜单呈现原因。
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [shortcutsEnabled, commandsPort]);
 
-  const commandItems = flattenNavigationLeaves(
-    combinedShellNavigationGroups.flatMap((group) => group.items as readonly NavigationNode[]),
-  ).map(({ leaf, ancestors }) => ({
-    id: leaf.href,
-    label: t(leaf.labelKey),
-    description:
-      ancestors.length > 0
-        ? ancestors.map((ancestor) => t(ancestor.labelKey)).join(' / ')
-        : t('shell.commandDescription'),
-  }));
+  const registeredCommands = useSyncExternalStore(
+    (onChange) => commandsPort.subscribe(onChange),
+    () => commandsPort.listCommands(),
+    () => commandsPort.listCommands(),
+  );
+
+  const commandItems = useMemo(() => {
+    const navItems = flattenNavigationLeaves(
+      combinedShellNavigationGroups.flatMap((group) => group.items as readonly NavigationNode[]),
+    ).map(({ leaf, ancestors }) => ({
+      id: leaf.href,
+      label: t(leaf.labelKey),
+      description:
+        ancestors.length > 0
+          ? ancestors.map((ancestor) => t(ancestor.labelKey)).join(' / ')
+          : t('shell.commandDescription'),
+    }));
+    // 注册命令（global/page）并入命令菜单：id 前缀 `command:` 与导航 href 区分。
+    const commandItemsFromRegistry = registeredCommands.map((command) => ({
+      id: `command:${command.id}`,
+      label: command.label,
+      description: command.description,
+    }));
+    return [...navItems, ...commandItemsFromRegistry];
+  }, [t, registeredCommands]);
+
+  // 页面入口 href → 标题（供 recents 记录消费；i18n 解析后 memo，保持引用稳定）。
+  const navEntries = useMemo(
+    () =>
+      flattenNavigationLeaves(
+        combinedShellNavigationGroups.flatMap((group) => group.items as readonly NavigationNode[]),
+      ).map(({ leaf }) => ({ href: leaf.href, label: t(leaf.labelKey) })),
+    [t],
+  );
+  // 最近访问记录：pathname 页面入口提交时写入 Workbench recents（SET-005-004 消费）。
+  useRecentVisitRecorder(navEntries);
+  // 页面标签记录：同一提交同时打开顶部标签（pageTabsEnabled 门控）。
+  usePageTabsRecorder(navEntries);
 
   return (
     <ShellRoot collapsed={sidebarCollapsed}>
@@ -180,11 +235,21 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
               searchPlaceholder={t('shell.search')}
               title={t('shell.commandTitle')}
               triggerLabel={t('shell.searchShortcut')}
-              onAction={(href) => {
+              onAction={(id) => {
                 setCommandOpen(false);
-                if (!shouldProceedWithNavigation(href, t('shell.search'))) return;
-                markForwardRouteIntent();
-                void router.push(href, { transitionTypes: [pageTransitionTypes.forward] });
+                if (id.startsWith('command:')) {
+                  // 命令执行（同一执行函数与可用性；不可用不执行）。
+                  commandsPort.runCommand(id.slice('command:'.length));
+                  return;
+                }
+                void proceedAfterLeaveConfirm(id, t('shell.search')).then((proceed) => {
+                  if (!proceed) return;
+                  markForwardRouteIntent();
+                  void router.push(id, {
+                    transitionTypes: [pageTransitionTypes.forward],
+                    ...resolveScrollOption(),
+                  });
+                });
               }}
               onOpenChange={setCommandOpen}
             />
@@ -202,26 +267,33 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
             >
               {theme === 'light' ? <Moon className="size-4.5" /> : <Sun className="size-4.5" />}
             </IconAction>
+            <NotificationCenter />
             <MenuButton
               ariaLabel={t('shell.account')}
               items={[
                 {
-                  id: '/system-tools/preferences',
-                  label: t('nav.preferences'),
-                  description: t('shell.preferencesDescription'),
+                  id: routeTargetResolver.resolveHref({ routeId: 'settings', params: {} }),
+                  label: t('nav.settings'),
+                  description: t('shell.settingsDescription'),
                 },
               ]}
               label={
                 <UserIdentity avatarSize="sm" description={t('shell.productOwner')} name="Rin" />
               }
               onAction={(href) => {
-                if (!shouldProceedWithNavigation(href, t('shell.account'))) return;
-                markForwardRouteIntent();
-                void router.push(href, { transitionTypes: [pageTransitionTypes.forward] });
+                void proceedAfterLeaveConfirm(href, t('shell.account')).then((proceed) => {
+                  if (!proceed) return;
+                  markForwardRouteIntent();
+                  void router.push(href, {
+                    transitionTypes: [pageTransitionTypes.forward],
+                    ...resolveScrollOption(),
+                  });
+                });
               }}
             />
           </div>
         </header>
+        <PageTabs />
         <main className="mx-auto max-w-screen-2xl p-4 sm:p-6 xl:p-8" id="main-content">
           <RouteTransition>
             <PluginLocaleProvider

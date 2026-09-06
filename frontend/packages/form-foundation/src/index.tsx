@@ -58,10 +58,13 @@ export function useFoundationForm<Values extends FieldValues>({
   schema,
   defaultValues,
   interaction = 'editable',
+  focusFirstError = true,
 }: Readonly<{
   schema: FoundationSchema<Values> | (() => Promise<FoundationSchema<Values>>);
   defaultValues: Values;
   interaction?: 'editable' | 'readonly' | 'disabled';
+  /** 校验失败后是否自动定位首个错误字段（settings 操作偏好 focusFirstError，默认开）。 */
+  focusFirstError?: boolean;
 }>): FoundationFormController<Values> {
   const resolver: Resolver<Values> = async (values, context, options) => {
     const [{ zodResolver }, resolvedSchema] = await Promise.all([
@@ -74,7 +77,7 @@ export function useFoundationForm<Values extends FieldValues>({
     defaultValues: defaultValues as DefaultValues<Values>,
     disabled: interaction === 'disabled',
     resolver,
-    shouldFocusError: true,
+    shouldFocusError: focusFirstError,
   });
   const { isDirty, isSubmitting, isSubmitted, isValid, errors } = form.formState;
   const lifecycle: FormLifecycle = isSubmitting

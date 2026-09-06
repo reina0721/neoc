@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import {
   accordionRootScope,
+  carryAccordionModel,
   effectiveExplorationOf,
   emptyAccordionModel,
   isBranchExpanded,
@@ -263,12 +264,19 @@ export function ShellNavigation({
   presenter,
   compact = false,
   onNavigate,
+  menuMemory = false,
 }: Readonly<{
   groups: readonly NavigationGroup[];
   router: RouterPort;
   presenter: NavigationPresenter;
   compact?: boolean;
   onNavigate?: (() => void) | undefined;
+  /**
+   * 跨导航记忆侧栏展开菜单（settings 导航 → menuMemory，默认关）。
+   * 开：手动展开的 exploration 跨 Route 保留（active 祖先仍锚定展开、同 scope
+   * 至多一个 exploration 约束不变）；关（默认）：Route Commit 后清空（现行行为）。
+   */
+  menuMemory?: boolean;
 }>) {
   const [accordion, setAccordion] = useState<AccordionModel>(() =>
     emptyAccordionModel(router.currentPath),
@@ -302,10 +310,15 @@ export function ShellNavigation({
     }
     if (previousPathRef.current === router.currentPath) return;
     previousPathRef.current = router.currentPath;
-    setAccordion((current) =>
-      current.routeKey !== router.currentPath ? resetAccordionModel(router.currentPath) : current,
-    );
-  }, [router.currentPath]);
+    setAccordion((current) => {
+      if (current.routeKey === router.currentPath) return current;
+      // menuMemory=开：跨路由携带 exploration（推进 routeKey 保留展开）；
+      // 关（默认）：Route Commit 清空 exploration（现行 Active Path 重算）。
+      return menuMemory
+        ? carryAccordionModel(current, router.currentPath)
+        : resetAccordionModel(router.currentPath);
+    });
+  }, [router.currentPath, menuMemory]);
 
   const handleBranchToggle = (
     branch: NavigationBranch,

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./shell": "./src/shell.ts",
+    "./preferences-model": "./src/preferences-model.ts",
     "./icon-presentation": "./src/navigation-icon-presentation.tsx",
     "./icon-components": "./src/navigation-icon-components.ts",
     "./generated/composition": "./generated/composition/composition.ts",
@@ -16,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@community-go/state-foundation": "workspace:*",
     "@community-go/plugin-framework": "workspace:*",
     "@community-go/surface-foundation": "workspace:*",
     "@community-go/form-foundation": "workspace:*",

@@ -155,6 +155,81 @@
   /* @ds-region:dark-color-properties:end */
 }
 
+/* 受控强调色（四套预设）：html[data-accent] 覆盖 --ds-brand 语义角色。
+ * purple = 默认组（与 :root/[data-theme] 一致，覆盖无副作用，仅作单一事实源输出）。 */
+html[data-accent='purple'] {
+  /* @ds-region:accent-purple-light:start */
+  --ds-brand: #5d49d6;
+  --ds-brand-strong: #4e3bc3;
+  --ds-brand-soft: #eeebff;
+  --ds-on-brand: #ffffff;
+  --ds-focus-ring: #5d49d6;
+  /* @ds-region:accent-purple-light:end */
+}
+html[data-theme='dark'][data-accent='purple'] {
+  /* @ds-region:accent-purple-dark:start */
+  --ds-brand: #9b8cff;
+  --ds-brand-strong: #b0a5ff;
+  --ds-brand-soft: #29244d;
+  --ds-on-brand: #17122d;
+  --ds-focus-ring: #b0a5ff;
+  /* @ds-region:accent-purple-dark:end */
+}
+html[data-accent='blue'] {
+  /* @ds-region:accent-blue-light:start */
+  --ds-brand: #2563eb;
+  --ds-brand-strong: #1e40af;
+  --ds-brand-soft: #e9f0ff;
+  --ds-on-brand: #ffffff;
+  --ds-focus-ring: #2563eb;
+  /* @ds-region:accent-blue-light:end */
+}
+html[data-theme='dark'][data-accent='blue'] {
+  /* @ds-region:accent-blue-dark:start */
+  --ds-brand: #8ab0ff;
+  --ds-brand-strong: #a5c3ff;
+  --ds-brand-soft: #1c2d52;
+  --ds-on-brand: #17122d;
+  --ds-focus-ring: #8ab0ff;
+  /* @ds-region:accent-blue-dark:end */
+}
+html[data-accent='green'] {
+  /* @ds-region:accent-green-light:start */
+  --ds-brand: #047857;
+  --ds-brand-strong: #065f46;
+  --ds-brand-soft: #e4f5ee;
+  --ds-on-brand: #ffffff;
+  --ds-focus-ring: #047857;
+  /* @ds-region:accent-green-light:end */
+}
+html[data-theme='dark'][data-accent='green'] {
+  /* @ds-region:accent-green-dark:start */
+  --ds-brand: #5fd0a8;
+  --ds-brand-strong: #7de0ba;
+  --ds-brand-soft: #12382b;
+  --ds-on-brand: #17122d;
+  --ds-focus-ring: #5fd0a8;
+  /* @ds-region:accent-green-dark:end */
+}
+html[data-accent='orange'] {
+  /* @ds-region:accent-orange-light:start */
+  --ds-brand: #c2410c;
+  --ds-brand-strong: #9a3412;
+  --ds-brand-soft: #ffecdf;
+  --ds-on-brand: #ffffff;
+  --ds-focus-ring: #c2410c;
+  /* @ds-region:accent-orange-light:end */
+}
+html[data-theme='dark'][data-accent='orange'] {
+  /* @ds-region:accent-orange-dark:start */
+  --ds-brand: #fdab6d;
+  --ds-brand-strong: #febf8f;
+  --ds-brand-soft: #45230f;
+  --ds-on-brand: #17122d;
+  --ds-focus-ring: #fdab6d;
+  /* @ds-region:accent-orange-dark:end */
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-mode='full']) *,
   html:not([data-motion-mode='full']) *::before,

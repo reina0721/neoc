@@ -2,27 +2,85 @@
 
 import { FeedbackProvider } from '@community-go/ui-adapter/feedback-provider';
 import { FrontendI18nProvider, useFrontendTranslation } from '@community-go/i18n';
-import { useEffect, type ReactNode } from 'react';
+import { CommandsProvider } from '@community-go/plugin-framework/commands';
+import { LeaveConfirmProvider } from '@community-go/plugin-framework/leave-confirm';
+import { NotificationsProvider } from '@community-go/plugin-framework/notifications';
+import { PreferencesProvider } from '@community-go/plugin-framework/preferences';
+import { WorkspaceProvider } from '@community-go/plugin-framework/workspace';
+import { WorkbenchProvider } from '@community-go/plugin-framework/workbench';
+import { rehydrateStore } from '@community-go/state-foundation';
+import { ViewportRevealProvider } from '@community-go/surface-foundation/viewport-reveal';
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
 import { appI18n } from '../i18n/i18n';
+import { TOAST_DURATION_MS } from '@community-go/surface/preferences-model';
+import { useNotificationsStore } from '../state/use-notifications-store';
 import { useShellStore } from '../state/use-shell-store';
-import { rehydrateStore } from '@community-go/state-foundation';
+import { useWorkbenchStore } from '../state/use-workbench-store';
+import { useWorkspaceStore } from '../state/use-workspace-store';
 import { AppLoadingSurface } from './app-loading-surface';
+import { createHostCommandsPort } from './commands-port';
 import { GlobalProgressProvider } from './global-progress-provider';
+import { LeaveConfirmationGuard } from './leave-confirm-dialog';
+import { createHostLeaveConfirmPort } from './leave-confirm-port';
 import { MotionPolicyProvider } from './motion-policy';
-import { ViewportRevealProvider } from '@community-go/surface-foundation/viewport-reveal';
+import { createHostNotificationsPort } from './notifications-port';
+import { createHostPreferencesPort } from './preferences-port';
+import { createHostWorkbenchPort } from './workbench-port';
+import { createHostWorkspacePort } from './workspace-port';
+
+const darkSchemeQuery = '(prefers-color-scheme: dark)';
+
+function subscribeSystemDark(onChange: () => void) {
+  const query = window.matchMedia(darkSchemeQuery);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function readSystemDark() {
+  return window.matchMedia(darkSchemeQuery).matches;
+}
 
 function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
   const { t } = useFrontendTranslation();
-  const theme = useShellStore((state) => state.theme);
-  const locale = useShellStore((state) => state.locale);
+  const preferences = useShellStore((state) => state.preferences);
   const hasHydrated = useShellStore((state) => state.hasHydrated);
+  const workspaceHasHydrated = useWorkspaceStore((state) => state.hasHydrated);
+
+  const systemDark = useSyncExternalStore(subscribeSystemDark, readSystemDark, () => false);
+  const themeMode = preferences.appearance.themeMode;
+  const accent = preferences.appearance.accent;
+  const locale = preferences.localeRegion.language;
+  const toastDurationMs = TOAST_DURATION_MS[preferences.notifications.toastDuration];
+  // themeMode=system → 跟随系统深浅色；显式 light|dark 直接使用（旧用户值经 migrate 保留）。
+  const resolvedTheme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
 
   // 经 state-foundation hydration lifecycle 幂等触发（正式 lifecycle；hasHydrated 由
   // shell store 的 onRehydrateStorage 设置，语义与迁移前一致）。
   useEffect(() => {
     rehydrateStore(useShellStore);
+    rehydrateStore(useWorkbenchStore);
+    rehydrateStore(useNotificationsStore);
+    rehydrateStore(useWorkspaceStore);
   }, []);
+
+  // Workbench 记录开关绑定导航偏好（rememberRecents）：设置页改动即时生效。
+  useEffect(() => {
+    if (!hasHydrated) return;
+    useWorkbenchStore.getState().setRememberRecents(preferences.navigation.rememberRecents);
+  }, [hasHydrated, preferences.navigation.rememberRecents]);
+
+  // Preferences Port 单例（composition root）：跨窗口 storage 同步随 hydration 后启动。
+  const preferencesPort = useMemo(() => createHostPreferencesPort(), []);
+  const leaveConfirmPort = useMemo(() => createHostLeaveConfirmPort(), []);
+  const notificationsPort = useMemo(() => createHostNotificationsPort(), []);
+  const commandsPort = useMemo(() => createHostCommandsPort(), []);
+  const workspacePort = useMemo(() => createHostWorkspacePort(), []);
+  const workbenchPort = useMemo(() => createHostWorkbenchPort(), []);
+  useEffect(() => {
+    if (!hasHydrated) return undefined;
+    return preferencesPort.startCrossWindowSync();
+  }, [hasHydrated, preferencesPort]);
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -31,7 +89,10 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
     let cancelled = false;
     const html = document.documentElement;
 
-    html.dataset.theme = theme;
+    // 展示策略写 data-*：主题与强调色（强调色 token 由 design-system 生成，见 107
+    // design-system.schema.json accents 源；此处是运行时真实消费者）。
+    html.dataset.theme = resolvedTheme;
+    html.dataset.accent = accent;
     html.lang = locale;
     delete html.dataset.hydrated;
     void appI18n.changeLocale(locale).then(() => {
@@ -48,19 +109,44 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
       cancelAnimationFrame(firstFrame);
       cancelAnimationFrame(stableFrame);
     };
-  }, [hasHydrated, locale, theme]);
+  }, [hasHydrated, locale, resolvedTheme, accent]);
 
-  if (!hasHydrated) {
+  if (!hasHydrated || !workspaceHasHydrated) {
     return <AppLoadingSurface label="正在加载应用 / Loading application" />;
   }
 
-  return <FeedbackProvider closeLabel={t('common.close')}>{children}</FeedbackProvider>;
+  return (
+    <PreferencesProvider port={preferencesPort}>
+      <WorkspaceProvider port={workspacePort}>
+        <WorkbenchProvider port={workbenchPort}>
+          <CommandsProvider port={commandsPort}>
+            <NotificationsProvider port={notificationsPort}>
+              <LeaveConfirmProvider port={leaveConfirmPort}>
+                <LeaveConfirmationGuard>
+                  <FeedbackProvider
+                    closeLabel={t('common.close')}
+                    toastDurationMs={toastDurationMs}
+                  >
+                    {children}
+                  </FeedbackProvider>
+                </LeaveConfirmationGuard>
+              </LeaveConfirmProvider>
+            </NotificationsProvider>
+          </CommandsProvider>
+        </WorkbenchProvider>
+      </WorkspaceProvider>
+    </PreferencesProvider>
+  );
 }
 
 export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
+  // 用户动效偏好（外观 → motion）：订阅 shell store；hydration 完成后即时生效。
+  // MotionPolicyProvider 收到 reduced/standard 时硬设 data-motion-mode（Inspector
+  // 不得覆盖用户更强的减少动效要求）；system 走 Inspector/OS 原逻辑。
+  const motionPreference = useShellStore((state) => state.preferences.appearance.motion);
   return (
     <FrontendI18nProvider runtime={appI18n}>
-      <MotionPolicyProvider>
+      <MotionPolicyProvider preference={motionPreference}>
         <ViewportRevealProvider>
           <GlobalProgressProvider>
             <RuntimeProviders>{children}</RuntimeProviders>

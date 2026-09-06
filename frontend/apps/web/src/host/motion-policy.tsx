@@ -60,19 +60,57 @@ function readStoredPolicy(): MotionPolicyState {
   }
 }
 
-export function MotionPolicyProvider({ children }: Readonly<{ children: ReactNode }>) {
+export type MotionUserPreference = 'system' | 'standard' | 'reduced';
+
+/**
+ * 用户动效偏好（外观/可访问性 → motion，即时生效并持久化）相对 Motion Inspector
+ * （仅开发期 sessionStorage）的优先级：
+ * - reduced：用户明确减少动效 → 强制 reduced（Inspector full/standard 不得覆盖）；
+ * - standard：用户明确启用标准动效 → 强制 full；
+ * - system：跟随 Inspector/OS（prefers-reduced-motion 由 CSS media query 处理，
+ *   不把 OS 结果烘焙进 dataset，避免后续 OS 变化被 data-motion-mode='full' 绕过）。
+ */
+function resolveModeByPreference(
+  preference: MotionUserPreference,
+  resolvedInspectorMode: Exclude<MotionMode, 'system'>,
+): Exclude<MotionMode, 'system'> {
+  if (preference === 'reduced') return 'reduced';
+  if (preference === 'standard') return 'full';
+  return resolvedInspectorMode;
+}
+
+/** dataset 写入值：用户显式选择才硬设；system 交给 Inspector/OS（原语义）。 */
+function datasetModeByPreference(
+  preference: MotionUserPreference,
+  inspectorMode: MotionMode,
+): string {
+  if (preference === 'reduced') return 'reduced';
+  if (preference === 'standard') return 'full';
+  return inspectorMode;
+}
+
+export function MotionPolicyProvider({
+  children,
+  preference = 'system',
+}: Readonly<{ children: ReactNode; preference?: MotionUserPreference }>) {
   const systemReduced = useSyncExternalStore(
     subscribeReducedMotion,
     readReducedMotion,
     () => false,
   );
   const [policy, setPolicy] = useState(readStoredPolicy);
-  const resolvedMode =
-    policy.mode === 'system' ? (systemReduced ? 'reduced' : 'full') : policy.mode;
+  const resolvedMode = resolveModeByPreference(
+    preference,
+    policy.mode === 'system' ? (systemReduced ? 'reduced' : 'full') : policy.mode,
+  );
 
   useEffect(() => {
     const html = document.documentElement;
-    html.dataset.motionMode = inspectorAvailable ? policy.mode : 'system';
+    const datasetMode = datasetModeByPreference(
+      preference,
+      inspectorAvailable ? policy.mode : 'system',
+    );
+    html.dataset.motionMode = datasetMode;
     html.style.setProperty('--motion-debug-scale', String(inspectorAvailable ? policy.scale : 1));
     for (const [category, enabled] of Object.entries(policy.categories)) {
       html.dataset[`motion${category[0]?.toUpperCase()}${category.slice(1)}`] = enabled
@@ -82,7 +120,7 @@ export function MotionPolicyProvider({ children }: Readonly<{ children: ReactNod
     if (inspectorAvailable) {
       window.sessionStorage.setItem(motionSessionKey, JSON.stringify(policy));
     }
-  }, [policy]);
+  }, [policy, preference]);
 
   const value: MotionPolicyController = {
     ...policy,

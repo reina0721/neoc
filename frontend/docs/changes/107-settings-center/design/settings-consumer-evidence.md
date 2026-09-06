@@ -1,0 +1,93 @@
+# 设置逐项真实消费者证据矩阵（SET-008-001）
+
+> 目标：证明"逐项生效"——每一项设置都有真实消费者及证据，不是仅控件选中或存储值改变。
+> 消费者一律经 `@community-go/plugin-framework/preferences` Port 读取，禁止跨插件读私有 Store。
+> 证据列 = 对应 e2e spec（`apps/web/e2e/*.spec.ts`）或单测文件；全部在实施轮次中真实通过。
+
+## 外观 Appearance
+
+| 设置                          | 字段                                               | 默认     | 真实消费者                                                                                             | 证据                                             |
+| ----------------------------- | -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| 主题模式                      | appearance.themeMode                               | system   | Host providers 写 `html[data-theme]`（CSS token 门控）；旧值 migrate 保留                              | settings.spec / providers.test.tsx（v0→v1 迁移） |
+| 强调色                        | appearance.accent                                  | purple   | Host providers 写 `html[data-accent]`；design-system 生成 4 组 accent 覆盖块                           | settings.spec（purple/blue/green/orange 切换）   |
+| 动效偏好                      | appearance.motion                                  | system   | Host MotionPolicyProvider preference prop → `html[data-motion-mode]`（reduced 硬设，Inspector 不覆盖） | motion-preference.spec                           |
+| 界面密度/字号/内容宽度/对比度 | appearance.density/fontScale/contentWidth/contrast | —        | **无运行时消费者**（settings 控件存在；Design System 语义映射未落地 = SET-002-004 剩余）               | 见 SET-002-004 未完成                            |
+| 侧栏行为                      | navigation.sidebarBehavior                         | remember | ShellRoot collapsed 投影 + 折叠/展开按钮                                                               | navigation.spec / shell-store.test               |
+
+## 导航 Navigation
+
+| 设置               | 字段                             | 默认    | 真实消费者                                                  | 证据                    |
+| ------------------ | -------------------------------- | ------- | ----------------------------------------------------------- | ----------------------- |
+| 记住展开的菜单     | navigation.menuMemory            | false   | ShellNavigation menuMemory prop（carryAccordionModel）      | menu-memory.spec        |
+| 跳转后自动滚顶     | navigation.scrollToTopOnNavigate | true    | resolveScrollOption → 全部 router.push（scroll:false 关时） | scroll-to-top.spec      |
+| 面包屑             | navigation.breadcrumbs           | true    | reference detail PageHeader 面包屑                          | breadcrumbs.spec        |
+| 顶部页面标签       | navigation.pageTabsEnabled       | false   | Shell PageTabs 条（记录/高亮/关闭）                         | page-tabs.spec          |
+| 恢复上次标签       | navigation.restoreLastTabs       | false   | usePageTabsRecorder 会话恢复 + pruneTabs 失效过滤           | page-tabs.spec          |
+| 关闭标签策略       | navigation.tabCloseBehavior      | recent  | PageTabs closeTabAt 跳转                                    | page-tabs.spec          |
+| 新页面打开方式     | navigation.newPageOpenMode       | current | RouterTextLink browser-tab 原生锚点                         | new-page-open-mode.spec |
+| 显示最近访问       | navigation.showRecents           | true    | Overview 首页"最近访问"区段                                 | workbench-home.spec     |
+| 记录最近访问       | navigation.rememberRecents       | true    | useRecentVisitRecorder 门控                                 | recents.spec            |
+| 自动恢复未完成工作 | navigation.autoRestoreWorkspace  | false   | Overview 首页草稿重定向                                     | auto-restore.spec       |
+| 启动首页           | navigation.homeTarget            | '/'     | startup-target 纯函数（Host 接线随首页段）                  | startup-target.test     |
+
+## 数据展示 Data display
+
+| 设置                     | 字段                                                  | 默认     | 真实消费者                                            | 证据                     |
+| ------------------------ | ----------------------------------------------------- | -------- | ----------------------------------------------------- | ------------------------ |
+| 默认每页数量             | dataDisplay.pageSize                                  | 20       | resource-list 分页切片                                | page-size.spec           |
+| 表格密度                 | dataDisplay.tableDensity                              | standard | resource-list DataTable density（页面显式操作优先）   | table-density.spec       |
+| 行分隔/固定表头/空态说明 | dataDisplay.rowSeparators/stickyHeader/emptyStateHint | true×3   | DataTable props                                       | empty-state.spec         |
+| 记住分页位置             | dataDisplay.rememberPagination                        | false    | Workspace list-state 页码恢复/保存                    | remember-pagination.spec |
+| 记住筛选条件             | dataDisplay.rememberFilters                           | false    | Workspace list-state filters 恢复/保存                | remember-filters.spec    |
+| 记住列布局/排序          | rememberColumnLayout/rememberSort                     | —        | **无运行时消费者**（需 SET-002-005 DataTable 列能力） | SET-002-005 剩余         |
+
+## 操作偏好 Action preferences
+
+| 设置              | 字段                                    | 默认    | 真实消费者                                               | 证据                    |
+| ----------------- | --------------------------------------- | ------- | -------------------------------------------------------- | ----------------------- |
+| 创建成功去向      | createSuccessDestination                | list    | reference create submit 真实回调                         | create-destination.spec |
+| 编辑成功去向      | editSuccessDestination                  | stay    | reference edit submit 真实回调                           | edit-destination.spec   |
+| 本地草稿自动保存  | autosaveDrafts                          | false   | reference create workspace draft 自动保存/恢复/清除      | draft-autosave.spec     |
+| 离开提醒          | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）          | leave-confirm.spec      |
+| 重置前确认        | confirmReset                            | true    | reference edit 重置 ConfirmDialog                        | confirm-reset.spec      |
+| 批量操作前确认    | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                     | confirm-bulk.spec       |
+| 首错误聚焦        | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError | focus-first-error.spec  |
+| 复制反馈          | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                    | copy-feedback.spec      |
+| 自动刷新          | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示               | auto-refresh.spec       |
+| 搜索时机          | searchTrigger                           | enter   | resource-list appliedQuery 门控                          | search-trigger.spec     |
+| 保留/显示搜索历史 | rememberSearchHistory/showSearchHistory | false×2 | page-archetypes search-history store + chips/清空        | search-history.spec     |
+
+## 语言与地区 Locale
+
+| 设置                          | 字段                  | 默认       | 真实消费者                                                       | 证据                                    |
+| ----------------------------- | --------------------- | ---------- | ---------------------------------------------------------------- | --------------------------------------- |
+| 界面语言                      | localeRegion.language | zh-CN      | i18n locale + html lang                                          | settings.spec（English 即时生效持久化） |
+| 日期格式                      | dateFormat            | YYYY-MM-DD | resource-list updated 列 formatDateOnly                          | date-format.spec                        |
+| 时区/时间/秒/相对/数字/周起始 | 其余 localeRegion     | —          | preferences-model 校验 + formatDateOnly/timeToIntlOptions 纯函数 | preferences-model.test（16）            |
+
+## 通知 Notifications
+
+| 设置           | 字段               | 默认     | 真实消费者                                 | 证据                     |
+| -------------- | ------------------ | -------- | ------------------------------------------ | ------------------------ |
+| 应用内通知     | inAppNotifications | true     | Shell 铃铛入口隐藏                         | notification-center.spec |
+| 显示通知角标   | showBadge          | true     | 铃铛未读 Badge                             | notification-center.spec |
+| 非关键提示时长 | toastDuration      | standard | FeedbackProvider toastDurationMs（3/5/8s） | toast-duration.spec      |
+
+## 可访问性 Accessibility
+
+| 设置                         | 字段         | 默认 | 真实消费者                                        | 证据                         |
+| ---------------------------- | ------------ | ---- | ------------------------------------------------- | ---------------------------- |
+| 同义共享（字号/动效/对比度） | 引用外观字段 | —    | AccessibilitySection 引用块（同字段不重复建开关） | settings 页面 + 搜索定位 e2e |
+
+## 快捷键 Shortcuts
+
+| 设置       | 字段              | 默认 | 真实消费者                                     | 证据           |
+| ---------- | ----------------- | ---- | ---------------------------------------------- | -------------- |
+| 启用快捷键 | shortcuts.enabled | true | app-shell keydown 门控（Ctrl+K / Alt+Shift+N） | shortcuts.spec |
+| 显示提示   | showHints         | true | 命令菜单入口提示（与可访问性共享）             | commands.spec  |
+
+## 未完成（无消费者，非"无效开关"而是未落地能力）
+
+- `appearance.density/fontScale/contentWidth/contrast` → Design System 语义映射源 = **SET-002-004 剩余**
+- `dataDisplay.rememberColumnLayout/rememberSort` 等列能力 → DataTable Resizable/列显隐/序 = **SET-002-005**
+- `navigation.homeTarget` 启动接线（纯函数已测）→ 首页段 = SET-005-005 剩余

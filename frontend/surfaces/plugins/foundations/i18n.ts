@@ -8,6 +8,8 @@ export const pluginI18nResources = {
         eyebrow: 'Architecture map',
         title: '稳定能力向下沉，运行差异留在 Host',
         description: '依赖只能朝向更稳定的契约。目录不是目的，变化传播范围才是设计对象。',
+        favoritesTitle: '收藏',
+        recentsTitle: '最近访问',
         directUse: 'HeroUI 直接使用范围',
         directUseDescription: '只有 UI Adapter 可以导入 @heroui/*；页面只消费语义化 UI Contract。',
         layers: {
@@ -41,6 +43,8 @@ export const pluginI18nResources = {
         title: 'Stable capabilities sink; runtime differences stay in hosts',
         description:
           'Dependencies point toward stable contracts. Folders are incidental; change propagation is the design target.',
+        favoritesTitle: 'Favorites',
+        recentsTitle: 'Recent visits',
         directUse: 'Direct HeroUI usage',
         directUseDescription:
           'Only the UI Adapter may import @heroui/*; screens consume semantic UI contracts.',

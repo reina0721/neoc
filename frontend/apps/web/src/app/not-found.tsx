@@ -4,7 +4,7 @@ import { StateSurface } from '@community-go/ui-adapter/state-surface';
 import { FileQuestion } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import { shouldProceedWithNavigation } from '../host/navigation-lifecycle';
+import { proceedAfterLeaveConfirm } from '../host/leave-confirm';
 
 export default function NotFoundPage() {
   const router = useRouter();
@@ -16,8 +16,9 @@ export default function NotFoundPage() {
       state="empty"
       title="404 Not Found"
       onAction={() => {
-        if (!shouldProceedWithNavigation('/')) return;
-        void router.replace('/');
+        void proceedAfterLeaveConfirm('/').then((proceed) => {
+          if (proceed) void router.replace('/');
+        });
       }}
     />
   );

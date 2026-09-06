@@ -60,6 +60,17 @@ export function resetAccordionModel(routeKey: string): AccordionModel {
   return emptyAccordionModel(routeKey);
 }
 
+/**
+ * 跨路由携带模型（menuMemory=开）：把 routeKey 推进到当前 Route，**保留** exploration。
+ * active ancestor 仍由新 Route 推导并始终展开；旧的 exploration 分支继续展开，
+ * 但同 scope 至多一个 exploration 的约束、subtree cleanup 与 toggle 世代归一均保持
+ * （用户在新 Route 上 toggle 时 reducer 基于本模型正常替换/收起）。
+ */
+export function carryAccordionModel(model: AccordionModel, routeKey: string): AccordionModel {
+  if (model.routeKey === routeKey) return model;
+  return { routeKey, exploration: new Map(model.exploration) };
+}
+
 /** 仅保留 routeKey 与当前 Route 一致的 exploration（渲染门控）。 */
 export function effectiveExplorationOf(
   model: AccordionModel,

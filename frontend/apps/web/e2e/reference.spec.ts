@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 test('Reference 工作台覆盖筛选、Master-Detail 与侧栏布局契约', async ({ page }) => {
   await page.goto('/page-archetypes/resource-list');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('高密度数据工作台');
-  await expect(page.getByRole('row')).toHaveCount(13);
+  // 默认每页 20（数据展示全局默认）→ 首页 20 数据行 + 1 表头。
+  await expect(page.getByRole('row')).toHaveCount(21);
 
   await page.getByRole('button', { name: '全部 状态', exact: true }).click();
   await expect(page.getByRole('listbox')).toBeVisible();
@@ -27,11 +28,6 @@ test('Reference 工作台覆盖筛选、Master-Detail 与侧栏布局契约', as
   await expect(page.getByRole('columnheader', { name: /工作流/ })).toHaveAttribute(
     'aria-sort',
     'ascending',
-  );
-  await page.getByRole('button', { name: '第 2 页' }).click();
-  await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
-    'data-active',
-    'true',
   );
 
   const collapseButton = page.getByRole('button', { name: '收起侧栏' });

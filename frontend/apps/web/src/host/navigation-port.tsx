@@ -8,8 +8,9 @@ import {
   type PluginPortLinkProps,
 } from '@community-go/plugin-framework/plugin';
 
+import { proceedAfterLeaveConfirm } from './leave-confirm';
 import { markForwardRouteIntent, pageTransitionTypes } from './route-transition-constants';
-import { shouldProceedWithNavigation } from './navigation-lifecycle';
+import { resolveScrollOption } from './scroll-preference';
 
 /**
  * Host Navigation Port —— 唯一的 Router 接入点。
@@ -17,7 +18,8 @@ import { shouldProceedWithNavigation } from './navigation-lifecycle';
  * 由 Composition Root 一次性安装；Plugin 通过 usePluginNavigation/RouteLink
  * 间接导航，绝不直接使用 Next Link/Router 或全局 location。
  * resolveHref 使用真实 Registry（由 AppShell 以 targetResolver 注入）——本模块
- * 只接收已解析的 href 委托 Next router。
+ * 只接收已解析的 href 委托 Next router。所有导航入口统一过
+ * proceedAfterLeaveConfirm（no-op 短路 + 离开确认前置）。
  */
 
 export type HostNavigationPortProps = Readonly<{
@@ -39,14 +41,16 @@ export function HostNavigationPortProvider({ resolveHref, children }: HostNaviga
       {...(props.ariaLabel ? { 'aria-label': props.ariaLabel } : {})}
       {...(props.title ? { title: props.title } : {})}
       onClick={(event) => {
-        // no-op 短路：目标与当前 resolved location 等价时不导航、不启动 Progress。
-        const proceed = shouldProceedWithNavigation(props.href, 'plugin navigation');
+        event.preventDefault();
         if (props.onNavigate) queueMicrotask(props.onNavigate);
-        if (!proceed) {
-          event.preventDefault();
-          return;
-        }
-        markForwardRouteIntent();
+        void proceedAfterLeaveConfirm(props.href, 'plugin navigation').then((proceed) => {
+          if (!proceed) return;
+          markForwardRouteIntent();
+          void router.push(props.href, {
+            transitionTypes: [pageTransitionTypes.forward],
+            ...resolveScrollOption(),
+          });
+        });
       }}
     >
       {props.children}
@@ -58,14 +62,24 @@ export function HostNavigationPortProvider({ resolveHref, children }: HostNaviga
       port={{
         resolveHref: (target) => resolveHref(target),
         navigate: (href) => {
-          if (!shouldProceedWithNavigation(href, 'plugin navigation')) return;
-          markForwardRouteIntent();
-          void router.push(href, { transitionTypes: [pageTransitionTypes.forward] });
+          void proceedAfterLeaveConfirm(href, 'plugin navigation').then((proceed) => {
+            if (!proceed) return;
+            markForwardRouteIntent();
+            void router.push(href, {
+              transitionTypes: [pageTransitionTypes.forward],
+              ...resolveScrollOption(),
+            });
+          });
         },
         replace: (href) => {
-          if (!shouldProceedWithNavigation(href, 'plugin navigation')) return;
-          markForwardRouteIntent();
-          void router.replace(href, { transitionTypes: [pageTransitionTypes.forward] });
+          void proceedAfterLeaveConfirm(href, 'plugin navigation').then((proceed) => {
+            if (!proceed) return;
+            markForwardRouteIntent();
+            void router.replace(href, {
+              transitionTypes: [pageTransitionTypes.forward],
+              ...resolveScrollOption(),
+            });
+          });
         },
         renderLink,
       }}

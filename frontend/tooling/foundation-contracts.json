@@ -108,7 +108,7 @@
       "owner": "product state mechanics (store creation, persistence, storage, hydration)",
       "maturity": "experimental",
       "exports": [".", "./react", "./testing"],
-      "authorityRoutes": ["/preferences", "/foundations"],
+      "authorityRoutes": ["/settings", "/foundations"],
       "evidence": [
         "packages/state-foundation/src/framework.test.ts",
         "packages/state-foundation/src/hydration/lifecycle.test.ts",
@@ -128,7 +128,9 @@
         "./form-actions",
         "./states-operations",
         "./motion-policy-context",
-        "./viewport-reveal"
+        "./viewport-reveal",
+        "./periodic-refresh",
+        "./use-periodic-refresh"
       ],
       "authorityRoutes": ["/page-patterns", "/page-archetypes"],
       "evidence": [
@@ -141,7 +143,20 @@
       "kind": "framework",
       "owner": "plugin contract, registry, route target and host capability",
       "maturity": "experimental",
-      "exports": [".", "./navigation", "./plugin", "./schemas", "./schemas/runtime", "./target"],
+      "exports": [
+        ".",
+        "./navigation",
+        "./plugin",
+        "./preferences",
+        "./workspace",
+        "./workbench",
+        "./notifications",
+        "./commands",
+        "./leave-confirm",
+        "./schemas",
+        "./schemas/runtime",
+        "./target"
+      ],
       "authorityRoutes": ["/reference-resources"],
       "evidence": [
         "packages/plugin-framework/src/framework.test.ts",
@@ -157,6 +172,7 @@
       "maturity": "experimental",
       "exports": [
         "./shell",
+        "./preferences-model",
         "./icon-presentation",
         "./icon-components",
         "./generated/catalog",
@@ -164,7 +180,7 @@
         "./plugin-routes/*"
       ],
       "authorityRoutes": ["/reference-resources"],
-      "evidence": ["surfaces/src/shell.test.ts"]
+      "evidence": ["surfaces/src/shell.test.ts", "surfaces/src/preferences-model.test.ts"]
     }
   }
 }

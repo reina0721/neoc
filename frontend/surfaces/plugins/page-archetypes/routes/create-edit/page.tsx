@@ -23,6 +23,8 @@ import { CheckCircle2, Save, ShieldCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useFrontendTranslation } from '@community-go/i18n';
+import { usePreferencesPort } from '@community-go/plugin-framework/preferences';
+import type { Preferences } from '@community-go/surface/preferences-model';
 
 import {
   StickyActions,
@@ -44,7 +46,10 @@ const DatePickerField = dynamic(
 export default function ReferenceFormPage() {
   const { t } = useFrontendTranslation();
   const { notify } = useFeedback();
+  const preferencesPort = usePreferencesPort<Preferences>();
   const [saved, setSaved] = useState(false);
+  // 首错误聚焦（操作偏好 focusFirstError，默认开）：校验失败定位首个错误字段。
+  const focusFirstError = preferencesPort.getSnapshot().actionPreferences.focusFirstError;
   const form = useFoundationForm<ReferenceFormInput>({
     schema: async () => (await import('../../src/schemas')).referenceFormSchema,
     defaultValues: {
@@ -58,6 +63,7 @@ export default function ReferenceFormPage() {
       notifyReviewers: true,
       allowOfflineDraft: false,
     },
+    focusFirstError,
   });
 
   const submit = async () => {

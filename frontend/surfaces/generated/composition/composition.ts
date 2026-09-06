@@ -15,6 +15,7 @@ import { pluginI18nResources as pluginI18nResources_motion } from '../../plugins
 import { pluginI18nResources as pluginI18nResources_page_archetypes } from '../../plugins/page-archetypes/i18n';
 import { pluginI18nResources as pluginI18nResources_page_patterns } from '../../plugins/page-patterns/i18n';
 import { pluginI18nResources as pluginI18nResources_reference_resources } from '../../plugins/reference-resources/i18n';
+import { pluginI18nResources as pluginI18nResources_settings } from '../../plugins/settings/i18n';
 import { pluginI18nResources as pluginI18nResources_states } from '../../plugins/states/i18n';
 import { pluginI18nResources as pluginI18nResources_system_tools } from '../../plugins/system-tools/i18n';
 import { pluginI18nResources as pluginI18nResources_ui_elements } from '../../plugins/ui-elements/i18n';
@@ -31,6 +32,7 @@ export const generatedSurfaceI18nResources: TranslationResources = mergeTranslat
   pluginI18nResources_page_archetypes,
   pluginI18nResources_page_patterns,
   pluginI18nResources_reference_resources,
+  pluginI18nResources_settings,
   pluginI18nResources_states,
   pluginI18nResources_system_tools,
   pluginI18nResources_ui_elements,

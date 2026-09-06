@@ -12,11 +12,11 @@
 
 - Workspace 分类 11 个（Universal 7 + Product Surface foundation/framework + `surfaces` 实现 + `apps/web` Host）；`tooling/foundation-contracts.json` 登记 10 个 Contract owner。
 - Architecture 检查覆盖 230 个源文件（含 `surfaces/`、`generated/` 与 Host 薄入口）。
-- Vitest：`surface-foundation` 34、`plugin-framework` 20、`core` 16、`form-foundation` 2、`i18n` 2、`schemas` 1、`web` 75、`surface` 18（合计约 168）。
-- 静态路由 34 个（`apps/web/dist` 33 个页面 HTML + not-found），含 `/reference-resources` 四条与 `/system-tools`（icons/preferences）三条 Surface 插件路由。
-- Playwright e2e：15 个 spec 文件；`reference-resources.spec.ts` 覆盖列表/创建/详情/编辑、Route Target 导航、imperative 导航、Axe WCAG AA、视觉基线与窄屏英文无溢出；`preferences.spec.ts` / `visual.spec.ts` 已指向迁移后的 `/system-tools/preferences`。
+- Vitest：`surface-foundation` 34、`plugin-framework` 40、`core` 16、`form-foundation` 2、`i18n` 2、`schemas` 1、`web` 91、`surface` 40（合计约 226）。
+- 静态路由 33 个（`apps/web/dist` 32 个页面 HTML + not-found），含 `/reference-resources` 四条与 `/system-tools`（icons）与 `/settings`（107 迁移后独立插件；原 preferences 路由单轨删除）。
+- Playwright e2e：`reference-resources.spec.ts` 覆盖列表/创建/详情/编辑、Route Target 导航、imperative 导航、Axe WCAG AA、视觉基线与窄屏英文无溢出；`settings.spec.ts` 覆盖外观/搜索/恢复默认/语言/深链定位，`leave-confirm.spec.ts` 覆盖离开确认取消与确认（原 `preferences.spec.ts` 已随 107 单轨删除，由 settings spec 取代）。
 - Performance 最新一次输出：initial ≈ 333,164 B、maxRoute ≈ 423,541 B（`/ui-elements/forms`）、CSS ≈ 46,559 B、最大 Chunk ≈ 84,658 B，均在预算内。
-- 已知视觉基线漂移（HEAD 同样复现，与本仓库任务无关，未擅自更新）：`universal-motion-desktop`、`ui-elements-family-status-async`、`surface-foundation` 视觉面、`transition` 时序断言。迁移引起的 `preferences-desktop` 基线已随真实 UI 变化更新。
+- 已知视觉基线漂移（HEAD 同样复现，与本仓库任务无关，未擅自更新）：`universal-motion-desktop`、`ui-elements-family-status-async`、`surface-foundation` 视觉面、`transition` 时序断言。107 迁移已删除旧 `preferences-desktop` 基线；`settings-desktop` 新基线待人工确认后生成。
 
 ## 文档体系证据
 

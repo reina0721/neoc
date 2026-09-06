@@ -39,6 +39,12 @@ export type DataTableProps<Row extends Readonly<{ id: string }>> = Readonly<{
   rows: readonly Row[];
   emptyContent: ReactNode;
   density?: 'comfortable' | 'compact';
+  /** 行分隔/边界（默认开；settings 数据展示 → rowSeparators 消费）。 */
+  rowSeparators?: boolean;
+  /** 固定表头（默认开；settings 数据展示 → stickyHeader 消费）。 */
+  stickyHeader?: boolean;
+  /** 空数据渲染辅助说明（默认开；settings 数据展示 → emptyStateHint 消费）。 */
+  emptyStateHint?: boolean;
   selection?: DataTableSelection;
   sort?: DataTableSort;
 }>;
@@ -49,6 +55,9 @@ export function DataTable<Row extends Readonly<{ id: string }>>({
   rows,
   emptyContent,
   density = 'comfortable',
+  rowSeparators = true,
+  stickyHeader = true,
+  emptyStateHint = true,
   selection,
   sort,
 }: DataTableProps<Row>) {
@@ -101,7 +110,7 @@ export function DataTable<Row extends Readonly<{ id: string }>>({
           <Table.Header>
             {columns.map((column) => (
               <Table.Column
-                className={`${cellSpacing} sticky top-0 border-b border-border bg-surface-muted text-xs font-bold uppercase tracking-wider text-ink-muted`}
+                className={`${cellSpacing} ${stickyHeader ? 'sticky top-0' : ''} border-b border-border bg-surface-muted text-xs font-bold uppercase tracking-wider text-ink-muted`}
                 id={column.id}
                 key={column.id}
                 {...(column.sortable ? { allowsSorting: true } : {})}
@@ -116,9 +125,15 @@ export function DataTable<Row extends Readonly<{ id: string }>>({
             ))}
           </Table.Header>
           <Table.Body
-            renderEmptyState={() => (
-              <div className="px-4 py-10 text-center text-sm text-ink-muted">{emptyContent}</div>
-            )}
+            renderEmptyState={
+              emptyStateHint
+                ? () => (
+                    <div className="px-4 py-10 text-center text-sm text-ink-muted">
+                      {emptyContent}
+                    </div>
+                  )
+                : () => null
+            }
           >
             {rows.map((row) => (
               <Table.Row
@@ -128,7 +143,7 @@ export function DataTable<Row extends Readonly<{ id: string }>>({
               >
                 {columns.map((column) => (
                   <Table.Cell
-                    className={`${cellSpacing} border-b border-border align-middle text-ink`}
+                    className={`${cellSpacing} ${rowSeparators ? 'border-b border-border' : ''} align-middle text-ink`}
                     key={column.id}
                   >
                     {column.render(row)}

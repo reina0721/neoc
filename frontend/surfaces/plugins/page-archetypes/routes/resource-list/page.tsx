@@ -16,7 +16,7 @@ import { useFeedback } from '@community-go/ui-adapter/feedback-context';
 import { SelectField } from '@community-go/ui-adapter/form-field';
 import { UserIdentity } from '@community-go/ui-adapter/identity';
 import { PaginationControl } from '@community-go/ui-adapter/navigation';
-import { DialogSurface, DrawerSurface } from '@community-go/ui-adapter/overlays';
+import { ConfirmDialog, DialogSurface, DrawerSurface } from '@community-go/ui-adapter/overlays';
 import { Panel } from '@community-go/ui-adapter/panel';
 import { ProgressMeter } from '@community-go/ui-adapter/progress-meter';
 import { SearchBox } from '@community-go/ui-adapter/search-box';
@@ -33,7 +33,7 @@ import {
   LockKeyhole,
   RefreshCw,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { formatDate, useFrontendTranslation } from '@community-go/i18n';
 
 import { browserReferenceExport } from '../../src/browser-reference-export';
@@ -47,6 +47,13 @@ import {
   SplitView,
 } from '@community-go/surface-foundation/layout';
 import { usePluginLocale } from '@community-go/plugin-framework/plugin';
+import { usePreferencesPort } from '@community-go/plugin-framework/preferences';
+import { useWorkspacePort } from '@community-go/plugin-framework/workspace';
+import { rehydrateStore } from '@community-go/state-foundation';
+import { usePeriodicRefresh } from '@community-go/surface-foundation/use-periodic-refresh';
+import { formatDateOnly, type Preferences } from '@community-go/surface/preferences-model';
+
+import { useSearchHistoryStore } from '../../stores/search-history';
 
 type SceneMode =
   | 'ready'
@@ -59,7 +66,6 @@ type SceneMode =
   | 'permission';
 
 const records = getReferenceRecords();
-const pageSize = 12;
 
 const statusTone: Record<ReferenceStatus, StatusTone> = {
   healthy: 'success',
@@ -71,10 +77,98 @@ export default function ReferenceWorkspacePage() {
   const { t } = useFrontendTranslation();
   const { notify } = useFeedback();
   const locale = usePluginLocale().locale;
+  const preferencesPort = usePreferencesPort<Preferences>();
+  // 订阅偏好：localeRegion.dateFormat（updated 列消费——地区日期格式真实生效）。
+  const dateFormat = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().localeRegion.dateFormat,
+    () => preferencesPort.getSnapshot().localeRegion.dateFormat,
+  );
+  // 订阅偏好：dataDisplay.pageSize（分页默认每页数量，全局默认真实生效）。
+  const pageSize = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.pageSize,
+    () => preferencesPort.getSnapshot().dataDisplay.pageSize,
+  );
+  // 订阅偏好：actionPreferences.refreshMode（自动刷新：off/on-enter/periodic）。
+  const refreshMode = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.refreshMode,
+    () => preferencesPort.getSnapshot().actionPreferences.refreshMode,
+  );
+  // 订阅偏好：dataDisplay 行分隔/固定表头/空态说明（DataTable 真实消费）。
+  const rowSeparators = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.rowSeparators,
+    () => preferencesPort.getSnapshot().dataDisplay.rowSeparators,
+  );
+  const stickyHeader = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.stickyHeader,
+    () => preferencesPort.getSnapshot().dataDisplay.stickyHeader,
+  );
+  const emptyStateHint = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.emptyStateHint,
+    () => preferencesPort.getSnapshot().dataDisplay.emptyStateHint,
+  );
+  // 定期刷新（SET-006-004）：periodic 时按产品预设 60s 周期刷新本地快照时间戳；
+  // 后台/离线/提交中/有未提交编辑暂停（文档可见性 + navigator.onLine）。
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
+  usePeriodicRefresh({
+    enabled: refreshMode === 'periodic',
+    isPaused: () =>
+      document.visibilityState === 'hidden' ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false),
+    onTick: () => setLastRefreshedAt(Date.now()),
+  });
+  // 刷新模式=仅页面重新进入时（on-enter）：mount（每次进入本页）刷新一次本地快照时间戳。
+  useEffect(() => {
+    if (refreshMode !== 'on-enter') return;
+    setLastRefreshedAt(Date.now());
+  }, [refreshMode]);
+  // 搜索时机（操作偏好 searchTrigger，默认 enter）：enter → 键入不立即过滤，回车应用；
+  // auto → 键入即时过滤（页面覆盖优先于全局默认的机制与本页密度一致）。
+  const searchTrigger = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.searchTrigger,
+    () => preferencesPort.getSnapshot().actionPreferences.searchTrigger,
+  );
   const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
   const [status, setStatus] = useState<ReferenceStatus | 'all'>('all');
   const [region, setRegion] = useState<ReferenceRecord['region'] | 'all'>('all');
-  const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
+  // 搜索历史（操作偏好 rememberSearchHistory/showSearchHistory）：记录/显示分别可关，
+  // 独立 clear（"清空搜索历史"明确动作，不随关闭记忆删除）。
+  const rememberSearchHistory = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.rememberSearchHistory,
+    () => preferencesPort.getSnapshot().actionPreferences.rememberSearchHistory,
+  );
+  const showSearchHistory = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.showSearchHistory,
+    () => preferencesPort.getSnapshot().actionPreferences.showSearchHistory,
+  );
+  const searchHistoryEntries = useSearchHistoryStore((state) => state.entries);
+  // 显式 hydration（skipHydration store；持久化写入门控依赖 hydration 已开始）。
+  useEffect(() => {
+    rehydrateStore(useSearchHistoryStore);
+  }, []);
+  const recordSearch = (term: string) => {
+    if (rememberSearchHistory) useSearchHistoryStore.getState().record(term);
+  };
+  const applyQueryValue = (value: string) => {
+    setAppliedQuery(value);
+    recordSearch(value);
+  };
+  // 全局默认（数据展示 → 表格密度）→ 页面本地覆盖（三档偏好映射到 DataTable 两档表面：
+  // compact→compact，standard/comfortable→comfortable；显式页面操作优先于全局默认）。
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() =>
+    preferencesPort.getSnapshot().dataDisplay.tableDensity === 'compact'
+      ? 'compact'
+      : 'comfortable',
+  );
   const [sceneMode, setSceneMode] = useState<SceneMode>('ready');
   const [selectedId, setSelectedId] = useState(records[0]?.id ?? '');
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
@@ -84,10 +178,14 @@ export default function ReferenceWorkspacePage() {
     direction: 'ascending' | 'descending';
   }>({ columnId: 'updated', direction: 'descending' });
   const [exported, setExported] = useState(false);
+  // 批量操作确认（操作偏好 confirmBulk，默认开）：导出所选 N 条前二次确认。
+  const [bulkExportOpen, setBulkExportOpen] = useState(false);
+  const confirmBulk = preferencesPort.getSnapshot().actionPreferences.confirmBulk;
 
+  const activeQuery = searchTrigger === 'auto' ? query : appliedQuery;
   const filteredRecords = useMemo(
-    () => filterReferenceRecords(records, { query, status, region }),
-    [query, region, status],
+    () => filterReferenceRecords(records, { query: activeQuery, status, region }),
+    [activeQuery, region, status],
   );
   const selectedRecord =
     filteredRecords.find((record) => record.id === selectedId) ?? filteredRecords[0];
@@ -176,21 +274,111 @@ export default function ReferenceWorkspacePage() {
         id: 'updated',
         label: t('reference.columns.updated'),
         sortable: true,
-        render: (record) =>
-          formatDate(locale, record.updatedAt, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
+        render: (record) => formatDateOnly(dateFormat, record.updatedAt),
       },
     ],
-    [locale, t],
+    [locale, t, dateFormat],
   );
 
   const visibleRecords = sceneMode === 'empty' ? [] : sortedRecords;
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRecords = visibleRecords.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  // 列表状态记忆（数据展示 → rememberPagination/rememberFilters，默认关）：
+  // registerPageState 声明列表状态白名单（无草稿字段）；开时进入页面恢复已存
+  // 页码/筛选（页码按当前页数校正，筛选项逐一校验），状态变化保存。
+  const rememberPagination = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.rememberPagination,
+    () => preferencesPort.getSnapshot().dataDisplay.rememberPagination,
+  );
+  const rememberFilters = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.rememberFilters,
+    () => preferencesPort.getSnapshot().dataDisplay.rememberFilters,
+  );
+  const workspacePort = useWorkspacePort<'none'>();
+  const listRestored = useRef(false);
+  useEffect(() => {
+    if (!rememberPagination && !rememberFilters) return;
+    let cancelled = false;
+    let frames: number[] = [];
+    const frame1 = requestAnimationFrame(() => {
+      const frame2 = requestAnimationFrame(() => {
+        if (cancelled) return;
+        const restoredList = workspacePort.restorePageState('page-archetypes.resource-list')?.list;
+        if (restoredList) {
+          if (rememberPagination) {
+            const restored = restoredList.page;
+            if (typeof restored === 'number' && restored >= 1 && restored <= totalPages) {
+              setPage(restored);
+            }
+          }
+          if (rememberFilters) {
+            const filters = restoredList.filters;
+            const statuses: readonly ReferenceStatus[] = ['healthy', 'attention', 'paused'];
+            if (filters['status'] && statuses.includes(filters['status'] as ReferenceStatus)) {
+              setStatus(filters['status'] as ReferenceStatus);
+            }
+            const regions: readonly ReferenceRecord['region'][] = ['apac', 'emea', 'americas'];
+            if (
+              filters['region'] &&
+              regions.includes(filters['region'] as ReferenceRecord['region'])
+            ) {
+              setRegion(filters['region'] as ReferenceRecord['region']);
+            }
+            const term = filters['query'];
+            if (typeof term === 'string' && term !== '') {
+              setQuery(term);
+              setAppliedQuery(term);
+            }
+          }
+        }
+        listRestored.current = true;
+      });
+      frames = [frame2];
+    });
+    frames = [frame1];
+    return () => {
+      cancelled = true;
+      frames.forEach((frame) => cancelAnimationFrame(frame));
+    };
+    // 只恢复一次；totalPages/偏好变化不反复改写（用户显式操作优先）。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rememberPagination, rememberFilters]);
+  useEffect(() => {
+    if ((!rememberPagination && !rememberFilters) || !listRestored.current) return;
+    workspacePort.savePageState('page-archetypes.resource-list', {
+      list: {
+        filters: {
+          ...(rememberFilters && status !== 'all' ? { status } : {}),
+          ...(rememberFilters && region !== 'all' ? { region } : {}),
+          ...(rememberFilters && activeQuery !== '' ? { query: activeQuery } : {}),
+        },
+        page: rememberPagination ? currentPage : 1,
+        pageSize,
+        scrollTop: 0,
+      },
+    });
+  }, [
+    rememberPagination,
+    rememberFilters,
+    currentPage,
+    pageSize,
+    status,
+    region,
+    activeQuery,
+    workspacePort,
+  ]);
+  useEffect(() => {
+    return workspacePort.registerPageState({
+      pageId: 'page-archetypes.resource-list',
+      version: 1,
+      draftFields: [],
+      allowListState: true,
+    });
+  }, [workspacePort]);
   // sceneMode → AsyncRegion 阶段映射：首次加载、保留内容刷新、后台刷新与替换状态分轨。
   const asyncPhase =
     sceneMode === 'loading'
@@ -289,6 +477,20 @@ export default function ReferenceWorkspacePage() {
             >
               <p className="text-sm leading-6 text-ink-muted">{t('reference.dialogBody')}</p>
             </DialogSurface>
+            <ConfirmDialog
+              cancelLabel={t('reference.cancel')}
+              confirmLabel={t('reference.confirm')}
+              description={t('reference.bulkExportDescription', {
+                count: selectedIds.length,
+              })}
+              failureMessage={t('reference.exportFailure')}
+              impact={t('reference.bulkExportImpact')}
+              isOpen={bulkExportOpen}
+              onOpenChange={setBulkExportOpen}
+              onConfirm={() => void exportSelected()}
+              title={t('reference.bulkExportTitle', { count: selectedIds.length })}
+              triggerLabel=""
+            />
           </>
         }
       />
@@ -308,12 +510,56 @@ export default function ReferenceWorkspacePage() {
         label={t('layout.toolbar')}
         primary={
           <div className="min-w-64 flex-1">
-            <SearchBox
-              label={t('reference.searchLabel')}
-              placeholder={t('reference.searchPlaceholder')}
-              value={query}
-              onValueChange={setQuery}
-            />
+            {searchTrigger === 'enter' ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  applyQueryValue(query);
+                }}
+              >
+                <SearchBox
+                  label={t('reference.searchLabel')}
+                  placeholder={t('reference.searchPlaceholder')}
+                  value={query}
+                  onValueChange={setQuery}
+                />
+              </form>
+            ) : (
+              <SearchBox
+                label={t('reference.searchLabel')}
+                placeholder={t('reference.searchPlaceholder')}
+                value={query}
+                onValueChange={(value) => {
+                  setQuery(value);
+                  applyQueryValue(value);
+                }}
+              />
+            )}
+            {showSearchHistory && searchHistoryEntries.length > 0 ? (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-ink-muted">{t('reference.recentSearches')}</span>
+                {searchHistoryEntries.slice(0, 5).map((entry) => (
+                  <button
+                    className="rounded-control border border-border bg-surface px-2 py-0.5 text-xs text-ink hover:bg-surface-muted"
+                    key={entry.term}
+                    type="button"
+                    onClick={() => {
+                      setQuery(entry.term);
+                      applyQueryValue(entry.term);
+                    }}
+                  >
+                    {entry.term}
+                  </button>
+                ))}
+                <button
+                  className="text-xs text-ink-muted underline hover:text-ink"
+                  type="button"
+                  onClick={() => useSearchHistoryStore.getState().clear()}
+                >
+                  {t('reference.clearSearchHistory')}
+                </button>
+              </div>
+            ) : null}
           </div>
         }
         secondary={
@@ -425,6 +671,7 @@ export default function ReferenceWorkspacePage() {
               actionLabel={t('reference.clearFilters')}
               onAction={() => {
                 setQuery('');
+                setAppliedQuery('');
                 setStatus('all');
                 setRegion('all');
                 setSceneMode('ready');
@@ -461,22 +708,50 @@ export default function ReferenceWorkspacePage() {
               action={<Filter className="size-4 text-ink-muted" />}
             >
               <>
+                {refreshMode === 'periodic' || refreshMode === 'on-enter' ? (
+                  <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-xs text-ink-muted">
+                    <RefreshCw className="size-3.5 shrink-0 text-info" />
+                    <span>
+                      {lastRefreshedAt === null
+                        ? refreshMode === 'periodic'
+                          ? t('reference.autoRefreshPending')
+                          : t('reference.autoRefreshOnEnter')
+                        : t('reference.lastAutoRefresh', {
+                            time: new Date(lastRefreshedAt).toLocaleTimeString(locale, {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            }),
+                          })}
+                    </span>
+                  </div>
+                ) : null}
                 {selectedIds.length > 0 ? (
                   <div className="flex items-center justify-between gap-3 border-b border-border bg-brand-soft px-4 py-3">
                     <span className="text-sm font-semibold text-brand">
                       {t('reference.selectedCount', { count: selectedIds.length })}
                     </span>
-                    <Action size="sm" variant="secondary" onPress={() => void exportSelected()}>
+                    <Action
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        if (confirmBulk) setBulkExportOpen(true);
+                        else void exportSelected();
+                      }}
+                    >
                       {t('reference.exportSelected')}
                     </Action>
                   </div>
                 ) : null}
                 <DataTable
+                  emptyStateHint={emptyStateHint}
                   label={t('reference.tableLabel')}
                   columns={columns}
                   density={density}
                   emptyContent={t('reference.emptyDescription')}
+                  rowSeparators={rowSeparators}
                   rows={pageRecords}
+                  stickyHeader={stickyHeader}
                   selection={{
                     mode: 'multiple',
                     selectedIds,

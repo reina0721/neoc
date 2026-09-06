@@ -3,30 +3,18 @@ import type { NavigationContribution } from '@community-go/plugin-framework/navi
 /**
  * system-tools —— Sidebar Navigation Contribution。
  *
- * Group `system`（plugins 公共 Group Alias）下的纯 Disclosure Parent
- * （无 routeId，Shell 点击只展开/收起）。icons 与 preferences 是两个可见 Child。
+ * Group `system`（plugins 公共 Group Alias）下的 leaf Parent：原"系统工具"分组下的
+ * preferences 已迁出为独立 settings 插件（107 单轨清理），此处收敛为单一入口
+ * "Icon 大全"（/system-tools/icons），不保留旧入口/旧路由别名。
  */
 export const navigationContribution = {
   parents: [
     {
       navigationId: 'system-tools.root',
-      labelKey: 'systemTools.nav.root',
+      labelKey: 'systemTools.nav.icons',
       groupId: 'system',
       iconId: 'settings',
-      children: [
-        {
-          navigationId: 'system-tools.root.icons',
-          labelKey: 'systemTools.nav.icons',
-          routeId: 'system-tools.icons',
-          order: 0,
-        },
-        {
-          navigationId: 'system-tools.root.preferences',
-          labelKey: 'systemTools.nav.preferences',
-          routeId: 'system-tools.preferences',
-          order: 1,
-        },
-      ],
+      routeId: 'system-tools.icons',
     },
   ],
 } as const satisfies NavigationContribution;

@@ -7,6 +7,12 @@
     ".": "./src/index.ts",
     "./navigation": "./src/navigation-contract.ts",
     "./plugin": "./src/plugin.tsx",
+    "./preferences": "./src/preferences.tsx",
+    "./workspace": "./src/workspace.tsx",
+    "./workbench": "./src/workbench.tsx",
+    "./notifications": "./src/notifications.tsx",
+    "./commands": "./src/commands.tsx",
+    "./leave-confirm": "./src/leave-confirm.tsx",
     "./schemas": "./src/schemas.ts",
     "./schemas/runtime": "./src/schemas-runtime.ts",
     "./target": "./src/target-index.ts"

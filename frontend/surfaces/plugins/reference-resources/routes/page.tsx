@@ -3,8 +3,10 @@
 import { Page, PageHeader } from '@community-go/surface-foundation/layout';
 import { StatusPill, type StatusTone } from '@community-go/ui-adapter/status-pill';
 import { Panel } from '@community-go/ui-adapter/panel';
-import { route, RouteLink } from '@community-go/plugin-framework/plugin';
+import { useCommandsPort } from '@community-go/plugin-framework/commands';
+import { route, RouteLink, usePluginNavigation } from '@community-go/plugin-framework/plugin';
 import { useFrontendTranslation } from '@community-go/i18n';
+import { useEffect } from 'react';
 
 import { getReferenceResources, type ReferenceResource } from '../data';
 
@@ -15,7 +17,26 @@ const statusTone: Record<ReferenceResource['status'], StatusTone> = {
 
 export default function ReferenceResourcesListPage() {
   const { t } = useFrontendTranslation();
+  const { navigate } = usePluginNavigation();
+  const commandsPort = useCommandsPort();
   const resources = getReferenceResources();
+
+  // 命令注册（SET-006-006）：新建参考资源——命令菜单入口与页面按钮（PageHeader
+  // action RouteLink）引用同一目标；页面级作用域，卸载注销。只依赖稳定 port；
+  // t/navigate 在注册闭包内捕获（命令执行在用户触发时，非渲染期）。
+  useEffect(() => {
+    return commandsPort.registerCommand({
+      id: 'reference-resources.new',
+      label: t('referenceResources.list.create'),
+      description: t('referenceResources.list.createCommandDescription'),
+      scope: 'page',
+      isAvailable: () => ({ available: true }),
+      run: () => {
+        void navigate(route('reference-resources.create'));
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commandsPort]);
 
   return (
     <Page>

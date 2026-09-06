@@ -16,9 +16,14 @@ import {
 } from 'lucide-react';
 import { useFrontendTranslation } from '@community-go/i18n';
 import { Page, PageHeader, Section } from '@community-go/surface-foundation/layout';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { RouterTextLink } from '../host/router-text-link';
 import { ViewportReveal } from '@community-go/surface-foundation/viewport-reveal';
+import { useShellStore } from '../state/use-shell-store';
+import { useWorkbenchStore } from '../state/use-workbench-store';
+import { useWorkspaceStore } from '../state/use-workspace-store';
 
 const capabilityDefinitions = [
   { id: 'design', progress: 78, icon: Layers3, status: 'ready' },
@@ -36,6 +41,46 @@ const metrics = [
 
 export default function OverviewPage() {
   const { t } = useFrontendTranslation();
+  // 首页工作区段（SET-005-005）：收藏 + 最近访问（Host store 直接消费；显示开关
+  // 由导航偏好 showRecents 控制；最近记录由 recent-visit-recorder 驱动）。
+  const recents = useWorkbenchStore((state) => state.recents);
+  const favorites = useWorkbenchStore((state) => state.favorites);
+  const showRecents = useShellStore((state) => state.preferences.navigation.showRecents);
+  const showWorkbench = showRecents && recents.length > 0;
+  const showFavorites = favorites.length > 0;
+
+  // 自动恢复未完成工作（导航偏好 autoRestoreWorkspace，默认关）：进入首页根入口时，
+  // 若存在含未提交草稿的页面记录 → 重定向回该草稿页（工作恢复目标优先于首页）。
+  const autoRestoreWorkspace = useShellStore(
+    (state) => state.preferences.navigation.autoRestoreWorkspace,
+  );
+  const router = useRouter();
+  useEffect(() => {
+    if (!autoRestoreWorkspace) return;
+    const records = useWorkspaceStore.getState().records;
+    const pagePathByRecordId: Readonly<Record<string, string>> = {
+      'reference-resources.create': '/reference-resources/create',
+      'reference-resources.edit': '/reference-resources/edit',
+    };
+    const restoreTarget = Object.keys(records)
+      .map((pageId) => ({ pageId, record: records[pageId] }))
+      .find(({ pageId, record }) => {
+        const path = pagePathByRecordId[pageId];
+        if (!path) return false;
+        // 草稿有实际内容才视为未完成工作。
+        const draft = record?.draft;
+        return (
+          draft !== undefined &&
+          Object.values(draft).some((value) => typeof value === 'string' && value !== '')
+        );
+      });
+    if (restoreTarget) {
+      const href = pagePathByRecordId[restoreTarget.pageId];
+      if (href) void router.replace(href);
+    }
+    // 只在首页根入口挂载时评估一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRestoreWorkspace]);
 
   return (
     <Page>
@@ -78,6 +123,33 @@ export default function OverviewPage() {
           </Card>
         ))}
       </div>
+
+      {(showWorkbench || showFavorites) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {showFavorites ? (
+            <Section title={t('overview.favoritesTitle')}>
+              <ul className="flex flex-col gap-1 p-5">
+                {favorites.map((favorite) => (
+                  <li key={favorite.pathname}>
+                    <RouterTextLink href={favorite.pathname}>{favorite.title}</RouterTextLink>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+          {showWorkbench ? (
+            <Section title={t('overview.recentsTitle')}>
+              <ul className="flex flex-col gap-1 p-5">
+                {recents.slice(0, 6).map((recent) => (
+                  <li key={recent.pathname}>
+                    <RouterTextLink href={recent.pathname}>{recent.title}</RouterTextLink>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+        </div>
+      )}
 
       <ViewportReveal>
         <Section

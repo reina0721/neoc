@@ -1,11 +1,19 @@
 'use client';
 
 import { Page, PageHeader } from '@community-go/surface-foundation/layout';
+import { Action } from '@community-go/ui-adapter/action';
+import { IconAction } from '@community-go/ui-adapter/icon-action';
 import { StatusPill, type StatusTone } from '@community-go/ui-adapter/status-pill';
 import { DescriptionList } from '@community-go/ui-adapter/description-list';
+import { useFeedback } from '@community-go/ui-adapter/feedback-context';
 import { Panel } from '@community-go/ui-adapter/panel';
+import { usePreferencesPort } from '@community-go/plugin-framework/preferences';
+import { useWorkbenchPort } from '@community-go/plugin-framework/workbench';
 import { route, RouteLink } from '@community-go/plugin-framework/plugin';
 import { useFrontendTranslation } from '@community-go/i18n';
+import type { Preferences } from '@community-go/surface/preferences-model';
+import { Star } from 'lucide-react';
+import { useSyncExternalStore, useState } from 'react';
 
 import { getReferenceResources } from '../../data';
 import type { ReferenceResource } from '../../data';
@@ -17,18 +25,80 @@ const statusTone: Record<ReferenceResource['status'], StatusTone> = {
 
 export default function ReferenceResourcesDetailPage() {
   const { t } = useFrontendTranslation();
+  const { notify } = useFeedback();
+  const preferencesPort = usePreferencesPort<Preferences>();
   const resource = getReferenceResources()[0] ?? null;
+  const [copied, setCopied] = useState(false);
+  // 面包屑（导航偏好 breadcrumbs，默认开）：canonical hierarchy 列表 → 详情。
+  const breadcrumbsOn = preferencesPort.getSnapshot().navigation.breadcrumbs;
+  // 收藏（工作台 Port）：首页"收藏"区段的真实数据来源。
+  const workbenchPort = useWorkbenchPort();
+  const favoritePath = '/reference-resources/detail';
+  const isFavorite = useSyncExternalStore(
+    (onChange) => workbenchPort.subscribe(onChange),
+    () => workbenchPort.isFavorite(favoritePath),
+    () => workbenchPort.isFavorite(favoritePath),
+  );
+  const toggleFavorite = () => {
+    workbenchPort.toggleFavorite({
+      pathname: favoritePath,
+      title: t('referenceResources.detail.title'),
+    });
+  };
+
+  const copyId = async () => {
+    if (!resource) return;
+    await navigator.clipboard.writeText(resource.id);
+    // 复制后反馈（操作偏好 copyFeedback，默认开）：真实复制成功 → 提示。
+    if (preferencesPort.getSnapshot().actionPreferences.copyFeedback) {
+      notify({ title: t('referenceResources.detail.copyFeedbackTitle'), tone: 'success' });
+    }
+    setCopied(true);
+  };
 
   return (
     <Page>
       <PageHeader
+        {...(breadcrumbsOn
+          ? {
+              breadcrumbLabel: t('referenceResources.common.breadcrumbLabel'),
+              breadcrumbs: [
+                { label: t('referenceResources.nav.root') },
+                { label: t('referenceResources.detail.title'), current: true },
+              ],
+            }
+          : {})}
         eyebrow="Reference · File Routes"
         title={t('referenceResources.detail.title')}
         description={t('referenceResources.detail.description')}
         actions={
-          <RouteLink target={route('reference-resources')}>
-            {t('referenceResources.detail.back')}
-          </RouteLink>
+          <>
+            {resource ? (
+              <IconAction
+                label={t(
+                  isFavorite
+                    ? 'referenceResources.detail.removeFavorite'
+                    : 'referenceResources.detail.addFavorite',
+                )}
+                onPress={toggleFavorite}
+              >
+                <Star
+                  aria-hidden="true"
+                  className={isFavorite ? 'size-4 fill-brand text-brand' : 'size-4'}
+                />
+              </IconAction>
+            ) : null}
+            {resource ? (
+              <Action disabled={copied} onPress={() => void copyId()} variant="secondary">
+                {copied
+                  ? t('referenceResources.detail.copied')
+                  : t('referenceResources.detail.copyId')}
+              </Action>
+            ) : null}
+            <RouteLink target={route('reference-resources')}>
+              {t('referenceResources.detail.back')}
+            </RouteLink>
+          </>
         }
       />
       {resource ? (

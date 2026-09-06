@@ -153,9 +153,9 @@ export const navigationContribution = {
           order: 0,
         },
         {
-          navigationId: 'system-tools.root.preferences',
+          navigationId: 'system-tools.root.tools',
           labelKey: '…',
-          routeId: 'system-tools.preferences',
+          routeId: 'system-tools.tools',
           order: 1,
         },
       ],
@@ -401,10 +401,10 @@ export function generateStaticParams() {
   Route，`iconId: 'resource'`）；create/detail/edit 是直达 Route（不在 Sidebar，
   正常访问），Route identity 由 pluginId + 文件树派生；Link / imperative navigation
   使用 Route Target API；Root Provider 只安装一次 Host Navigation Port。
-- `system-tools`：Group `system` 下纯 Disclosure Parent `system-tools.root`
-  （无 routeId，Shell 点击只展开/收起）→ Child Icon 大全（`icons`，经
-  `NavigationIcon` 渲染受控 vocabulary）+ Child 偏好设置（`preferences`，
-  经 `usePluginLocale` 读写 locale；从 Host apps/web 物理迁入）。
+- `system-tools`：Group `system` 下 leaf Parent `system-tools.root`，routeId 指向
+  Icon 大全（`icons`，经 `NavigationIcon` 渲染受控 vocabulary）。原偏好设置
+  （`preferences`）已迁出为独立 `settings` 插件（见 docs/changes/107-settings-center，
+  单轨清理：不保留旧入口/旧路由别名）。
 - Shell 不再按 navigationId/pluginId 手工映射业务图标（统一 iconId → 唯一
   components map resolver）；Sidebar 只渲染 Registry resolved model。
 

@@ -7,7 +7,8 @@ async function expectHydrated(page: Page) {
 async function expectReferenceReady(page: Page) {
   await expectHydrated(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('高密度数据工作台');
-  await expect(page.getByRole('grid').getByRole('row')).toHaveCount(13);
+  // 默认每页 20 → 首页 20 数据行 + 1 表头。
+  await expect(page.getByRole('grid').getByRole('row')).toHaveCount(21);
 }
 
 test('桌面与超宽屏 Reference 布局保持稳定', async ({ page }) => {
@@ -97,7 +98,7 @@ test('状态体系页面保持 Loading 与异常状态视觉基线', async ({ pa
   await expect(page).toHaveScreenshot('states-desktop.png', { fullPage: true });
 });
 
-test('Overview、Reference Form 与 Preferences 真实页面进入视觉矩阵', async ({ page }) => {
+test('Overview、Reference Form 与 Settings 真实页面进入视觉矩阵', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.goto('/');
@@ -110,10 +111,10 @@ test('Overview、Reference Form 与 Preferences 真实页面进入视觉矩阵',
   await expect(page.getByRole('heading', { name: '复杂设置与审批表单' })).toBeVisible();
   await expect(page).toHaveScreenshot('reference-form-desktop.png', { fullPage: true });
 
-  await page.goto('/system-tools/preferences');
+  await page.goto('/settings');
   await expectHydrated(page);
-  await expect(page.getByRole('heading', { name: '偏好设置' })).toBeVisible();
-  await expect(page).toHaveScreenshot('preferences-desktop.png', { fullPage: true });
+  await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
+  await expect(page).toHaveScreenshot('settings-desktop.png', { fullPage: true });
 });
 
 test('Toast、Destructive Confirm 与 Compact Density 开启态进入视觉矩阵', async ({ page }) => {
