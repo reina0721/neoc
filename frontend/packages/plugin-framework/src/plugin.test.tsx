@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import {
   PluginNavigationProvider,
   RouteLink,
   route,
+  schemas,
   usePluginNavigation,
+  type FoundationSchema,
   type PluginNavigationPort,
+  type SchemaIssue,
 } from './plugin';
 
 function createPort(overrides: Partial<PluginNavigationPort> = {}): PluginNavigationPort {
@@ -98,5 +102,15 @@ describe('Plugin Framework plugin API', () => {
         <RouteLink target={route('reference-resources.detail', { id: 'a' })}>detail</RouteLink>,
       ),
     ).toThrow(/PluginNavigationProvider 未安装/);
+  });
+
+  it('schemas 命名空间暴露 getSchemaIssues（可编译调用示例）', () => {
+    const schema: FoundationSchema<{ name: string }> = z.object({ name: z.string().min(2) });
+    const result = schema.safeParse({ name: '' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const issues: readonly SchemaIssue[] = schemas.getSchemaIssues(result.error);
+      expect([...issues]).toEqual([{ path: ['name'], code: 'too_small' }]);
+    }
   });
 });

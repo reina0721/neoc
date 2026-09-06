@@ -16,11 +16,23 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 
+import { getSchemaIssues as schemasGetSchemaIssues } from '@community-go/schemas';
 import type { RouteTarget } from './target-types';
 
 export type { RouteTarget } from './target-types';
 export { route } from './target';
 export type { PluginDefinition } from './contract';
+
+/* ------------------------------------------------------------------ */
+/* Schemas 能力命名空间（浏览器安全，只 re-export schemas 根入口）         */
+/* ------------------------------------------------------------------ */
+
+/** Plugin 消费的 schemas 能力（值命名空间；类型随 /schemas 与根类型导出）。 */
+export const schemas = {
+  getSchemaIssues: schemasGetSchemaIssues,
+} as const;
+
+export type { FoundationSchema, SchemaIssue } from '@community-go/schemas';
 
 /** Plugin 层 Navigation Port：Host 在 Composition Root 注入完整实现。 */
 export type PluginNavigationPort = Readonly<{

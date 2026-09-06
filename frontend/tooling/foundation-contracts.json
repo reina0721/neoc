@@ -141,11 +141,13 @@
       "kind": "framework",
       "owner": "plugin contract, registry, route target and host capability",
       "maturity": "experimental",
-      "exports": [".", "./navigation", "./plugin", "./target"],
+      "exports": [".", "./navigation", "./plugin", "./schemas", "./schemas/runtime", "./target"],
       "authorityRoutes": ["/reference-resources"],
       "evidence": [
         "packages/plugin-framework/src/framework.test.ts",
-        "packages/plugin-framework/src/plugin.test.tsx"
+        "packages/plugin-framework/src/plugin.test.tsx",
+        "packages/plugin-framework/src/schemas.test.ts",
+        "packages/plugin-framework/src/schemas-runtime.test.ts"
       ]
     },
     "@community-go/surface": {

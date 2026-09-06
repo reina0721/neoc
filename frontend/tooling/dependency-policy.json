@@ -35,7 +35,7 @@
     },
     "@community-go/schemas": {
       "owner": "schema contract primitives",
-      "allowed": ["apps/web", "packages/form-foundation", "surfaces"]
+      "allowed": ["apps/web", "packages/form-foundation", "packages/plugin-framework", "surfaces"]
     },
     "@community-go/types": {
       "owner": "stable shared types",

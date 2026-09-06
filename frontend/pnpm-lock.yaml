@@ -185,6 +185,9 @@ importers:
       '@community-go/core':
         specifier: workspace:*
         version: link:../core
+      '@community-go/schemas':
+        specifier: workspace:*
+        version: link:../schemas
       '@community-go/types':
         specifier: workspace:*
         version: link:../types
@@ -207,6 +210,9 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@24.13.3)(jsdom@30.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.2.2(@types/node@24.13.3)(jiti@2.7.0))
+      zod:
+        specifier: ^4.5.2
+        version: 4.5.2
 
   packages/schemas:
     dependencies:

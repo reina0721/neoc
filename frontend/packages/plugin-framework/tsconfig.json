@@ -1,5 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["react"] },
+  "compilerOptions": {
+    "types": ["react", "node"],
+    "allowImportingTsExtensions": true
+  },
   "include": ["src"]
 }

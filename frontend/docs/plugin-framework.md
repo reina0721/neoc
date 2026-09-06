@@ -82,6 +82,38 @@ Root Provider 中的 Host Navigation Port。Route Target 是项目**增强能力
 route、跨 Plugin 稳定引用），不是替代 Next 原生导航的强制方式——不为维护它而禁止
 Plugin 正常使用 Next Link/Router。
 
+### Plugin Schema 能力接入
+
+`@community-go/schemas` 的公共能力经 Plugin Framework 两个独立入口暴露，Plugin
+只消费公开符号，不访问 schemas 内部实现（`packages/schemas/src/**` 一律禁止）：
+
+- **`@community-go/plugin-framework/schemas`（浏览器安全）**：显式转出
+  `FoundationSchema`、`SchemaIssue`（类型）与 `getSchemaIssues`（值）。该入口
+  **不含 Node Runtime**（schemas 根入口对 zod 仅 type import），浏览器与 Server
+  Component 均可消费。
+- **`@community-go/plugin-framework/schemas/runtime`（Node 装配方）**：显式接入
+  `@community-go/schemas/runtime` 已公开的 Runtime 工厂（`createSchemaRuntime`）、
+  契约（`SchemaRuntime` / `SchemaRuntimeOptions` / `SchemaSourceDescriptor`）与
+  错误类型（`SchemaRuntimeError` / `SourceNotFoundError`）。Runtime 实例沿用原有
+  公开方法（listSources/readSource/validate/applyPatch/generate/checkFreshness/
+  watch/close），**创建与关闭由装配方负责**（Node 环境）；标注为内部用途的
+  `SOURCE_PATHS` 不公开。该入口依赖 schemas/runtime 自身的 Node 环境要求，**不得**
+  被浏览器入口 import。
+- **`@community-go/plugin-framework/plugin` 的 `schemas` 命名空间**：Plugin 页面可
+  直接消费浏览器安全值能力（与直接 import `/schemas` 等价）：
+
+```ts
+import { schemas } from '@community-go/plugin-framework/plugin';
+import type { FoundationSchema, SchemaIssue } from '@community-go/plugin-framework/plugin';
+
+const issues = schemas.getSchemaIssues(error); // SchemaIssue[]
+```
+
+函数引用、参数、返回值与错误语义与 `@community-go/schemas` 原导出完全一致（转出
+同一模块引用，不做二次封装）。本轮只完成公共能力装配与暴露；浏览器到 Node 的
+Runtime 调用链**未打通**（无服务/协议/Adapter），Runtime 仍保留其 Node 运行环境
+要求。
+
 ### Sidebar Navigation Contribution（Group → Parent → Child）
 
 **Sidebar 固定模型**：
