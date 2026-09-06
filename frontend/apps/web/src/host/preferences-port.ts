@@ -19,6 +19,7 @@ import type {
 } from '@community-go/plugin-framework/preferences';
 import {
   validatePreferences,
+  PREFERENCES_VERSION,
   type PreferenceCategory,
   type Preferences,
 } from '@community-go/surface/preferences-model';
@@ -76,6 +77,18 @@ function toPersistResult(fn: () => void): PersistResult {
   }
 }
 
+/**
+ * 显式持久化当前偏好完整快照（v1 envelope）。zustand persist 的写入经 toThenable
+ * catch 吞错（quota/安全错误不向上抛），因此 Port 在内存变更后**显式**写一次
+ * localStorage 以取得真实失败语义（SET-003-005：不静默宣称保存成功）；zustand 的
+ * 后续同值写入无害。成功后返回 true，失败抛错由 toPersistResult 归类。
+ */
+function persistSnapshot(): void {
+  const preferences = useShellStore.getState().preferences;
+  const envelope = JSON.stringify({ state: { preferences }, version: PREFERENCES_VERSION });
+  window.localStorage.setItem(PERSIST_KEY, envelope);
+}
+
 /** 创建 Preferences Port（Host composition root 单次调用）。 */
 export function createHostPreferencesPort(): PreferencesPort<Preferences> & {
   /** 订阅底层 store（zustand）；返回取消函数。 */
@@ -87,12 +100,20 @@ export function createHostPreferencesPort(): PreferencesPort<Preferences> & {
     getSnapshot: () => useShellStore.getState().preferences,
     subscribe: (listener) => useShellStore.subscribe(listener),
     updateCategory: (category, patch) =>
-      toPersistResult(() =>
-        useShellStore.getState().updateCategory(category as PreferenceCategory, patch),
-      ),
+      toPersistResult(() => {
+        useShellStore.getState().updateCategory(category as PreferenceCategory, patch);
+        persistSnapshot();
+      }),
     resetCategory: (category) =>
-      toPersistResult(() => useShellStore.getState().resetCategory(category as PreferenceCategory)),
-    resetAll: () => toPersistResult(() => useShellStore.getState().resetAll()),
+      toPersistResult(() => {
+        useShellStore.getState().resetCategory(category as PreferenceCategory);
+        persistSnapshot();
+      }),
+    resetAll: () =>
+      toPersistResult(() => {
+        useShellStore.getState().resetAll();
+        persistSnapshot();
+      }),
   };
 
   const subscribeStore = (listener: () => void) => useShellStore.subscribe(listener);

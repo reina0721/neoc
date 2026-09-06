@@ -142,6 +142,13 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       store → providers data-*/lang 生效；持久化失败呈现 Alert（notSaved）+ 重试。证据：
       settings.spec.ts（切深色→data-theme=dark；切蓝色→data-accent=blue；切 English→
       lang=en；刷新后保持；Axe 无违规）——真实浏览器验证。
+      **失败呈现全分类落地**：zustand persist 的 setItem 经 toThenable catch **吞错**
+      （quota/安全错误不上抛）→ Host preferences-port 在内存变更后**显式写完整快照**
+      （persistSnapshot）取得真实失败语义；settings 页 reportingPort 代理让**所有分类
+      控件**（switchRow/Radio/Select/恢复）统一上报 PersistResult → notSaved 横幅 +
+      重试（重放上次操作）。证据：persist-failure.spec.ts e2e 通过（模拟 setItem
+      QuotaExceededError → 开关会话保留 + 横幅出现 → 恢复存储点重试 → 横幅消失 +
+      重载值保持）。
 - [x] `SET-004-008` 外观 → 动效偏好（motion）真实消费：Host `MotionPolicyProvider`
       新增 `preference` prop（订阅 shell store appearance.motion）——用户 reduced/standard
       硬设 `data-motion-mode`（**Motion Inspector 的开发配置不得覆盖用户更强的减少动效
@@ -509,8 +516,9 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       覆盖；corrupt-settings.spec.ts e2e 通过：横幅原因 + 恢复默认动作 →
       重建记录无横幅）、草稿冲突（workspace-port.test 5 tests：跨窗口
       conflict 不覆盖/同窗口不误报）、重试/刷新恢复（恢复默认 e2e + draft/分页/
-      筛选/排序记忆重载恢复）。**剩余**：存储拒绝/容量不足的 runtime 呈现（同
-      错误呈现路径已就绪，容量不足按存储异常错误码扩展）。
+      筛选/排序记忆重载恢复）。**存储拒绝/容量不足 runtime 呈现已完成**：
+      preferences-port 显式写快照 + settings reportingPort 全分类 notSaved 横幅 +
+      重试（persist-failure.spec 通过）。SET-008-002 **完成**。
 - [x] `SET-008-003`（完成）导航与数据保护用例：navigation-protection.spec.ts
       （同路由 no-op + 浏览器返回）+ rapid-navigation.spec.ts e2e 2 passed
       （**连续导航**：快速依次跳转 5 次全部成功无错误边界；**连续导航含离开确认**：

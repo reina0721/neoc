@@ -1,7 +1,11 @@
 'use client';
 
 import { useFrontendTranslation } from '@community-go/i18n';
-import { usePreferencesPort, type PersistResult } from '@community-go/plugin-framework/preferences';
+import {
+  usePreferencesPort,
+  type PersistResult,
+  type PreferencesPort,
+} from '@community-go/plugin-framework/preferences';
 import type { Preferences } from '@community-go/surface/preferences-model';
 import { SettingsLayout } from '@community-go/surface-foundation/detail-settings';
 import { Page, PageHeader, Section } from '@community-go/surface-foundation/layout';
@@ -62,7 +66,36 @@ export default function SettingsPage() {
     setLastResult(result);
   };
 
-  const ctx = { port, prefs: preferences };
+  // 统一持久化失败呈现：所有分类控件（switchRow/Radio/Select）与恢复按钮经
+  // reportingPort 上报 PersistResult —— 失败时显示"未保存到此浏览器" + 允许重试
+  // （会话效果保留；重试 = 重放上次操作）。Appearance 用 apply 走同一条呈现。
+  const reportingPort: PreferencesPort<Preferences> = {
+    getSnapshot: port.getSnapshot.bind(port),
+    subscribe: port.subscribe.bind(port),
+    updateCategory: (category, patch) => {
+      const run = () => port.updateCategory(category, patch);
+      const result = run();
+      setLastApply(() => run);
+      setLastResult(result);
+      return result;
+    },
+    resetCategory: (category) => {
+      const run = () => port.resetCategory(category);
+      const result = run();
+      setLastApply(() => run);
+      setLastResult(result);
+      return result;
+    },
+    resetAll: () => {
+      const run = () => port.resetAll();
+      const result = run();
+      setLastApply(() => run);
+      setLastResult(result);
+      return result;
+    },
+  };
+
+  const ctx = { port: reportingPort, prefs: preferences };
 
   // 设置搜索：查询非空时经 settings-index 匹配（名称/说明/分类 + 同义词），
   // 结果可定位（滚动 + 聚焦）到对应分类区段；清空恢复全部分类。
