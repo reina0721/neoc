@@ -779,3 +779,11 @@ export function formatDateOnly(dateFormat: DateFormat, value: Date | number | st
       return `${day}/${month}/${year}`;
   }
 }
+
+/** IANA 时区候选（SelectField 有限集合；'auto' = 系统时区）。 */
+export const TIME_ZONE_OPTIONS = [
+  'auto',
+  'Asia/Shanghai',
+  'Europe/London',
+  'America/New_York',
+] as const;

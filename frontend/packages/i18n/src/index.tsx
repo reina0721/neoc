@@ -88,3 +88,5 @@ export function formatRelativeTime(
 ): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit);
 }
+
+export { formatTimeOfDay, type HourCycleOption, type TimeDisplayOptions } from './format';

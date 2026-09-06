@@ -3,6 +3,7 @@
 import { useFrontendTranslation } from '@community-go/i18n';
 import type { PreferencesPort } from '@community-go/plugin-framework/preferences';
 import type { Preferences } from '@community-go/surface/preferences-model';
+import { TIME_ZONE_OPTIONS } from '@community-go/surface/preferences-model';
 import { RadioGroupField, SelectField, SwitchField } from '@community-go/ui-adapter/form-field';
 import { TextLink } from '@community-go/ui-adapter/navigation';
 import type { ReactNode } from 'react';
@@ -300,6 +301,18 @@ export function LocaleRegionSection({ ctx }: Readonly<{ ctx: Ctx }>) {
         value={region.dateFormat}
         onValueChange={(value) =>
           ctx.port.updateCategory('localeRegion', { dateFormat: value } as never)
+        }
+      />
+      <SelectField
+        hint={t('settings.localeRegion.timeZoneHint')}
+        label={t('settings.localeRegion.timeZone')}
+        options={TIME_ZONE_OPTIONS.map((zone) => ({
+          label: zone === 'auto' ? t('settings.localeRegion.timeZoneAuto') : zone,
+          value: zone,
+        }))}
+        value={region.timeZone}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('localeRegion', { timeZone: value } as never)
         }
       />
       <RadioGroupField

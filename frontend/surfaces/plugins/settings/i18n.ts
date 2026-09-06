@@ -153,6 +153,9 @@ export const pluginI18nResources = {
         localeRegion: {
           language: '界面语言',
           dateFormat: '日期格式',
+          timeZone: '时区',
+          timeZoneHint: '自动 = 跟随系统时区；其余为指定 IANA 时区。',
+          timeZoneAuto: '自动（跟随系统）',
           hourCycle: '时间格式',
           showSeconds: '显示秒',
           relativeTime: '相对时间',
@@ -354,6 +357,9 @@ export const pluginI18nResources = {
         localeRegion: {
           language: 'Language',
           dateFormat: 'Date format',
+          timeZone: 'Time zone',
+          timeZoneHint: 'Auto follows the system time zone; others select an IANA zone.',
+          timeZoneAuto: 'Auto (follow system)',
           hourCycle: 'Time format',
           showSeconds: 'Show seconds',
           relativeTime: 'Relative time',

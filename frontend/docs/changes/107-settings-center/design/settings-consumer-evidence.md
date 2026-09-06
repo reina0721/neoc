@@ -62,11 +62,11 @@
 
 ## 语言与地区 Locale
 
-| 设置                          | 字段                  | 默认       | 真实消费者                                                       | 证据                                    |
-| ----------------------------- | --------------------- | ---------- | ---------------------------------------------------------------- | --------------------------------------- |
-| 界面语言                      | localeRegion.language | zh-CN      | i18n locale + html lang                                          | settings.spec（English 即时生效持久化） |
-| 日期格式                      | dateFormat            | YYYY-MM-DD | resource-list updated 列 formatDateOnly                          | date-format.spec                        |
-| 时区/时间/秒/相对/数字/周起始 | 其余 localeRegion     | —          | preferences-model 校验 + formatDateOnly/timeToIntlOptions 纯函数 | preferences-model.test（16）            |
+| 设置                              | 字段                  | 默认       | 真实消费者                                                                                    | 证据                                         |
+| --------------------------------- | --------------------- | ---------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| 界面语言                          | localeRegion.language | zh-CN      | i18n locale + html lang                                                                       | settings.spec（English 即时生效持久化）      |
+| 日期格式                          | dateFormat            | YYYY-MM-DD | resource-list updated 列 formatDateOnly                                                       | date-format.spec                             |
+| 时区/时间格式/秒/相对/数字/周起始 | 其余 localeRegion     | —          | 时刻显示（timeZone/hourCycle/showSeconds）→ i18n `formatTimeOfDay` → 通知中心条目时间 caption | time-display.spec（24h；12h AM/PM 真实联动） |
 
 ## 通知 Notifications
 

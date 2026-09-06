@@ -4,7 +4,6 @@ test('播放提示音：真实通知发布触发 AudioContext 提示音', async 
   // 预装 AudioContext 探针：记录构造次数（WebAudio 无资源文件）。
   await page.addInitScript(() => {
     let calls = 0;
-    const Real = window.AudioContext;
     // 用最小 stub 避免真实音频设备依赖；记录调用并保留接口形状。
     (window as unknown as { AudioContext: unknown }).AudioContext = class {
       constructor() {

@@ -3,7 +3,7 @@
 import { Bell, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
 
-import { useFrontendTranslation } from '@community-go/i18n';
+import { useFrontendTranslation, formatTimeOfDay } from '@community-go/i18n';
 import { Action } from '@community-go/ui-adapter/action';
 import { Badge } from '@community-go/ui-adapter/feedback';
 import { StatusPill } from '@community-go/ui-adapter/status-pill';
@@ -19,7 +19,7 @@ import { useShellStore } from '../state/use-shell-store';
  * 通知仍由发布方收纳进 store，本入口隐藏不代表丢失）；showBadge 关时不显示未读角标。
  */
 export function NotificationCenter() {
-  const { t } = useFrontendTranslation();
+  const { t, locale } = useFrontendTranslation();
   const [open, setOpen] = useState(false);
   const items = useNotificationsStore((state) => state.items);
   const unread = items.filter((item) => !item.read).length;
@@ -27,6 +27,8 @@ export function NotificationCenter() {
     (state) => state.preferences.notifications.inAppNotifications,
   );
   const showBadge = useShellStore((state) => state.preferences.notifications.showBadge);
+  // 时刻显示（语言与地区 hourCycle/showSeconds/timeZone）：通知条目真实时钟消费。
+  const localeRegion = useShellStore((state) => state.preferences.localeRegion);
 
   if (!inAppNotifications) return null;
 
@@ -108,6 +110,17 @@ export function NotificationCenter() {
                         {t('shell.notificationNow')}
                       </span>
                     ) : null}
+                    <span className="mt-0.5 block text-xs text-ink-muted">
+                      {formatTimeOfDay(
+                        locale,
+                        {
+                          timeZone: localeRegion.timeZone,
+                          hourCycle: localeRegion.hourCycle,
+                          showSeconds: localeRegion.showSeconds,
+                        },
+                        item.createdAt,
+                      )}
+                    </span>
                   </button>
                 </li>
               ))}
