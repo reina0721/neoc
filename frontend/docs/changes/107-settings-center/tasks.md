@@ -336,6 +336,16 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       column-settings 2/remember-sort 2 新增；round-60 恢复横幅无回归）；全部 gates
       绿（architecture 424）。提交：be87704c/105f69f2/94b830d1/69a3259b/84dcd6fc/
       e9437cb1（feat×4 + test + fix + docs，均未推送）。剩余见 SET-002/008-008 条目。
+- [x] `SET-008`（快照 5）**全套 e2e 169/169 passed**（12.1m）+ 单测全绿
+      （apps/web 124 + surfaces 49 + plugin-framework 40 + surface-foundation 45 +
+      state-foundation 39 = 297）；round-69 corrupt runtime 修复无回归。**corrupt
+      runtime 缺口已修复**（lifecycle error 态不再自动 trigger + shell 错误分支清
+      损坏键，见 SET-008-002）；**桌面通知拒绝原因**经真实通知管线呈现（SET-008-005
+      完成）；全模型字段孤儿扫描全清（timeZone 补控 + i18n formatTimeOfDay 时钟显示）。
+      3 个 visual 基线随新控件/时间 caption 再生成（reference-desktop/
+      reference-multi-select/settings-desktop，待人工确认）。提交至 760deae8 共
+      17 个（均未推送）。**剩余**：SET-002-002/008-004 人工视觉门 + SET-002-005
+      列宽（HeroUI 无 resizable）+ density schema 权威化 + 存储拒绝/容量不足呈现。
 - [x] `SET-006-001`（搜索时机）resource-list 订阅 `actionPreferences.searchTrigger`：
       enter（默认）→ 键入不立即过滤（appliedQuery 回车/表单提交应用，clear 同步重置）；
       auto → 键入即时过滤。证据：search-trigger.spec.ts e2e 2 passed（默认 enter：
