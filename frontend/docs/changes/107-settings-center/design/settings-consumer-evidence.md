@@ -6,13 +6,13 @@
 
 ## 外观 Appearance
 
-| 设置                          | 字段                                               | 默认     | 真实消费者                                                                                             | 证据                                             |
-| ----------------------------- | -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| 主题模式                      | appearance.themeMode                               | system   | Host providers 写 `html[data-theme]`（CSS token 门控）；旧值 migrate 保留                              | settings.spec / providers.test.tsx（v0→v1 迁移） |
-| 强调色                        | appearance.accent                                  | purple   | Host providers 写 `html[data-accent]`；design-system 生成 4 组 accent 覆盖块                           | settings.spec（purple/blue/green/orange 切换）   |
-| 动效偏好                      | appearance.motion                                  | system   | Host MotionPolicyProvider preference prop → `html[data-motion-mode]`（reduced 硬设，Inspector 不覆盖） | motion-preference.spec                           |
-| 界面密度/字号/内容宽度/对比度 | appearance.density/fontScale/contentWidth/contrast | —        | **无运行时消费者**（settings 控件存在；Design System 语义映射未落地 = SET-002-004 剩余）               | 见 SET-002-004 未完成                            |
-| 侧栏行为                      | navigation.sidebarBehavior                         | remember | ShellRoot collapsed 投影 + 折叠/展开按钮                                                               | navigation.spec / shell-store.test               |
+| 设置                          | 字段                                               | 默认        | 真实消费者                                                                                                                                                                                                    | 证据                                                                                                            |
+| ----------------------------- | -------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 主题模式                      | appearance.themeMode                               | system      | Host providers 写 `html[data-theme]`（CSS token 门控）；旧值 migrate 保留                                                                                                                                     | settings.spec / providers.test.tsx（v0→v1 迁移）                                                                |
+| 强调色                        | appearance.accent                                  | purple      | Host providers 写 `html[data-accent]`；design-system 生成 4 组 accent 覆盖块                                                                                                                                  | settings.spec（purple/blue/green/orange 切换）                                                                  |
+| 动效偏好                      | appearance.motion                                  | system      | Host MotionPolicyProvider preference prop → `html[data-motion-mode]`（reduced 硬设，Inspector 不覆盖）                                                                                                        | motion-preference.spec                                                                                          |
+| 界面密度/字号/内容宽度/对比度 | appearance.density/fontScale/contentWidth/contrast | standard 档 | Host providers 写 `html[data-density/data-font-scale/data-content-width/data-contrast]`；tokens.css 保留外层 data-* 覆盖（rem 缩放 / --spacing-* 密度映射 / #main-content 约束 / --spacing-focus-ring* 加强） | appearance-display.spec（4 e2e：compact→spacing 2.25rem、large→root 18px、standard→attr、high→焦点环 .1875rem） |
+| 侧栏行为                      | navigation.sidebarBehavior                         | remember    | ShellRoot collapsed 投影 + 折叠/展开按钮                                                                                                                                                                      | navigation.spec / shell-store.test                                                                              |
 
 ## 导航 Navigation
 
@@ -88,6 +88,10 @@
 
 ## 未完成（无消费者，非"无效开关"而是未落地能力）
 
-- `appearance.density/fontScale/contentWidth/contrast` → Design System 语义映射源 = **SET-002-004 剩余**
+- ~~`appearance.density/fontScale/contentWidth/contrast`~~ → **已落地**（tokens.css 保留
+  外层 data-* 覆盖 + Host data-* 写入，见上表 appearance-display.spec）；schema 源
+  语义化（`source.tokens` 增 density 等）留待后续设计系统单轨权威化任务。
+- `dataDisplay.rememberColumnLayout/rememberSort` 列宽部分（列显隐/顺序/排序记忆已
+  落地；Resizable 列宽依赖 HeroUI resizable API，见 SET-002-005）
 - `dataDisplay.rememberColumnLayout/rememberSort` 等列能力 → DataTable Resizable/列显隐/序 = **SET-002-005**
 - `navigation.homeTarget` 启动接线（纯函数已测）→ 首页段 = SET-005-005 剩余

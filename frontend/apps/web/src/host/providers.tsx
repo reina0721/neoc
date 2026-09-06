@@ -92,10 +92,15 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
     let cancelled = false;
     const html = document.documentElement;
 
-    // 展示策略写 data-*：主题与强调色（强调色 token 由 design-system 生成，见 107
-    // design-system.schema.json accents 源；此处是运行时真实消费者）。
+    // 展示策略写 data-*：主题/强调色（token 由 design-system 生成）+ 密度/字号/
+    // 内容宽度/对比度（tokens.css 保留外层 data-* 覆盖；标准档 = 默认不做覆盖，
+    // 仍写值便于诊断）。
     html.dataset.theme = resolvedTheme;
     html.dataset.accent = accent;
+    html.dataset.density = preferences.appearance.density;
+    html.dataset.fontScale = preferences.appearance.fontScale;
+    html.dataset.contentWidth = preferences.appearance.contentWidth;
+    html.dataset.contrast = preferences.appearance.contrast;
     html.lang = locale;
     delete html.dataset.hydrated;
     void appI18n.changeLocale(locale).then(() => {
@@ -112,7 +117,16 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
       cancelAnimationFrame(firstFrame);
       cancelAnimationFrame(stableFrame);
     };
-  }, [hasHydrated, locale, resolvedTheme, accent]);
+  }, [
+    hasHydrated,
+    locale,
+    resolvedTheme,
+    accent,
+    preferences.appearance.density,
+    preferences.appearance.fontScale,
+    preferences.appearance.contentWidth,
+    preferences.appearance.contrast,
+  ]);
 
   if (!hasHydrated || !workspaceHasHydrated) {
     return <AppLoadingSurface label="正在加载应用 / Loading application" />;

@@ -37,8 +37,19 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       `codegen:design:check` fresh、schemas 50 测试通过、prettier 通过。**消费**：Host
       providers 写 `data-accent`（SET-003-004）——强调色有真实运行时消费者。**剩余**
       （SET-002-004 其余）density/fontScale/contentWidth/contrast 语义增补待后续任务。
-- [ ] `SET-002-004`（其余）density/fontScale/contentWidth/contrast 语义的 schema 源 + token
-      增补与 Host 装配消费（跟进 SET-003/004 展示策略）→ `codegen:design` + fresh。
+- [x] `SET-002-004`（runtime 消费部分）density/fontScale/contentWidth/contrast 真实
+      运行时消费者：tokens.css 保留外层 data-* 覆盖（界面字号 root rem 缩放 small/
+      large；界面密度 compact/comfortable 重映射 --spacing-control*/--radius-_；内容
+      宽度 standard/wide 约束 #main-content；高对比度 high 加强 --spacing-focus-ring_；
+      预设数值只由 Design System 管理；与 motion-mode 外层 CSS 同例，runtime-codegen
+      原样保留——regen 后仍存 + fresh 通过）；Host providers 写 `data-density/
+    data-font-scale/data-content-width/data-contrast`（外观设置改动即时生效）。
+      证据：appearance-display.spec.ts e2e 4 passed（compact → --spacing-control
+      2.25rem；large → root 18px；standard → data 属性；high → 焦点环 .1875rem）；
+      gates 全绿（architecture 425）+ visual/settings 19 regression 全过（默认档
+      不触发覆盖，基线无漂移）。**剩余**：schema 源语义化（现为 tokens.css 保留
+      外层 + 注释；schema `source.tokens` 无 density 等源）——若需 schema 单轨
+      权威化待后续设计系统任务。
 - [x] `SET-002-005`（列显隐/顺序分片）插件层列设置：`page-archetypes/stores/
 column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
       按 pageId 存 visibleOrder；normalize 过滤已退役列 + workstream 标识列强制首位 +

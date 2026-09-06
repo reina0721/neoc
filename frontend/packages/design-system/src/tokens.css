@@ -249,3 +249,43 @@ html:is([data-motion-mode='reduced'], [data-motion-mode='off']) *::after {
   animation-iteration-count: 1;
   transition-duration: 0.01ms;
 }
+
+/* 外观/可访问性展示策略（data-* 由 Host 依偏好写 html；预设数值只由 Design System
+   管理，业务不硬编码）。与 motion-mode 外层 CSS 一致：保留在受控文件内、非 region
+   区段，由 runtime-codegen 原样保留。 */
+
+/* 界面字号：根字号 rem 缩放（small/large 相对 standard 100%）。 */
+html[data-font-scale='small'] {
+  font-size: 93.75%;
+}
+html[data-font-scale='large'] {
+  font-size: 112.5%;
+}
+
+/* 界面密度：紧凑/舒适重映射控件与面板 spacing（standard = 默认不做覆盖）。 */
+html[data-density='compact'] {
+  --spacing-control-sm: 1.875rem;
+  --spacing-control: 2.25rem;
+  --spacing-control-lg: 2.5rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 0.875rem;
+}
+html[data-density='comfortable'] {
+  --spacing-control-sm: 2.625rem;
+  --spacing-control: 3.25rem;
+  --spacing-control-lg: 3.5rem;
+}
+
+/* 内容宽度：仅作用于产品主内容区（Host 稳定区域），auto 不限制。 */
+html[data-content-width='standard'] #main-content {
+  max-width: 72rem;
+}
+html[data-content-width='wide'] #main-content {
+  max-width: 100rem;
+}
+
+/* 高对比度：增强焦点环可见性（标准 = 默认不做覆盖）。 */
+html[data-contrast='high'] {
+  --spacing-focus-ring-width: 0.1875rem;
+  --spacing-focus-ring-offset: 0.1875rem;
+}
