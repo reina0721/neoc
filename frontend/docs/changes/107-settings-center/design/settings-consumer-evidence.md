@@ -32,30 +32,33 @@
 
 ## 数据展示 Data display
 
-| 设置                     | 字段                                                  | 默认     | 真实消费者                                            | 证据                     |
-| ------------------------ | ----------------------------------------------------- | -------- | ----------------------------------------------------- | ------------------------ |
-| 默认每页数量             | dataDisplay.pageSize                                  | 20       | resource-list 分页切片                                | page-size.spec           |
-| 表格密度                 | dataDisplay.tableDensity                              | standard | resource-list DataTable density（页面显式操作优先）   | table-density.spec       |
-| 行分隔/固定表头/空态说明 | dataDisplay.rowSeparators/stickyHeader/emptyStateHint | true×3   | DataTable props                                       | empty-state.spec         |
-| 记住分页位置             | dataDisplay.rememberPagination                        | false    | Workspace list-state 页码恢复/保存                    | remember-pagination.spec |
-| 记住筛选条件             | dataDisplay.rememberFilters                           | false    | Workspace list-state filters 恢复/保存                | remember-filters.spec    |
-| 记住列布局/排序          | rememberColumnLayout/rememberSort                     | —        | **无运行时消费者**（需 SET-002-005 DataTable 列能力） | SET-002-005 剩余         |
+| 设置                     | 字段                                                  | 默认         | 真实消费者                                                                                 | 证据                                          |
+| ------------------------ | ----------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| 默认每页数量             | dataDisplay.pageSize                                  | 20           | resource-list 分页切片                                                                     | page-size.spec                                |
+| 表格密度                 | dataDisplay.tableDensity                              | standard     | resource-list DataTable density（页面显式操作优先）                                        | table-density.spec                            |
+| 行分隔/固定表头/空态说明 | dataDisplay.rowSeparators/stickyHeader/emptyStateHint | true×3       | DataTable props                                                                            | empty-state.spec                              |
+| 记住分页位置             | dataDisplay.rememberPagination                        | false        | Workspace list-state 页码恢复/保存                                                         | remember-pagination.spec                      |
+| 记住筛选条件             | dataDisplay.rememberFilters                           | false        | Workspace list-state filters 恢复/保存                                                     | remember-filters.spec                         |
+| 列显隐/顺序/排序记忆     | rememberColumnLayout/rememberSort                     | true×1/false | 插件列布局 store（per-page visibleOrder + sort）→ 列设置对话框；恢复过滤退役列、标识列置首 | column-settings.spec / remember-sort.spec     |
+| 长文本默认处理           | dataDisplay.longText                                  | truncate     | resource-list 工作流列名 `truncate` vs `break-words`                                       | detail-longtext.spec（换行 → break-words 类） |
 
 ## 操作偏好 Action preferences
 
-| 设置              | 字段                                    | 默认    | 真实消费者                                               | 证据                    |
-| ----------------- | --------------------------------------- | ------- | -------------------------------------------------------- | ----------------------- |
-| 创建成功去向      | createSuccessDestination                | list    | reference create submit 真实回调                         | create-destination.spec |
-| 编辑成功去向      | editSuccessDestination                  | stay    | reference edit submit 真实回调                           | edit-destination.spec   |
-| 本地草稿自动保存  | autosaveDrafts                          | false   | reference create workspace draft 自动保存/恢复/清除      | draft-autosave.spec     |
-| 离开提醒          | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）          | leave-confirm.spec      |
-| 重置前确认        | confirmReset                            | true    | reference edit 重置 ConfirmDialog                        | confirm-reset.spec      |
-| 批量操作前确认    | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                     | confirm-bulk.spec       |
-| 首错误聚焦        | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError | focus-first-error.spec  |
-| 复制反馈          | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                    | copy-feedback.spec      |
-| 自动刷新          | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示               | auto-refresh.spec       |
-| 搜索时机          | searchTrigger                           | enter   | resource-list appliedQuery 门控                          | search-trigger.spec     |
-| 保留/显示搜索历史 | rememberSearchHistory/showSearchHistory | false×2 | page-archetypes search-history store + chips/清空        | search-history.spec     |
+| 设置                 | 字段                                    | 默认    | 真实消费者                                                                     | 证据                                      |
+| -------------------- | --------------------------------------- | ------- | ------------------------------------------------------------------------------ | ----------------------------------------- |
+| 创建成功去向         | createSuccessDestination                | list    | reference create submit 真实回调                                               | create-destination.spec                   |
+| 编辑成功去向         | editSuccessDestination                  | stay    | reference edit submit 真实回调                                                 | edit-destination.spec                     |
+| 本地草稿自动保存     | autosaveDrafts                          | false   | reference create workspace draft 自动保存/恢复/清除                            | draft-autosave.spec                       |
+| 离开提醒             | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）                                | leave-confirm.spec                        |
+| 重置前确认           | confirmReset                            | true    | reference edit 重置 ConfirmDialog                                              | confirm-reset.spec                        |
+| 批量操作前确认       | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                                           | confirm-bulk.spec                         |
+| 首错误聚焦           | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError                       | focus-first-error.spec                    |
+| 复制反馈             | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                                          | copy-feedback.spec                        |
+| 自动刷新             | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示                                     | auto-refresh.spec                         |
+| 默认详情展示模式     | detailMode                              | compact | reference 详情页：full → 附加信息块（资源标识/完整说明）；compact → 仅关键信息 | detail-longtext.spec（简洁隐藏/完整展示） |
+| 自动展开详情附加信息 | expandDetailInfo                        | false   | reference 详情页：compact + 开 → 附加信息展开                                  | detail-longtext.spec                      |
+| 搜索时机             | searchTrigger                           | enter   | resource-list appliedQuery 门控                                                | search-trigger.spec                       |
+| 保留/显示搜索历史    | rememberSearchHistory/showSearchHistory | false×2 | page-archetypes search-history store + chips/清空                              | search-history.spec                       |
 
 ## 语言与地区 Locale
 

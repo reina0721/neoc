@@ -36,6 +36,9 @@ export const pluginI18nResources = {
           copyFeedbackTitle: '资源 ID 已复制到剪贴板',
           addFavorite: '收藏此页',
           removeFavorite: '取消收藏',
+          additionalLabel: '附加信息',
+          resourceId: '资源标识',
+          fullDescription: '完整说明',
         },
         edit: {
           title: '编辑参考资源',
@@ -111,6 +114,9 @@ export const pluginI18nResources = {
           copyFeedbackTitle: 'Resource ID copied to clipboard',
           addFavorite: 'Add to favorites',
           removeFavorite: 'Remove from favorites',
+          additionalLabel: 'Additional information',
+          resourceId: 'Resource ID',
+          fullDescription: 'Full description',
         },
         edit: {
           title: 'Edit Reference Resource',

@@ -216,6 +216,13 @@ export default function ReferenceWorkspacePage() {
     });
   }, [filteredRecords, locale, sort]);
 
+  // 长文本默认处理（数据展示 → longText，默认 truncate）：工作流名截断/换行。
+  const longText = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.longText,
+    () => preferencesPort.getSnapshot().dataDisplay.longText,
+  );
+
   const columns = useMemo<readonly DataColumn<ReferenceRecord>[]>(
     () => [
       {
@@ -225,7 +232,12 @@ export default function ReferenceWorkspacePage() {
         sortable: true,
         render: (record) => (
           <div className="min-w-48">
-            <p className="font-semibold text-ink">{record.name}</p>
+            <p
+              className={`font-semibold text-ink ${longText === 'wrap' ? 'whitespace-normal break-words' : 'truncate'}`}
+              title={record.name}
+            >
+              {record.name}
+            </p>
             <p className="mt-0.5 text-xs text-ink-muted">{record.id}</p>
           </div>
         ),

@@ -31,6 +31,12 @@ export default function ReferenceResourcesDetailPage() {
   const [copied, setCopied] = useState(false);
   // 面包屑（导航偏好 breadcrumbs，默认开）：canonical hierarchy 列表 → 详情。
   const breadcrumbsOn = preferencesPort.getSnapshot().navigation.breadcrumbs;
+  // 详情展示模式（操作偏好 detailMode/expandDetailInfo，默认 compact/关）：
+  // full → 附加信息始终展示；compact + expandDetailInfo → 展开附加信息；
+  // compact + 关 → 仅关键信息（简洁模式）。
+  const detailMode = preferencesPort.getSnapshot().actionPreferences.detailMode;
+  const expandDetailInfo = preferencesPort.getSnapshot().actionPreferences.expandDetailInfo;
+  const showDetailInfo = detailMode === 'full' || expandDetailInfo;
   // 收藏（工作台 Port）：首页"收藏"区段的真实数据来源。
   const workbenchPort = useWorkbenchPort();
   const favoritePath = '/reference-resources/detail';
@@ -129,6 +135,25 @@ export default function ReferenceResourcesDetailPage() {
                 },
               ]}
             />
+            {showDetailInfo ? (
+              <div className="mt-5 border-t border-border pt-5">
+                <DescriptionList
+                  label={t('referenceResources.detail.additionalLabel')}
+                  items={[
+                    {
+                      id: 'resourceId',
+                      term: t('referenceResources.detail.resourceId'),
+                      description: resource.id,
+                    },
+                    {
+                      id: 'fullDescription',
+                      term: t('referenceResources.detail.fullDescription'),
+                      description: resource.description,
+                    },
+                  ]}
+                />
+              </div>
+            ) : null}
           </div>
           <div className="flex justify-end border-t border-border p-4">
             <RouteLink target={route('reference-resources.edit')}>

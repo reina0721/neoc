@@ -634,6 +634,18 @@ export function ActionPreferencesSection({ ctx }: Readonly<{ ctx: Ctx }>) {
         '',
       )}
       <RadioGroupField
+        hint={t('settings.actionPreferences.detailModeHint')}
+        label={t('settings.actionPreferences.detailMode')}
+        options={[
+          { label: t('settings.actionPreferences.detailCompact'), value: 'compact' },
+          { label: t('settings.actionPreferences.detailFull'), value: 'full' },
+        ]}
+        value={p.detailMode}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('actionPreferences', { detailMode: value } as never)
+        }
+      />
+      <RadioGroupField
         hint=""
         label={t('settings.actionPreferences.refreshMode')}
         options={[
