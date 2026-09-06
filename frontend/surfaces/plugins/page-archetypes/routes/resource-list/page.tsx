@@ -13,7 +13,7 @@ import { BusyIndicator } from '@community-go/ui-adapter/busy-indicator';
 import { DataTable, TabsView, type DataColumn } from '@community-go/ui-adapter/data-display';
 import { DescriptionList } from '@community-go/ui-adapter/description-list';
 import { useFeedback } from '@community-go/ui-adapter/feedback-context';
-import { SelectField } from '@community-go/ui-adapter/form-field';
+import { CheckboxField, SelectField } from '@community-go/ui-adapter/form-field';
 import { UserIdentity } from '@community-go/ui-adapter/identity';
 import { PaginationControl } from '@community-go/ui-adapter/navigation';
 import { ConfirmDialog, DialogSurface, DrawerSurface } from '@community-go/ui-adapter/overlays';
@@ -54,6 +54,7 @@ import { usePeriodicRefresh } from '@community-go/surface-foundation/use-periodi
 import { formatDateOnly, type Preferences } from '@community-go/surface/preferences-model';
 
 import { useSearchHistoryStore } from '../../stores/search-history';
+import { normalizeColumnLayout, useColumnLayoutStore } from '../../stores/column-layout';
 
 type SceneMode =
   | 'ready'
@@ -280,6 +281,64 @@ export default function ReferenceWorkspacePage() {
     [locale, t, dateFormat],
   );
 
+  // 列布局（数据展示 → rememberColumnLayout，默认开）：恢复已存列的显隐/顺序
+  // （normalize：退役列过滤 + workstream 标识列保持首位），列设置改动即存。
+  const rememberColumnLayout = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().dataDisplay.rememberColumnLayout,
+    () => preferencesPort.getSnapshot().dataDisplay.rememberColumnLayout,
+  );
+  const canonicalColumnIds = columns.map((column) => column.id);
+  const MANDATORY_COLUMNS = new Set(['workstream']);
+  const [visibleOrder, setVisibleOrder] = useState<readonly string[] | null>(null);
+  // 订阅已保存布局：hydration setState 落地后反应式恢复（比一次性 rAF 可靠）。
+  const savedLayout = useColumnLayoutStore(
+    (state) => state.layouts['page-archetypes.resource-list'],
+  );
+  useEffect(() => {
+    if (!rememberColumnLayout) return;
+    rehydrateStore(useColumnLayoutStore);
+  }, [rememberColumnLayout]);
+  useEffect(() => {
+    if (!rememberColumnLayout || visibleOrder !== null) return;
+    if (savedLayout?.visibleOrder && savedLayout.visibleOrder.length > 0) {
+      setVisibleOrder(
+        normalizeColumnLayout(canonicalColumnIds, savedLayout.visibleOrder, MANDATORY_COLUMNS),
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rememberColumnLayout, savedLayout]);
+  const orderedIds = visibleOrder && rememberColumnLayout ? visibleOrder : canonicalColumnIds;
+  const columnById = new Map(columns.map((column) => [column.id, column]));
+  const displayColumns = useMemo(
+    () =>
+      orderedIds
+        .map((id) => columnById.get(id))
+        .filter((column): column is NonNullable<typeof column> => Boolean(column)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orderedIds.join('|'), columns],
+  );
+  const persistColumnLayout = (order: readonly string[]) => {
+    setVisibleOrder(order);
+    if (rememberColumnLayout) {
+      useColumnLayoutStore.getState().saveLayout('page-archetypes.resource-list', {
+        visibleOrder: order,
+      });
+    }
+  };
+  // 列设置交互（显隐 checkbox + 键盘可操作前移/后移）：显隐序 = orderedIds；
+  // 后移一位 = 在 orderedIds 中把 id 前移/后移。
+  const moveColumn = (id: string, delta: -1 | 1) => {
+    const idx = orderedIds.indexOf(id);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= orderedIds.length) return;
+    const next = [...orderedIds];
+    const [moved] = next.splice(idx, 1);
+    if (!moved) return;
+    next.splice(target, 0, moved);
+    persistColumnLayout(next);
+  };
+  const [columnSettingsOpen, setColumnSettingsOpen] = useState(false);
   const visibleRecords = sceneMode === 'empty' ? [] : sortedRecords;
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -489,6 +548,71 @@ export default function ReferenceWorkspacePage() {
               onOpenChange={setBulkExportOpen}
               onConfirm={() => void exportSelected()}
               title={t('reference.bulkExportTitle', { count: selectedIds.length })}
+              triggerLabel=""
+            />
+            <ConfirmDialog
+              cancelLabel={t('reference.cancel')}
+              confirmLabel={t('reference.confirm')}
+              description={t('reference.columnSettingsDescription')}
+              failureMessage={t('reference.exportFailure')}
+              impact={
+                <div className="flex flex-col gap-1">
+                  {columns.map((column) => {
+                    const visible = orderedIds.includes(column.id);
+                    const mandatory = MANDATORY_COLUMNS.has(column.id);
+                    const idx = orderedIds.indexOf(column.id);
+                    return (
+                      <div
+                        className="flex items-center justify-between gap-3 rounded-control border border-border bg-surface px-3 py-2"
+                        key={column.id}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                          <CheckboxField
+                            checked={visible}
+                            disabled={mandatory}
+                            label={column.label}
+                            onCheckedChange={() => {
+                              const next = visible
+                                ? orderedIds.filter((id) => id !== column.id)
+                                : [...orderedIds, column.id];
+                              persistColumnLayout(next);
+                            }}
+                          />
+                          {mandatory ? (
+                            <span className="text-xs text-ink-muted">
+                              {t('reference.columnMandatory')}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <button
+                            aria-label={t('reference.columnMoveLeft', { column: column.label })}
+                            className="grid size-7 place-items-center rounded-control border border-border bg-surface text-ink-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                            disabled={!visible || idx <= 0}
+                            onClick={() => moveColumn(column.id, -1)}
+                            type="button"
+                          >
+                            ←
+                          </button>
+                          <button
+                            aria-label={t('reference.columnMoveRight', { column: column.label })}
+                            className="grid size-7 place-items-center rounded-control border border-border bg-surface text-ink-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40"
+                            disabled={!visible || idx < 0 || idx >= orderedIds.length - 1}
+                            onClick={() => moveColumn(column.id, 1)}
+                            type="button"
+                          >
+                            →
+                          </button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              }
+              isOpen={columnSettingsOpen}
+              onOpenChange={setColumnSettingsOpen}
+              onConfirm={() => setColumnSettingsOpen(false)}
+              title={t('reference.columnSettingsTitle')}
               triggerLabel=""
             />
           </>
@@ -705,7 +829,21 @@ export default function ReferenceWorkspacePage() {
             <Section
               title={t('reference.tableTitle')}
               description={t('reference.tableDescription', { count: visibleRecords.length })}
-              action={<Filter className="size-4 text-ink-muted" />}
+              action={
+                <>
+                  <Filter className="size-4 text-ink-muted" />
+                  {rememberColumnLayout ? (
+                    <button
+                      aria-label={t('reference.columnSettings')}
+                      className="rounded-control px-1.5 text-xs font-semibold text-ink-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
+                      onClick={() => setColumnSettingsOpen(true)}
+                      type="button"
+                    >
+                      {t('reference.columnSettings')}
+                    </button>
+                  ) : null}
+                </>
+              }
             >
               <>
                 {refreshMode === 'periodic' || refreshMode === 'on-enter' ? (
@@ -746,7 +884,7 @@ export default function ReferenceWorkspacePage() {
                 <DataTable
                   emptyStateHint={emptyStateHint}
                   label={t('reference.tableLabel')}
-                  columns={columns}
+                  columns={displayColumns}
                   density={density}
                   emptyContent={t('reference.emptyDescription')}
                   rowSeparators={rowSeparators}

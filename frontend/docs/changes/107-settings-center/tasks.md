@@ -39,10 +39,20 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       （SET-002-004 其余）density/fontScale/contentWidth/contrast 语义增补待后续任务。
 - [ ] `SET-002-004`（其余）density/fontScale/contentWidth/contrast 语义的 schema 源 + token
       增补与 Host 装配消费（跟进 SET-003/004 展示策略）→ `codegen:design` + fresh。
-- [ ] `SET-002-005` ui-adapter DataTable 扩展（ResizableContainer/ColumnResizer 语义封装 +
-      列序前移/后移 + 列显隐 + 密度/分隔/固定表头受控）登记 foundation-contracts；
-      /ui-elements/data + /page-patterns + /page-archetypes Showcase 同步（Showcase 与业务
-      同源验证）。
+- [x] `SET-002-005`（列显隐/顺序分片）插件层列设置：`page-archetypes/stores/
+    column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
+      按 pageId 存 visibleOrder；normalize 过滤已退役列 + workstream 标识列强制首位 +
+      **保存序缺失列 = 显式隐藏不补回**）+ resource-list"列设置"对话框（CheckboxField
+      显隐 + 键盘可操作 ←/→ 前移后移，标识列锁定；**rememberColumnLayout 门控**：
+      开默认 → 进入页面反应式恢复（订阅 store hydration setState 落地后应用），改动
+      即存）。证据：column-layout.test.ts 4 tests（normalize 过滤/退役/缺省隐藏/
+      持久化/rehydrate 落地）+ column-settings.spec.ts e2e 2 passed（隐藏状态列立即
+      消失；重载后仍隐藏）；architecture 421 files + reference/visual/page-size
+      19 e2e 全过。**剩余**：ui-adapter DataTable ResizableContainer/ColumnResizer
+      列宽封装 + /ui-elements Showcase 同步 + rememberSort 消费。
+- [ ] `SET-002-005`（剩余）ui-adapter DataTable 列宽 Resizable 语义封装登记
+      foundation-contracts；/ui-elements/data + /page-patterns Showcase 同步
+      （Showcase 与业务同源验证）；列序/显隐公共组件化（当前为插件层实现）。
 
 ## 偏好契约、Host 装配与持久化（SET-003）
 
@@ -472,7 +482,7 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
 - [ ] `SET-008-006` 工程门禁：codegen:plugins:check + codegen:design:check fresh、全部旧符号
       引用检查、`pnpm check` 全绿。
 - [x] `SET-008-007` 审阅完整 Diff；Conventional Commit：`be87704c feat(settings): add
-      independent settings center with real preference consumers`（163 变更路径全部
+    independent settings center with real preference consumers`（163 变更路径全部
       收敛，无推送）；提交前最后验证：foundation/architecture 418/dependency/
       codegen×2/docs gates 全绿 + apps/web 24 测试文件通过；全套 e2e 149/149（本轮
       早前快照）。commit 后工作区 clean。
