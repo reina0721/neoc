@@ -40,7 +40,7 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
 - [ ] `SET-002-004`（其余）density/fontScale/contentWidth/contrast 语义的 schema 源 + token
       增补与 Host 装配消费（跟进 SET-003/004 展示策略）→ `codegen:design` + fresh。
 - [x] `SET-002-005`（列显隐/顺序分片）插件层列设置：`page-archetypes/stores/
-    column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
+  column-layout.ts`（独立持久化 key `community-go.page-archetypes.column-layout`：
       按 pageId 存 visibleOrder；normalize 过滤已退役列 + workstream 标识列强制首位 +
       **保存序缺失列 = 显式隐藏不补回**）+ resource-list"列设置"对话框（CheckboxField
       显隐 + 键盘可操作 ←/→ 前移后移，标识列锁定；**rememberColumnLayout 门控**：
@@ -50,9 +50,12 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       消失；重载后仍隐藏）；architecture 421 files + reference/visual/page-size
       19 e2e 全过。**剩余**：ui-adapter DataTable ResizableContainer/ColumnResizer
       列宽封装 + /ui-elements Showcase 同步 + rememberSort 消费。
-- [ ] `SET-002-005`（剩余）ui-adapter DataTable 列宽 Resizable 语义封装登记
-      foundation-contracts；/ui-elements/data + /page-patterns Showcase 同步
-      （Showcase 与业务同源验证）；列序/显隐公共组件化（当前为插件层实现）。
+- [ ] `SET-002-005`（剩余）DataTable 列宽 Resizable：**HeroUI v3.2.4 安装面无
+      `./resizable` 子路径导出**（`@heroui/react` exports 仅 table/styles 等；无
+      ResizableContainer/ColumnResizer 可用）——列宽能力依赖未来 HeroUI resizable
+      API 或 ui-adapter 自研（后者需 Showcase/accessibility 门禁）；列显隐/顺序已
+      插件层落地（见 SET-002-005 分片），rememberSort 消费待排序记忆接线；公共
+      组件化 + /ui-elements Showcase 同步随之待列宽能力一并评估。
 
 ## 偏好契约、Host 装配与持久化（SET-003）
 
@@ -482,7 +485,7 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
 - [ ] `SET-008-006` 工程门禁：codegen:plugins:check + codegen:design:check fresh、全部旧符号
       引用检查、`pnpm check` 全绿。
 - [x] `SET-008-007` 审阅完整 Diff；Conventional Commit：`be87704c feat(settings): add
-    independent settings center with real preference consumers`（163 变更路径全部
+  independent settings center with real preference consumers`（163 变更路径全部
       收敛，无推送）；提交前最后验证：foundation/architecture 418/dependency/
       codegen×2/docs gates 全绿 + apps/web 24 测试文件通过；全套 e2e 149/149（本轮
       早前快照）。commit 后工作区 clean。
