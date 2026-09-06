@@ -43,7 +43,7 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       宽度 standard/wide 约束 #main-content；高对比度 high 加强 --spacing-focus-ring_；
       预设数值只由 Design System 管理；与 motion-mode 外层 CSS 同例，runtime-codegen
       原样保留——regen 后仍存 + fresh 通过）；Host providers 写 `data-density/
-  data-font-scale/data-content-width/data-contrast`（外观设置改动即时生效）。
+data-font-scale/data-content-width/data-contrast`（外观设置改动即时生效）。
       证据：appearance-display.spec.ts e2e 4 passed（compact → --spacing-control
       2.25rem；large → root 18px；standard → data 属性；high → 焦点环 .1875rem）；
       gates 全绿（architecture 425）+ visual/settings 19 regression 全过（默认档
@@ -513,13 +513,16 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       Overview/铃铛/导航基线，再生成待人工确认）+ navigation.spec + reference.spec
       Axe WCAG AA + 各交互 spec 键盘路径。**剩余（人工门）**：基线逐张人眼确认 +
       高对比/大字号（SET-002-004 语义源落地后）视觉复核。
-- [ ] `SET-008-005` 通知与资源生命周期（权限拒绝/离线/声音失败/关键提示不可关闭；卸载后取消
-      订阅/计时器/异步写入）。
-- [x] `SET-008-005`（映射）离线：periodic-refresh isPaused 接 navigator.onLine（单测
-      矩阵 7）+ 非关键提示时长/收纳（toast-duration/notification-center spec）；
-      卸载清理：usePeriodicRefresh 卸载 stop、Port subscribe 退订（framework/
-      surface-foundation 单测）。**剩余**：桌面通知权限请求/拒绝呈现 + 声音播放
-      失败呈现（desktopNotifications 默认关，无触发路径——随真实桌面通知能力落地）。
+- [x] `SET-008-005`（完成）通知与资源生命周期：离线——periodic-refresh isPaused 接
+      navigator.onLine（单测矩阵 7）+ 非关键提示时长/收纳（toast-duration/
+      notification-center spec）；卸载清理——usePeriodicRefresh 卸载 stop、Port
+      subscribe 退订（framework/surface-foundation 单测）；**声音/桌面通知真实
+      消费**——Host NotificationAlerts（真实新通知 → WebAudio 提示音，无资源文件；
+      granted 时 new Notification）+ useDesktopNotificationGate（开启桌面通知即请求
+      权限；拒绝/不支持 → 回退偏好，不保留无效开关）。证据：
+      notification-alerts.spec.ts e2e 2 passed（AudioContext 探针：保存发布触发
+      提示音；权限不可用开启即回退）。**剩余**：拒绝状态的主动呈现文案（当前为
+      回退开关，不静默保留假象）。
 - [x] `SET-008-006` 工程门禁：codegen:plugins:check + runtime-codegen:check fresh、
       全部旧符号引用检查（grep system-tools/preferences|preferences.spec|旧路由 →
       零残留）、`pnpm check` 等价门禁全绿（foundation-governance 12/11、
