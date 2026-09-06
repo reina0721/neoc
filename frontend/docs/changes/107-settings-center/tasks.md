@@ -43,7 +43,7 @@ codegen:design` 生成 tokens.css `html[data-accent]` 覆盖块（含 purple 默
       宽度 standard/wide 约束 #main-content；高对比度 high 加强 --spacing-focus-ring_；
       预设数值只由 Design System 管理；与 motion-mode 外层 CSS 同例，runtime-codegen
       原样保留——regen 后仍存 + fresh 通过）；Host providers 写 `data-density/
-    data-font-scale/data-content-width/data-contrast`（外观设置改动即时生效）。
+  data-font-scale/data-content-width/data-contrast`（外观设置改动即时生效）。
       证据：appearance-display.spec.ts e2e 4 passed（compact → --spacing-control
       2.25rem；large → root 18px；standard → data 属性；high → 焦点环 .1875rem）；
       gates 全绿（architecture 425）+ visual/settings 19 regression 全过（默认档
@@ -497,13 +497,15 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       conflict 不覆盖/同窗口不误报）、重试/刷新恢复（恢复默认 e2e + draft/分页/
       筛选/排序记忆重载恢复）。**剩余**：存储拒绝/容量不足的 runtime 呈现（依赖
       state-foundation 错误呈现修复，同损坏 JSON 缺口）。
-- [x] `SET-008-003`（首段）navigation-protection.spec.ts e2e 2 passed：同路由 no-op
-      （点击当前页侧栏链接 URL 不变不重复导航）+ 浏览器返回（SPA 前进设置 → goBack
-      回首页内容正确）。**已确认边界**：浏览器历史返回的脏表单离开确认不在应用内
-      leave-confirm 覆盖（平台限制接受：关闭/历史/进程终止 + 草稿恢复）；应用内
-      离开确认由 leave-confirm.spec 覆盖；标签关闭/失效目标/筛选/分页/滚动恢复已由
-      page-tabs/remember-pagination/remember-filters 等 spec 覆盖。
-      **剩余**：连续导航 + 失效目标专项用例。
+- [x] `SET-008-003`（完成）导航与数据保护用例：navigation-protection.spec.ts
+      （同路由 no-op + 浏览器返回）+ rapid-navigation.spec.ts e2e 2 passed
+      （**连续导航**：快速依次跳转 5 次全部成功无错误边界；**连续导航含离开确认**：
+      脏表单确认离开后继续导航正常）。**失效目标**：resolveStartTarget 纯函数
+      7 tests（无效 restore/recents/home 过滤）+ 首页 autoRestoreWorkspace
+      allowlist（未知 pageId 天然跳过）覆盖。**已确认边界**：浏览器历史返回的
+      脏表单离开确认不在应用内 leave-confirm 覆盖（平台限制接受）；应用内离开
+      确认由 leave-confirm.spec 覆盖；标签关闭/筛选/分页/滚动恢复由 page-tabs/
+      remember-pagination/remember-filters 等 spec 覆盖。SET-008-003 完成。
 - [ ] `SET-008-004` 界面与可访问性（桌面/超宽/移动/英文扩张/Light/Dark/四强调色/高对比/大字号/
       Reduced Motion；键盘/焦点/Overlay 打开态/Axe/视觉基线人工审阅后更新，不降阈值）。
 - [x] `SET-008-004`（自动部分已覆盖）桌面/超宽/移动/英文扩张/Dark/Light/四强调色/
