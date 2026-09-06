@@ -197,6 +197,12 @@ export const useShellStore = createPersistStore<ShellState, ShellPersisted>(
     // 由呈现层显示原因与恢复动作（不静默覆盖损坏记录、不永久停留在 loading）。
     onRehydrateStorage: () => (_state, error) => {
       if (error) {
+        // 损坏记录无法解析（无可用数据可救）：清除损坏键，避免 persist 随本次
+        // setState 把默认值静默写回损坏记录上方（呈现层会显示原因 + 恢复动作，
+        // 不静默覆盖、不宣称保存成功）。
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem('community-go.shell');
+        }
         useShellStore.setState({
           hasHydrated: true,
           hydrationIssue: { code: 'corrupt', reason: String((error as Error)?.message ?? error) },

@@ -72,6 +72,9 @@ export function createHydrationLifecycle<S>(store: StoreApi<S>): HydrationLifecy
     },
     trigger() {
       if (status === 'hydrated') return false;
+      // 已失败（parse/migrate 错误）不自动重试：避免 StrictMode 重挂载等再次触发读到
+      // 被回写的记录而把失败清成成功；恢复动作由呈现层显式提供（reset 后可重试）。
+      if (status === 'error') return false;
       if (inFlight) return false;
       // 已经 hydrate 过（非首次 mount 的新 consumer）直接完成
       if (api.persist!.hasHydrated()) {

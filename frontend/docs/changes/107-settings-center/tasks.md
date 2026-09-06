@@ -324,14 +324,14 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
 - [x] `SET-008`（快照 2 + 导航基线）全套 e2e 140/142（2 个 navigation 收缩侧栏 Flyout
       visual 失败 → 顶部通知铃铛合法改变头部 → 导航基线再生成 6/6 通过，标注待 SET-008
       人工确认）；范围审计（子代理只读）确认剩余未勾选项：SET-002-002/002-004其余/
-      002-005/003-006/005-002/005-003/008-001..007。**运行时缺口追踪**：
-      state-foundation 层单测证明非法 JSON 的 parse 错误**可达** onRehydrateStorage
-      error（`hydration/corrupt.test.ts`，message 含 JSON）——机制正确；但 Host
-      shell store 在真实运行时（zustand persist + skipHydration + migrate throw
-      路径）**未触发** error 回调（非法 JSON 与 wrong-shape v1 均回落默认，横幅不
-      出）——残留为 zustand 运行时路径差异，待 state-foundation persist 层强制
-      parse/migrate 错误语义（记录于 SET-008-002 剩余）。恢复横幅 UI 已实现
-      （hydrationIssue 触发时呈现原因 + 恢复默认动作）。
+      002-005/003-006/005-002/005-003/008-001..007。**运行时缺口（已修复）**：
+      根因 = state-foundation hydration lifecycle 在失败态仍允许再次 trigger
+      （StrictMode 重挂载触发第 3 次 rehydrate），读到被 persist 随错误分支 setState
+      静默回写的默认记录 → 把失败清成成功（横幅不出）。修复 = lifecycle
+      `status === 'error'` 不再自动 trigger + Host shell store 错误分支先清除损坏键
+      再置 hydrationIssue（不静默覆盖损坏记录）。证据：corrupt-settings.spec.ts
+      e2e 通过（横幅原因 + 恢复默认 → 无横幅）+ `hydration/corrupt.test.ts` 单测 +
+      lifecycle 8 tests。
 - [x] `SET-008`（快照 4）**全套 e2e 155/155 passed**（11.9m；含导航保护 2/
       column-settings 2/remember-sort 2 新增；round-60 恢复横幅无回归）；全部 gates
       绿（architecture 424）。提交：be87704c/105f69f2/94b830d1/69a3259b/84dcd6fc/
@@ -490,13 +490,17 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       矩阵（外观/导航/数据展示/操作偏好/语言地区/通知/可访问性/快捷键 × 字段/默认/
       消费点/证据 e2e spec），并明列无消费者项归属 SET-002-004/002-005 剩余（非
       "无效开关"而是未落地能力）；滚动核对 8 分类全部设置项与实施证据一一对应。
-- [x] `SET-008-002`（映射）迁移与失败：旧版本 v0→v1 保真迁移（providers.test.tsx +
+- [x] `SET-008-002`（完成）迁移与失败：旧版本 v0→v1 保真迁移（providers.test.tsx +
       shell-store.test）、首次启动默认值（providers/settings e2e）、损坏/未知版本
-      （shell-store.test 失败语义单测；非法 JSON runtime 空白缺口已记录待
-      state-foundation 层修复）、草稿冲突（workspace-port.test 5 tests：跨窗口
+      （shell-store.test 失败语义单测 + **非法 JSON runtime 缺口已修复**：根因 =
+      state-foundation lifecycle 失败态自动重试（StrictMode 重挂载）读到被静默回写
+      的默认记录把失败清成成功 + persist 随 setState 静默回写默认值——修复 =
+      lifecycle error 态不再自动 trigger + shell store 错误分支清除损坏键不静默
+      覆盖；corrupt-settings.spec.ts e2e 通过：横幅原因 + 恢复默认动作 →
+      重建记录无横幅）、草稿冲突（workspace-port.test 5 tests：跨窗口
       conflict 不覆盖/同窗口不误报）、重试/刷新恢复（恢复默认 e2e + draft/分页/
-      筛选/排序记忆重载恢复）。**剩余**：存储拒绝/容量不足的 runtime 呈现（依赖
-      state-foundation 错误呈现修复，同损坏 JSON 缺口）。
+      筛选/排序记忆重载恢复）。**剩余**：存储拒绝/容量不足的 runtime 呈现（同
+      错误呈现路径已就绪，容量不足按存储异常错误码扩展）。
 - [x] `SET-008-003`（完成）导航与数据保护用例：navigation-protection.spec.ts
       （同路由 no-op + 浏览器返回）+ rapid-navigation.spec.ts e2e 2 passed
       （**连续导航**：快速依次跳转 5 次全部成功无错误边界；**连续导航含离开确认**：
