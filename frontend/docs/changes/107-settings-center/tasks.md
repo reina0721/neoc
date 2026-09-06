@@ -321,12 +321,10 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       出）——残留为 zustand 运行时路径差异，待 state-foundation persist 层强制
       parse/migrate 错误语义（记录于 SET-008-002 剩余）。恢复横幅 UI 已实现
       （hydrationIssue 触发时呈现原因 + 恢复默认动作）。
-- [x] `SET-008`（快照 3）**全套 e2e 149/149 passed**（含 page-tabs 5 / new-page-open
-      mode 2 / workbench-home 2 / corrupt 移除后全绿）；全部 gates 绿（foundation/
-      architecture 418/dependency/codegen×2/docs）。SET-005-002/003、SET-003-006、
-      SET-008-001 本轮完成（见各条目）。**剩余**：SET-002-002（TailAdmin 人工视觉）、
-      SET-002-004 其余 + SET-002-005（Design System/DataTable 能力）、
-      SET-008-002..007（验收/提交门）。
+- [x] `SET-008`（快照 4）**全套 e2e 155/155 passed**（11.9m；含导航保护 2/
+      column-settings 2/remember-sort 2 新增；round-60 恢复横幅无回归）；全部 gates
+      绿（architecture 424）。提交：be87704c/105f69f2/94b830d1/69a3259b/84dcd6fc/
+      e9437cb1（feat×4 + test + fix + docs，均未推送）。剩余见 SET-002/008-008 条目。
 - [x] `SET-006-001`（搜索时机）resource-list 订阅 `actionPreferences.searchTrigger`：
       enter（默认）→ 键入不立即过滤（appliedQuery 回车/表单提交应用，clear 同步重置）；
       auto → 键入即时过滤。证据：search-trigger.spec.ts e2e 2 passed（默认 enter：
