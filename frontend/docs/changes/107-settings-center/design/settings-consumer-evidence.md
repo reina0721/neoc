@@ -44,21 +44,23 @@
 
 ## 操作偏好 Action preferences
 
-| 设置                 | 字段                                    | 默认    | 真实消费者                                                                     | 证据                                      |
-| -------------------- | --------------------------------------- | ------- | ------------------------------------------------------------------------------ | ----------------------------------------- |
-| 创建成功去向         | createSuccessDestination                | list    | reference create submit 真实回调                                               | create-destination.spec                   |
-| 编辑成功去向         | editSuccessDestination                  | stay    | reference edit submit 真实回调                                                 | edit-destination.spec                     |
-| 本地草稿自动保存     | autosaveDrafts                          | false   | reference create workspace draft 自动保存/恢复/清除                            | draft-autosave.spec                       |
-| 离开提醒             | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）                                | leave-confirm.spec                        |
-| 重置前确认           | confirmReset                            | true    | reference edit 重置 ConfirmDialog                                              | confirm-reset.spec                        |
-| 批量操作前确认       | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                                           | confirm-bulk.spec                         |
-| 首错误聚焦           | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError                       | focus-first-error.spec                    |
-| 复制反馈             | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                                          | copy-feedback.spec                        |
-| 自动刷新             | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示                                     | auto-refresh.spec                         |
-| 默认详情展示模式     | detailMode                              | compact | reference 详情页：full → 附加信息块（资源标识/完整说明）；compact → 仅关键信息 | detail-longtext.spec（简洁隐藏/完整展示） |
-| 自动展开详情附加信息 | expandDetailInfo                        | false   | reference 详情页：compact + 开 → 附加信息展开                                  | detail-longtext.spec                      |
-| 搜索时机             | searchTrigger                           | enter   | resource-list appliedQuery 门控                                                | search-trigger.spec                       |
-| 保留/显示搜索历史    | rememberSearchHistory/showSearchHistory | false×2 | page-archetypes search-history store + chips/清空                              | search-history.spec                       |
+| 设置                 | 字段                                    | 默认    | 真实消费者                                                                              | 证据                                      |
+| -------------------- | --------------------------------------- | ------- | --------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 创建成功去向         | createSuccessDestination                | list    | reference create submit 真实回调                                                        | create-destination.spec                   |
+| 编辑成功去向         | editSuccessDestination                  | stay    | reference edit submit 真实回调                                                          | edit-destination.spec                     |
+| 本地草稿自动保存     | autosaveDrafts                          | false   | reference create workspace draft 自动保存/恢复/清除                                     | draft-autosave.spec                       |
+| 离开提醒             | confirmLeave                            | true    | leave-confirm 全链路（dirty 注册 → 导航前确认）                                         | leave-confirm.spec                        |
+| 重置前确认           | confirmReset                            | true    | reference edit 重置 ConfirmDialog                                                       | confirm-reset.spec                        |
+| 批量操作前确认       | confirmBulk                             | true    | resource-list 导出已选 ConfirmDialog                                                    | confirm-bulk.spec                         |
+| 首错误聚焦           | focusFirstError                         | true    | useFoundationForm focusFirstError → RHF shouldFocusError                                | focus-first-error.spec                    |
+| 复制反馈             | copyFeedback                            | true    | reference detail 复制 ID → toast 门控                                                   | copy-feedback.spec                        |
+| 自动刷新             | refreshMode                             | off     | resource-list periodic/on-enter 时间戳指示                                              | auto-refresh.spec                         |
+| 默认详情展示模式     | detailMode                              | compact | reference 详情页：full → 附加信息块（资源标识/完整说明）；compact → 仅关键信息          | detail-longtext.spec（简洁隐藏/完整展示） |
+| 自动展开详情附加信息 | expandDetailInfo                        | false   | reference 详情页：compact + 开 → 附加信息展开                                           | detail-longtext.spec                      |
+| 搜索时机             | searchTrigger                           | enter   | resource-list appliedQuery 门控                                                         | search-trigger.spec                       |
+| 搜索建议             | showSearchSuggestions                   | true    | resource-list 键入时候选（负责人/地区/状态标签）建议按钮，点击应用为搜索词；关 → 不渲染 | search-suggestions.spec                   |
+| 保留各页面最近搜索   | keepLastSearchPerPage                   | false   | resource-list 独立恢复搜索词（重载保持）；默认关清空                                    | search-suggestions.spec                   |
+| 保留/显示搜索历史    | rememberSearchHistory/showSearchHistory | false×2 | page-archetypes search-history store + chips/清空                                       | search-history.spec                       |
 
 ## 语言与地区 Locale
 

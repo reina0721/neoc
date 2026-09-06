@@ -74,6 +74,51 @@ const statusTone: Record<ReferenceStatus, StatusTone> = {
   paused: 'neutral',
 };
 
+/**
+ * 搜索建议（操作偏好 showSearchSuggestions，默认开）真实消费：键入时从记录集
+ * 候选（负责人/地区/状态标签）匹配展示，点击即应用为搜索词。默认开 → 显示；
+ * 关 → 不渲染（搜索行为不变）。
+ */
+function SearchSuggestions({
+  query: rawQuery,
+  onPick,
+}: Readonly<{ query: string; onPick: (value: string) => void }>) {
+  const { t } = useFrontendTranslation();
+  const query = rawQuery.toLowerCase();
+  const candidates: string[] = [];
+  const push = (value: string) => {
+    if (value.toLowerCase().includes(query) && !candidates.includes(value)) {
+      candidates.push(value);
+    }
+  };
+  for (const record of records) {
+    push(record.owner);
+    push(t(`reference.region.${record.region}`) as string);
+    push(t(`reference.status.${record.status}`) as string);
+    if (candidates.length >= 6) break;
+  }
+  if (candidates.length === 0) return null;
+  return (
+    <div
+      aria-label={t('reference.searchSuggestionsLabel')}
+      className="mt-2 flex flex-wrap gap-1.5"
+      role="list"
+    >
+      {candidates.map((candidate) => (
+        <button
+          className="rounded-control border border-border bg-surface px-2.5 py-1 text-xs text-ink outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring"
+          key={candidate}
+          onClick={() => onPick(candidate)}
+          role="listitem"
+          type="button"
+        >
+          {candidate}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function ReferenceWorkspacePage() {
   const { t } = useFrontendTranslation();
   const { notify } = useFeedback();
@@ -221,6 +266,18 @@ export default function ReferenceWorkspacePage() {
     (onChange) => preferencesPort.subscribe(onChange),
     () => preferencesPort.getSnapshot().dataDisplay.longText,
     () => preferencesPort.getSnapshot().dataDisplay.longText,
+  );
+  // 搜索建议（操作偏好 showSearchSuggestions，默认开）：键入时展示匹配建议。
+  const showSearchSuggestions = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.showSearchSuggestions,
+    () => preferencesPort.getSnapshot().actionPreferences.showSearchSuggestions,
+  );
+  // 保留各页面最近一次搜索条件（操作偏好 keepLastSearchPerPage，默认关）。
+  const keepLastSearchPerPage = useSyncExternalStore(
+    (onChange) => preferencesPort.subscribe(onChange),
+    () => preferencesPort.getSnapshot().actionPreferences.keepLastSearchPerPage,
+    () => preferencesPort.getSnapshot().actionPreferences.keepLastSearchPerPage,
   );
 
   const columns = useMemo<readonly DataColumn<ReferenceRecord>[]>(
@@ -394,7 +451,7 @@ export default function ReferenceWorkspacePage() {
   const workspacePort = useWorkspacePort<'none'>();
   const listRestored = useRef(false);
   useEffect(() => {
-    if (!rememberPagination && !rememberFilters) return;
+    if (!rememberPagination && !rememberFilters && !keepLastSearchPerPage) return;
     let cancelled = false;
     let frames: number[] = [];
     const frame1 = requestAnimationFrame(() => {
@@ -421,11 +478,13 @@ export default function ReferenceWorkspacePage() {
             ) {
               setRegion(filters['region'] as ReferenceRecord['region']);
             }
-            const term = filters['query'];
-            if (typeof term === 'string' && term !== '') {
-              setQuery(term);
-              setAppliedQuery(term);
-            }
+          }
+          // 保留最近搜索条件（keepLastSearchPerPage）独立于筛选记忆：仅恢复搜索词。
+          const restoredFilters = restoredList.filters;
+          const savedTerm = restoredFilters['query'];
+          if (keepLastSearchPerPage && typeof savedTerm === 'string' && savedTerm !== '') {
+            setQuery(savedTerm);
+            setAppliedQuery(savedTerm);
           }
         }
         listRestored.current = true;
@@ -439,15 +498,21 @@ export default function ReferenceWorkspacePage() {
     };
     // 只恢复一次；totalPages/偏好变化不反复改写（用户显式操作优先）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rememberPagination, rememberFilters]);
+  }, [rememberPagination, rememberFilters, keepLastSearchPerPage]);
   useEffect(() => {
-    if ((!rememberPagination && !rememberFilters) || !listRestored.current) return;
+    if (
+      (!rememberPagination && !rememberFilters && !keepLastSearchPerPage) ||
+      !listRestored.current
+    )
+      return;
     workspacePort.savePageState('page-archetypes.resource-list', {
       list: {
         filters: {
           ...(rememberFilters && status !== 'all' ? { status } : {}),
           ...(rememberFilters && region !== 'all' ? { region } : {}),
-          ...(rememberFilters && activeQuery !== '' ? { query: activeQuery } : {}),
+          ...((rememberFilters || keepLastSearchPerPage) && activeQuery !== ''
+            ? { query: activeQuery }
+            : {}),
         },
         page: rememberPagination ? currentPage : 1,
         pageSize,
@@ -457,6 +522,7 @@ export default function ReferenceWorkspacePage() {
   }, [
     rememberPagination,
     rememberFilters,
+    keepLastSearchPerPage,
     currentPage,
     pageSize,
     status,
@@ -693,6 +759,15 @@ export default function ReferenceWorkspacePage() {
                 }}
               />
             )}
+            {showSearchSuggestions && query.trim() !== '' ? (
+              <SearchSuggestions
+                onPick={(value) => {
+                  setQuery(value);
+                  applyQueryValue(value);
+                }}
+                query={query.trim()}
+              />
+            ) : null}
             {showSearchHistory && searchHistoryEntries.length > 0 ? (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-ink-muted">{t('reference.recentSearches')}</span>
