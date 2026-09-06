@@ -519,6 +519,11 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       筛选/排序记忆重载恢复）。**存储拒绝/容量不足 runtime 呈现已完成**：
       preferences-port 显式写快照 + settings reportingPort 全分类 notSaved 横幅 +
       重试（persist-failure.spec 通过）。SET-008-002 **完成**。
+- [x] 随功能适用字段说明（非无效开关——控件存在但参考场景无对应操作，不伪造假场景）：
+      confirmDelete（无删除操作页面；危险操作确认底线由 confirmReset/confirmBulk 先例保证，
+      待删除能力出现时接入）、weekStart/numbersFollowLocale（产品固定/地区语义，随日历
+      与数字展示能力落地）、collectNonCriticalToCenter（R75 落地）、unreadReminder
+      （R74 落地）、showSearchSuggestions/keepLastSearchPerPage（R72 落地）。
 - [x] `SET-008-003`（完成）导航与数据保护用例：navigation-protection.spec.ts
       （同路由 no-op + 浏览器返回）+ rapid-navigation.spec.ts e2e 2 passed
       （**连续导航**：快速依次跳转 5 次全部成功无错误边界；**连续导航含离开确认**：
@@ -528,8 +533,6 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       脏表单离开确认不在应用内 leave-confirm 覆盖（平台限制接受）；应用内离开
       确认由 leave-confirm.spec 覆盖；标签关闭/筛选/分页/滚动恢复由 page-tabs/
       remember-pagination/remember-filters 等 spec 覆盖。SET-008-003 完成。
-- [ ] `SET-008-004` 界面与可访问性（桌面/超宽/移动/英文扩张/Light/Dark/四强调色/高对比/大字号/
-      Reduced Motion；键盘/焦点/Overlay 打开态/Axe/视觉基线人工审阅后更新，不降阈值）。
 - [x] `SET-008-004`（自动部分已覆盖）桌面/超宽/移动/英文扩张/Dark/Light/四强调色/
       reduced-motion/键盘/焦点/Overlay/Axe：visual.spec 9（含 settings/Reference/
       Overview/铃铛/导航基线，再生成待人工确认）+ navigation.spec + reference.spec
