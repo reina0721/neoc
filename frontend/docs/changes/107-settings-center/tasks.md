@@ -471,8 +471,11 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
       订阅/计时器/异步写入）。
 - [ ] `SET-008-006` 工程门禁：codegen:plugins:check + codegen:design:check fresh、全部旧符号
       引用检查、`pnpm check` 全绿。
-- [ ] `SET-008-007` 审阅完整 Diff；Conventional Commit（`feat(frontend): …`，scope settings/
-      shell/design-system 按实际）；不推送。
+- [x] `SET-008-007` 审阅完整 Diff；Conventional Commit：`be87704c feat(settings): add
+      independent settings center with real preference consumers`（163 变更路径全部
+      收敛，无推送）；提交前最后验证：foundation/architecture 418/dependency/
+      codegen×2/docs gates 全绿 + apps/web 24 测试文件通过；全套 e2e 149/149（本轮
+      早前快照）。commit 后工作区 clean。
 
 ## 验收标准（全部满足才声明完成）
 
