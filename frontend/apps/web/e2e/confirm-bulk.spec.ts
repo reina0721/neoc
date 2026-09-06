@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.use({ acceptDownloads: true });
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -32,7 +32,7 @@ test('批量操作前确认默认开：导出所选弹二次确认，取消不�
 test('关闭 批量操作前确认：导出所选直接执行（无确认）', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 批量操作前确认 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const confirmBulk = page.getByRole('switch', { name: '批量操作前确认' });
   await confirmBulk.focus();

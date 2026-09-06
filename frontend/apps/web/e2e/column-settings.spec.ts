@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetAll(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.page-archetypes.column-layout');

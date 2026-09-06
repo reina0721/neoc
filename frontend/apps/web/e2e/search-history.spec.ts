@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetAll(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.page-archetypes.search-history');
@@ -12,7 +12,7 @@ async function resetAll(page: import('@playwright/test').Page) {
 
 /** 开启 保留最近搜索 + 显示搜索历史（默认均关）。 */
 async function enableHistory(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   for (const label of ['保留最近搜索', '显示搜索历史']) {
     const sw = page.getByRole('switch', { name: label });

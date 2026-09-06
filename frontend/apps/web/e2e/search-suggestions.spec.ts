@@ -34,7 +34,7 @@ test('保留各页面最近搜索条件：开启后重载恢复搜索词（默�
 
 test('保留各页面最近搜索条件：开启后重载恢复搜索词', async ({ page }) => {
   // 开启 保留各页面最近搜索。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const sw = page.getByRole('switch', { name: '保留各页面最近搜索' });

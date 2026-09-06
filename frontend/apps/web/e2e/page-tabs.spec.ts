@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetAll(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.sessionStorage.removeItem('community-go.page-tabs');
@@ -20,7 +20,7 @@ test('顶部页面标签默认关：不显示标签条', async ({ page }) => {
 test('开启 顶部页面标签：访问页面显示标签、可切换与关闭', async ({ page }) => {
   await resetAll(page);
   // 设置 → 导航 → 顶部页面标签 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   const enabled = page.getByRole('switch', { name: '顶部页面标签' });
   await enabled.focus();
@@ -54,8 +54,8 @@ test('开启 顶部页面标签：访问页面显示标签、可切换与关闭'
 
 test('关闭当前激活标签按策略导航到最近其他标签（默认 recent）', async ({ page }) => {
   await resetAll(page);
-  // 开启标签。
-  await page.goto('/settings');
+  // 开启标签（导航分类页）。
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   const enabled = page.getByRole('switch', { name: '顶部页面标签' });
   await enabled.focus();
@@ -63,7 +63,10 @@ test('关闭当前激活标签按策略导航到最近其他标签（默认 rece
   await expect(enabled).toBeChecked();
   await page.waitForTimeout(300);
 
-  // 打开参考资源并激活它。
+  // 访问设置根（导航叶子入口 → 记 tab）与参考资源并激活后者。
+  await page.goto('/settings');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  await page.waitForTimeout(400);
   await page.goto('/reference-resources');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.waitForTimeout(600);
@@ -81,7 +84,7 @@ test('关闭当前激活标签按策略导航到最近其他标签（默认 rece
 
 test('关闭后跳转策略选择器存在并持久化（右邻优先）', async ({ page }) => {
   await resetAll(page);
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   // 选择 右邻优先。
   const select = page.getByRole('button', { name: /关闭当前标签后跳转/ });
@@ -98,7 +101,7 @@ test('关闭后跳转策略选择器存在并持久化（右邻优先）', async
 test('恢复上次打开的标签：重载后标签保持（默认关时清除）', async ({ page }) => {
   await resetAll(page);
   // 开启 顶部页面标签 + 恢复上次打开的标签。
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   for (const label of ['顶部页面标签', '恢复上次打开的标签']) {
     const sw = page.getByRole('switch', { name: label });

@@ -34,7 +34,7 @@ test('播放提示音：真实通知发布触发 AudioContext 提示音', async 
       }
     };
   });
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   // 开启 播放提示音。
   await page.getByRole('heading', { name: '通知' }).first().scrollIntoViewIfNeeded();
@@ -56,7 +56,7 @@ test('播放提示音：真实通知发布触发 AudioContext 提示音', async 
 });
 
 test('浏览器桌面通知：权限不可用时开启即回退并在通知中心呈现原因', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   // Playwright 默认 Notification 权限为 denied/default → 门禁应回退。
   await page.getByRole('heading', { name: '通知' }).first().scrollIntoViewIfNeeded();

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** 清空偏好。 */
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -19,7 +19,7 @@ test('创建成功去向默认返回列表（操作偏好 → createSuccessDesti
 test('创建成功去向=继续创建：提交后留在本页并清空表单', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 创建成功后去向 = 继续创建。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   await page
     .getByRole('radiogroup', { name: '创建成功后去向' })

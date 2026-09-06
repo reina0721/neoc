@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function openAccessibility(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/accessibility');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '可访问性' }).first().scrollIntoViewIfNeeded();
 }

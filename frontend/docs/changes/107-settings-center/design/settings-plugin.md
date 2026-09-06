@@ -40,8 +40,11 @@ surfaces/plugins/settings/
 
 ## 4. 页面组合与分类模型
 
-- 页面骨架：`Page` > `PageHeader`（eyebrow 系统工具/设置、title、description、actions=
-  恢复全部默认按钮）> `SettingsLayout`（surface-foundation 两栏：左分类导航 + 右分类区段）。
+- 页面骨架（SET-009 起为多页架构）：`/settings` 索引页（左分类导航 + 8 分类入口卡 +
+  搜索 + 恢复全部默认）；8 个分类各自独立静态子路由 `/settings/<shortId>`，每页 =
+  `Page > PageHeader(title=分类名, action=分类恢复) > SettingsLayout(左分类导航 +
+该分类区段)`；共享壳插件私有（settings-layout-shell.tsx：SETTINGS_CATEGORIES 映射 +
+  CategoryPage + 分类导航 active + 持久化失败统一呈现）。
   - `SettingsLayout` 现为静态两栏（detail-settings.tsx + styles.css `.surface-settings-layout`/
     `--surface-settings-nav:14rem`）；设置页在 Plugin 侧组合**带 active 状态与滚动定位的导航**
     （分类 anchor 高亮、`scroll-mt`），不扩 SettingsLayout 为万能组件；若确需"左侧分类导航
@@ -67,10 +70,10 @@ scope(当前会话立即/重启后), systemControlled?, followsSystem?, searchSy
 
 ## 6. 搜索定位
 
-- 设置页顶部 SearchBox；目录 = 全部设置项名称/说明/分类 label 的本地化文本 + 中英文同义词
+- 索引页顶部 SearchBox；目录 = 全部设置项名称/说明/分类 label 的本地化文本 + 中英文同义词
   （如 zh "动画" 命中 appearance.motion 说明"动效"；en 同义处理）。
-- 结果列表可定位并聚焦到目标设置（`?setting=<id>` + scrollIntoView + focus）；空结果给
-  空态；清空恢复搜索前分类与 URL。
+- 命中结果点击 → 跳转对应分类子路由（RouteLink，该设置在分类页内可见）；分类页为独立
+  URL 可深链直达；`?category/setting` 参数保留兼容（单分类页内容短，字段级滚动不再需要）。
 - 搜索目录与关键词在插件内维护（设置插件拥有）；**不受业务搜索时机偏好影响**（不进搜索
   历史）。
 

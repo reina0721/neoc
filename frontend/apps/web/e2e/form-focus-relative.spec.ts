@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('相对时间=近似：通知条目显示"N 分钟前"（真实联动）', async ({ page }) => {
   // 设置 相对时间 = 近似。
-  await page.goto('/settings');
+  await page.goto('/settings/locale');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '语言与地区' }).first().scrollIntoViewIfNeeded();
   await page
@@ -32,7 +32,7 @@ test('自动聚焦首个字段默认关：创建页不自动聚焦', async ({ pa
 
 test('自动聚焦首个字段：开启后创建页聚焦名称输入', async ({ page }) => {
   // 设置 自动聚焦第一个可编辑字段 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const sw = page.getByRole('switch', { name: '自动聚焦第一个可编辑字段' });

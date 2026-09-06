@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('持久化失败：显示"未保存到此浏览器"且会话效果保留，允许重试', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   // 模拟存储拒绝（quota）：令 localStorage.setItem 抛 QuotaExceededError。
   await page.evaluate(() => {

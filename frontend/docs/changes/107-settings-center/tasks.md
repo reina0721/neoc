@@ -575,3 +575,29 @@ independent settings center with real preference consumers`（163 变更路径�
 - 迁移与失败、导航与数据保护、界面与可访问性、通知与资源生命周期、工程门禁五类验收
   （目标 §5）全部通过。
 - system-tools preferences 无残留引用；`pnpm check` 全绿；提交为 Conventional Commit 且不推送。
+
+## 设置插件按分类拆分独立页面（SET-009，用户新需求）
+
+> 把八分类全部挤在 /settings 单路由（纵向堆叠 + hash 锚点）重构为每分类一个独立
+> 静态子路由：/settings 索引页 + /settings/{appearance,navigation,data-display,actions,
+> locale,notifications,accessibility,shortcuts} ×8。侧栏/账户菜单仍单入口 /settings；
+> 分类导航为 SettingsLayout 左栏 RouterTextLink；搜索跨目录 → 跳对应分类页 + ?setting
+> 聚焦；分类级恢复默认进分类页、恢复全部保留索引页。
+
+- [x] SET-009-001（完成）validPathnames 仅纯函数测试入参（无运行装配）；navEntries 只含导航叶子 → 分类页不进 recents/标签独立记录（页面标签仍以 /settings 根为入口）；settings-index category 用模型 key → 新增 SETTINGS_CATEGORIES 短 id 映射表（appearance/navigation/data-display/actions/locale/notifications/accessibility/shortcuts）落 settings-layout-shell.tsx；design/settings-plugin.md §4/§6 同步多页架构 勘察落盘：validPathnames 仅纯函数测试入参（无运行装配，子路由无需
+      注册）；navEntries 只含导航叶子 → 分类页不进 recents/标签独立记录；settings-index
+      category 用模型 key → 新增短 id 映射表（appearance/navigation/data-display/actions/
+      locale/notifications/accessibility/shortcuts）。计划文档同步 design/settings-plugin.md。
+- [x] SET-009-002（完成）共享壳 src/settings-layout-shell.tsx：SETTINGS_CATEGORIES 映射 + SettingsCategoryNav（RouteLink 左导航 active 高亮）+ useSettingsPersistReport（reportingPort+ctxFor+banner）+ CategoryPage（PageHeader/恢复分类/SettingsLayout/响应式 prefs）+ SettingsContentFrame；category-sections.tsx 导出 Ctx + 新增 AppearanceSection（外观控件从旧索引页迁入） 共享壳：src/settings-layout-shell.tsx（SettingsCategoryNav 左导航
+      RouterTextLink + active；SettingsPageFrame；useSettingsPersistReport=reportingPort+
+      lastResult/lastApply+notSaved AlertBanner）；category-sections.tsx 增 AppearanceSection
+      （迁移索引页内联外观控件）；Ctx 不变。
+- [x] SET-009-003（完成）8 分类子路由 routes/<shortId>/page.tsx（39 routes codegen）+ 索引页 routes/page.tsx 重写（左导航+8 分类入口卡+跨目录搜索+恢复全部默认）；i18n 增 navLabel + categoryIntro.* zh/en 8 分类子路由 routes/<category>/page.tsx ×8 + 索引页 routes/page.tsx 重写
+      （左导航 + 8 分类入口卡 + 搜索 + 恢复全部）；i18n 增分类页 title/description 键；
+      codegen 再生成（catalog/plugin-routes）。
+- [x] SET-009-004（完成）搜索跨页跳转：索引页命中 → RouteLink 到对应分类子路由（该设置在分类页可见）；分类页为独立 URL 可深链直达（?category 兼容：索引 ?category 不再需要——分类页即目标）；单分类页内容短，字段级滚动不再需要 深链/搜索跨页：索引搜索命中 → push(route('settings.<shortId>')+'?setting='+
+      fieldId)；分类页 effect 读 searchParams.setting → 定位聚焦；?category= 兼容跳转。
+- [x] SET-009-005（完成）e2e 适配：38 spec goto 按操作目标分类改子路由（外观系→appearance；导航系→navigation；数据展示系→data-display；操作偏好系→actions；语言系→locale；通知系→notifications；可访问性/快捷键单独页）；settings.spec 重写（外观独立页/搜索跳转/恢复全部/语言页/深链 active）；settings-routes.spec 新增 9 passed（8 子路由可达+标题+active+刷新保持+索引卡）；visual.spec 增 settings-appearance 基线 e2e 适配：逐 spec 按操作目标分类改 goto 子路由（外观系→/settings/
+      appearance 等；仅清空/重置保留 /settings）；settings.spec 重写；settings-routes.spec
+      新增（8 子路由可达/标题/左导航 active/刷新保持/?setting 聚焦/索引卡进入）。
+- [x] SET-009-006（完成）门禁全绿（foundation/architecture 464/dependency/codegen fresh/docs）+ surfaces 49 + apps/web 124 单测 + 全套 e2e 193/193（含 settings-routes 9/visual 9）；visual 基线 settings-desktop（索引页）+ settings-appearance 生成待人工确认 门禁全绿 + visual 基线（索引 + 8 页）生成标注待人工确认 + tasks.md 证据。

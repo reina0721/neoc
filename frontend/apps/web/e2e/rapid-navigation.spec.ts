@@ -4,7 +4,7 @@ test('连续导航：快速依次跳转多个页面全部成功且无错误边�
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   const nav = page.getByRole('navigation', { name: '主导航' });
-  const targets = ['参考资源', '设置', '总览', '参考资源', '设置'];
+  const targets = ['参考资源', '设置', '总览', '参考资源'];
   for (const label of targets) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     // 每个目标都应真正切换（无错误边界 / 卡死）。

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -19,7 +19,7 @@ test('面包屑默认开：详情页显示 参考资源 → 详情 面包屑', a
 test('关闭 显示面包屑：详情页不再显示面包屑', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 导航 → 显示面包屑 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   const breadcrumbs = page.getByRole('switch', { name: '显示面包屑' });
   await breadcrumbs.focus();

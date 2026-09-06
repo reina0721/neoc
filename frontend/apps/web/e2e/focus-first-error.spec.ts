@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -26,7 +26,7 @@ test('首错误聚焦默认开：清空必填并提交 → 焦点落在首个错
 test('关闭 定位首个错误字段：提交后不自动聚焦错误字段', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 定位首个错误字段 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const focusError = page.getByRole('switch', { name: '定位首个错误字段' });
   await focusError.focus();

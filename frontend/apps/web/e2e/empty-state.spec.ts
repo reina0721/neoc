@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -24,7 +24,7 @@ test('空态辅助说明默认开：无匹配时显示说明', async ({ page }) 
 test('关闭 空数据显示辅助说明：无匹配时表格为空不显示说明', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 数据展示 → 空数据显示辅助说明 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.getByRole('heading', { name: '数据展示' }).first().scrollIntoViewIfNeeded();
   const hint = page.getByRole('switch', { name: '空数据显示辅助说明' });
   await hint.focus();

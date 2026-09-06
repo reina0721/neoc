@@ -16,7 +16,7 @@ test('收纳非关键通知默认开：复制反馈同时进通知中心', async
 });
 
 test('关闭 收纳非关键通知：复制反馈仅 toast 不进中心', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '通知' }).first().scrollIntoViewIfNeeded();
   const sw = page.getByRole('switch', { name: '收纳非关键通知到通知中心' });

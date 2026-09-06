@@ -19,7 +19,7 @@ import type { ReactNode } from 'react';
  *   建开关（增强项才是 accessibility 自有）。
  */
 
-type Ctx = {
+export type Ctx = {
   port: PreferencesPort<Preferences>;
   prefs: Preferences;
 };
@@ -30,6 +30,111 @@ function SectionShell({ title, children }: Readonly<{ title: string; children: R
       <h3 className="text-sm font-bold uppercase tracking-wider text-ink-muted">{title}</h3>
       {children}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 外观 Appearance                                                      */
+/* ------------------------------------------------------------------ */
+
+export function AppearanceSection({ ctx }: Readonly<{ ctx: Ctx }>) {
+  const { t } = useFrontendTranslation();
+  const appearance = ctx.prefs.appearance;
+  return (
+    <SectionShell title={t('settings.categories.appearance')}>
+      <RadioGroupField
+        hint={t('settings.appearance.themeModeDescription')}
+        label={t('settings.appearance.themeMode')}
+        options={[
+          {
+            description: t('settings.appearance.themeFollowSystem'),
+            label: t('settings.appearance.themeSystem'),
+            value: 'system',
+          },
+          { label: t('settings.appearance.themeLight'), value: 'light' },
+          { label: t('settings.appearance.themeDark'), value: 'dark' },
+        ]}
+        value={appearance.themeMode}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('appearance', { themeMode: value } as never)
+        }
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.accentDescription')}
+        label={t('settings.appearance.accent')}
+        options={[
+          { label: t('settings.appearance.accentPurple'), value: 'purple' },
+          { label: t('settings.appearance.accentBlue'), value: 'blue' },
+          { label: t('settings.appearance.accentGreen'), value: 'green' },
+          { label: t('settings.appearance.accentOrange'), value: 'orange' },
+        ]}
+        value={appearance.accent}
+        onValueChange={(value) => ctx.port.updateCategory('appearance', { accent: value } as never)}
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.densityDescription')}
+        label={t('settings.appearance.density')}
+        options={[
+          { label: t('settings.appearance.densityCompact'), value: 'compact' },
+          { label: t('settings.appearance.densityStandard'), value: 'standard' },
+          { label: t('settings.appearance.densityComfortable'), value: 'comfortable' },
+        ]}
+        value={appearance.density}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('appearance', { density: value } as never)
+        }
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.fontScaleDescription')}
+        label={t('settings.appearance.fontScale')}
+        options={[
+          { label: t('settings.appearance.fontSmall'), value: 'small' },
+          { label: t('settings.appearance.fontStandard'), value: 'standard' },
+          { label: t('settings.appearance.fontLarge'), value: 'large' },
+        ]}
+        value={appearance.fontScale}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('appearance', { fontScale: value } as never)
+        }
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.contentWidthDescription')}
+        label={t('settings.appearance.contentWidth')}
+        options={[
+          { label: t('settings.appearance.widthAuto'), value: 'auto' },
+          { label: t('settings.appearance.widthStandard'), value: 'standard' },
+          { label: t('settings.appearance.widthWide'), value: 'wide' },
+        ]}
+        value={appearance.contentWidth}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('appearance', { contentWidth: value } as never)
+        }
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.motionDescription')}
+        label={t('settings.appearance.motion')}
+        options={[
+          { label: t('settings.appearance.motionSystem'), value: 'system' },
+          { label: t('settings.appearance.motionStandard'), value: 'standard' },
+          { label: t('settings.appearance.motionReduced'), value: 'reduced' },
+        ]}
+        value={appearance.motion}
+        onValueChange={(value) => ctx.port.updateCategory('appearance', { motion: value } as never)}
+      />
+      <RadioGroupField
+        hint={t('settings.appearance.contrastDescription')}
+        label={t('settings.appearance.contrast')}
+        options={[
+          { label: t('settings.appearance.contrastSystem'), value: 'system' },
+          { label: t('settings.appearance.contrastStandard'), value: 'standard' },
+          { label: t('settings.appearance.contrastHigh'), value: 'high' },
+        ]}
+        value={appearance.contrast}
+        onValueChange={(value) =>
+          ctx.port.updateCategory('appearance', { contrast: value } as never)
+        }
+      />
+    </SectionShell>
   );
 }
 

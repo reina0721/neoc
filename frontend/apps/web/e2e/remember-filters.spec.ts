@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.workspace');
@@ -34,7 +34,7 @@ test('记住筛选条件默认关：状态筛选后重载回默认全部', async
 test('开启 记住筛选条件：状态筛选后重载仍保持', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 数据展示 → 记住筛选条件 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.getByRole('heading', { name: '数据展示' }).first().scrollIntoViewIfNeeded();
   const remember = page.getByRole('switch', { name: '记住筛选条件' });
   await remember.focus();

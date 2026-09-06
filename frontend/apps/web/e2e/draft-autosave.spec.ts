@@ -13,7 +13,7 @@ async function resetAll(page: import('@playwright/test').Page) {
 test('本地草稿自动保存并恢复（操作偏好 autosaveDrafts 开）：输入 → 刷新恢复', async ({ page }) => {
   await resetAll(page);
   // 设置 → 操作偏好 → 本地草稿自动保存 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const autosave = page.getByRole('switch', { name: '本地草稿自动保存' });
   await autosave.focus();

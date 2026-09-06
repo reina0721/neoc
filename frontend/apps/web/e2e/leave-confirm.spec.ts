@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** 清空偏好（community-go.shell），保证每次测试从默认开始（confirmLeave 默认开）。 */
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -29,7 +29,7 @@ test('参考资源编辑：未保存修改离开时弹出确认；取消留在�
 test('操作偏好关闭「离开未保存内容时提醒」后，dirty 离开不再弹确认', async ({ page }) => {
   await resetPreferences(page);
   // 关闭 操作偏好 → 离开未保存内容时提醒。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const leaveSwitch = page.getByRole('switch', { name: '离开未保存内容时提醒' });
   await leaveSwitch.focus();

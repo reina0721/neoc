@@ -7,7 +7,7 @@ test('详情展示模式默认简洁：详情页不显示附加信息', async ({
 });
 
 test('详情展示模式=完整：详情页显示附加信息（真实联动）', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   await page
@@ -23,7 +23,7 @@ test('详情展示模式=完整：详情页显示附加信息（真实联动）'
 });
 
 test('长文本默认截断：换行模式给文本换行类', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '数据展示' }).first().scrollIntoViewIfNeeded();
   await page

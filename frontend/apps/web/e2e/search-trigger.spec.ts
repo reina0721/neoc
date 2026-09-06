@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -27,7 +27,7 @@ test('搜索时机默认 Enter：键入不立即过滤，回车后过滤（48 �
 test('搜索时机=输入后自动搜索：键入立即过滤', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 搜索时机 = 输入后自动搜索。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   await page
     .getByRole('radiogroup', { name: '搜索时机' })

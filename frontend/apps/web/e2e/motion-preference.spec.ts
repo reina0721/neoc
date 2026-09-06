@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.sessionStorage.removeItem('community-go.motion-inspector');
@@ -15,7 +15,7 @@ async function motionMode(page: import('@playwright/test').Page): Promise<string
 }
 
 async function pickMotion(page: import('@playwright/test').Page, label: string) {
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByRole('heading', { name: '外观' }).first().scrollIntoViewIfNeeded();
   await page
     .getByRole('radiogroup', { name: '动效偏好' })

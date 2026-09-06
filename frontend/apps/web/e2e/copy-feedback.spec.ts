@@ -5,7 +5,7 @@ test.use({
 });
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -23,7 +23,7 @@ test('复制后反馈（copyFeedback 默认开）：复制 ID → 成功 Toast',
 test('关闭 复制后显示反馈：复制 ID 不再弹 Toast', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 复制后显示反馈 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   const copyFeedback = page.getByRole('switch', { name: '复制后显示反馈' });
   await copyFeedback.focus();

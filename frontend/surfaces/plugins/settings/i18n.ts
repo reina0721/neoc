@@ -4,6 +4,7 @@ export const pluginI18nResources = {
       settingsNav: { root: '设置' },
       settings: {
         eyebrow: '系统',
+        navLabel: '设置分类',
         title: '设置',
         description:
           '配置外观、导航、数据展示、操作习惯、语言地区、通知、可访问性与快捷键。这些设置只影响当前设备。',
@@ -39,6 +40,16 @@ export const pluginI18nResources = {
           notifications: '通知',
           accessibility: '可访问性',
           shortcuts: '快捷键',
+        },
+        categoryIntro: {
+          appearance: '主题、强调色、密度、字号、内容宽度、动效与对比度。',
+          navigation: '启动首页、最近页面、侧栏、滚动、面包屑与页面标签。',
+          'data-display': '分页、表格密度、列布局、排序、筛选与分页记忆。',
+          actions: '提交去向、草稿、确认、聚焦、刷新与搜索行为。',
+          locale: '界面语言、时区、日期时间与数字格式。',
+          notifications: '应用内通知、未读、提示音与桌面通知。',
+          accessibility: '焦点、交互区域、键盘提示与跟随系统。',
+          shortcuts: '快捷键开关与提示。',
         },
         appearance: {
           themeMode: '主题模式',
@@ -206,6 +217,7 @@ export const pluginI18nResources = {
       settingsNav: { root: 'Settings' },
       settings: {
         eyebrow: 'System',
+        navLabel: 'Settings categories',
         title: 'Settings',
         description:
           'Configure appearance, navigation, data display, actions, language & region, notifications, accessibility, and shortcuts. These settings affect this device only.',
@@ -241,6 +253,16 @@ export const pluginI18nResources = {
           notifications: 'Notifications',
           accessibility: 'Accessibility',
           shortcuts: 'Shortcuts',
+        },
+        categoryIntro: {
+          appearance: 'Theme, accent, density, font scale, content width, motion and contrast.',
+          navigation: 'Start page, recents, sidebar, scrolling, breadcrumbs and page tabs.',
+          'data-display': 'Pagination, table density, column layout, sorting and memory.',
+          actions: 'Destinations, drafts, confirmations, focus, refresh and search.',
+          locale: 'Language, time zone, date-time and number formats.',
+          notifications: 'In-app notifications, unread, sound and desktop alerts.',
+          accessibility: 'Focus, target size, keyboard hints and system assistive.',
+          shortcuts: 'Shortcut toggle and hints.',
         },
         appearance: {
           themeMode: 'Theme mode',

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -31,7 +31,7 @@ test('跳转后自动滚顶默认开：长页滚下后导航到设置 → 回到
 test('关闭 跳转后自动滚顶：长页滚下后导航保持滚动位置', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 导航 → 跳转后自动滚顶 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   const scrollPref = page.getByRole('switch', { name: '跳转后自动滚动到顶部' });
   await scrollPref.focus();

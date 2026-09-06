@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 
 /** 清空偏好。 */
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/locale');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
 }
 
 async function setDateFormat(page: import('@playwright/test').Page, format: string) {
-  await page.goto('/settings');
+  await page.goto('/settings/locale');
   const group = page.getByLabel('日期格式');
   await group.click();
   await page.getByRole('option', { name: format, exact: true }).click();

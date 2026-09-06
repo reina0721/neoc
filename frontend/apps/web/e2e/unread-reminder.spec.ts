@@ -19,7 +19,7 @@ test('未读提醒默认开：未读通知带"刚刚"标记（真实联动）', 
 
 test('关闭 未读提醒：未读行无"刚刚"标记但角标仍计数', async ({ page }) => {
   // 设置 未读提醒 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '通知' }).first().scrollIntoViewIfNeeded();
   const sw = page.getByRole('switch', { name: '未读提醒' });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetAll(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.page-archetypes.column-layout');
@@ -34,7 +34,7 @@ test('记住排序条件默认关：排序后重载回默认', async ({ page }) 
 test('开启 记住排序条件：排序后重载仍保持', async ({ page }) => {
   await resetAll(page);
   // 设置 → 数据展示 → 记住排序条件 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.getByRole('heading', { name: '数据展示' }).first().scrollIntoViewIfNeeded();
   const rememberSort = page.getByRole('switch', { name: '记住排序条件' });
   await rememberSort.focus();

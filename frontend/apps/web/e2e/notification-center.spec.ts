@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetAll(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.notifications');
@@ -33,7 +33,7 @@ test('通知中心：保存成功事件入铃铛 → 未读角标 → Drawer 列
 test('关闭 应用内通知：铃铛入口隐藏', async ({ page }) => {
   await resetAll(page);
   // 设置 → 通知 → 应用内通知 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await page.getByRole('heading', { name: '通知' }).first().scrollIntoViewIfNeeded();
   const inApp = page.getByRole('switch', { name: '应用内通知' });
   await inApp.focus();

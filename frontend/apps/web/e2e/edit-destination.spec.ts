@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** 清空偏好。 */
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -23,7 +23,7 @@ test('编辑成功去向默认留在当前页（操作偏好 → editSuccessDest
 test('编辑成功去向=进入详情：保存后导航详情', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 操作偏好 → 编辑成功后去向 = 进入详情。
-  await page.goto('/settings');
+  await page.goto('/settings/actions');
   await page.getByRole('heading', { name: '操作偏好' }).first().scrollIntoViewIfNeeded();
   await page
     .getByRole('radiogroup', { name: '编辑成功后去向' })

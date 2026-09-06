@@ -1,8 +1,8 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 /** 清空偏好。 */
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -33,7 +33,7 @@ test('导航默认不记忆展开菜单（menuMemory 关）：SPA 换路由后�
 test('导航记忆展开菜单（menuMemory 开）：SPA 导航后手动展开仍保留', async ({ page }) => {
   await resetPreferences(page);
   // 打开 设置 → 导航 → 记住展开的侧栏菜单。
-  await page.goto('/settings');
+  await page.goto('/settings/navigation');
   await page.getByRole('heading', { name: '导航' }).first().scrollIntoViewIfNeeded();
   const memorySwitch = page.getByRole('switch', { name: '记住展开的侧栏菜单' });
   await memorySwitch.focus();

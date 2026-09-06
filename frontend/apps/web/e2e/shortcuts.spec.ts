@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/shortcuts');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -19,7 +19,7 @@ test('Alt+Shift+N：参考列表执行"新建参考资源"命令（同一 run/�
 test('快捷键关闭后 Alt+Shift+N 不再执行', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 快捷键 → 启用快捷键 = 关。
-  await page.goto('/settings');
+  await page.goto('/settings/shortcuts');
   await page.getByRole('heading', { name: '快捷键' }).first().scrollIntoViewIfNeeded();
   const enabled = page.getByRole('switch', { name: '启用快捷键' });
   await enabled.focus();

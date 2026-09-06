@@ -23,7 +23,7 @@ test('通知条目显示时刻（默认 24 小时）', async ({ page }) => {
 
 test('12 小时制：通知条目时刻带 AM/PM（真实联动）', async ({ page }) => {
   // 设置 12 小时制。
-  await page.goto('/settings');
+  await page.goto('/settings/locale');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('heading', { name: '语言与地区' }).first().scrollIntoViewIfNeeded();
   await page

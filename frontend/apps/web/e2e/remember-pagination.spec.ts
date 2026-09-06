@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 async function resetPreferences(page: import('@playwright/test').Page) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => {
     window.localStorage.removeItem('community-go.shell');
     window.localStorage.removeItem('community-go.workspace');
@@ -20,7 +20,7 @@ async function goToPage3(page: import('@playwright/test').Page) {
 
 async function awayAndBack(page: import('@playwright/test').Page) {
   // 离开列表（完整重载模拟跨页面往返）→ 返回列表。
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.goto('/page-archetypes/resource-list');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
@@ -41,7 +41,7 @@ test('记住分页位置默认关：离开再回列表回到第 1 页', async ({
 test('开启 记住分页位置：离开再回列表仍在第 3 页', async ({ page }) => {
   await resetPreferences(page);
   // 设置 → 数据展示 → 记住分页位置 = 开。
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.getByRole('heading', { name: '数据展示' }).first().scrollIntoViewIfNeeded();
   const remember = page.getByRole('switch', { name: '记住分页位置' });
   await remember.focus();

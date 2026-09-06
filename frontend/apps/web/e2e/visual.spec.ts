@@ -115,6 +115,12 @@ test('Overview、Reference Form 与 Settings 真实页面进入视觉矩阵', as
   await expectHydrated(page);
   await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
   await expect(page).toHaveScreenshot('settings-desktop.png', { fullPage: true });
+
+  // 设置分类独立页：外观分类（SET-009 拆分后每分类一页）。
+  await page.goto('/settings/appearance');
+  await expectHydrated(page);
+  await expect(page.getByRole('heading', { level: 1, name: '外观' })).toBeVisible();
+  await expect(page).toHaveScreenshot('settings-appearance-desktop.png', { fullPage: true });
 });
 
 test('Toast、Destructive Confirm 与 Compact Density 开启态进入视觉矩阵', async ({ page }) => {

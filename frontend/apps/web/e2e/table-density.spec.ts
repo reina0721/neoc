@@ -5,7 +5,7 @@ async function setTableDensity(
   page: import('@playwright/test').Page,
   density: 'compact' | 'standard',
 ) {
-  await page.goto('/settings');
+  await page.goto('/settings/data-display');
   await page.evaluate(() => window.localStorage.removeItem('community-go.shell'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
