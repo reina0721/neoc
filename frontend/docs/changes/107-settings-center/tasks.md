@@ -313,12 +313,14 @@ notifications,commands}.tsx`（Preferences Port 含 PersistResult 失败码；Wo
 - [x] `SET-008`（快照 2 + 导航基线）全套 e2e 140/142（2 个 navigation 收缩侧栏 Flyout
       visual 失败 → 顶部通知铃铛合法改变头部 → 导航基线再生成 6/6 通过，标注待 SET-008
       人工确认）；范围审计（子代理只读）确认剩余未勾选项：SET-002-002/002-004其余/
-      002-005/003-006/005-002/005-003/008-001..007。**发现运行时缺口**：shell 写入
-      非法 JSON 时应用壳空白（hydrationIssue 未触发——state-foundation 解析层错误未达
-      onRehydrateStorage error 分支）；合法 JSON 未知版本（version 999）回落默认正常。
-      损坏恢复横幅原型在非法 JSON 下不触发已回退；损坏/未知版本语义仍由 shell-store
-      单测覆盖，runtime 呈现缺口记录待 state-foundation 层修复（storage parse 错误
-      统一走 onRehydrateStorage error + 呈现原因与恢复动作）。
+      002-005/003-006/005-002/005-003/008-001..007。**运行时缺口追踪**：
+      state-foundation 层单测证明非法 JSON 的 parse 错误**可达** onRehydrateStorage
+      error（`hydration/corrupt.test.ts`，message 含 JSON）——机制正确；但 Host
+      shell store 在真实运行时（zustand persist + skipHydration + migrate throw
+      路径）**未触发** error 回调（非法 JSON 与 wrong-shape v1 均回落默认，横幅不
+      出）——残留为 zustand 运行时路径差异，待 state-foundation persist 层强制
+      parse/migrate 错误语义（记录于 SET-008-002 剩余）。恢复横幅 UI 已实现
+      （hydrationIssue 触发时呈现原因 + 恢复默认动作）。
 - [x] `SET-008`（快照 3）**全套 e2e 149/149 passed**（含 page-tabs 5 / new-page-open
       mode 2 / workbench-home 2 / corrupt 移除后全绿）；全部 gates 绿（foundation/
       architecture 418/dependency/codegen×2/docs）。SET-005-002/003、SET-003-006、

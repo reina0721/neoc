@@ -1,6 +1,8 @@
 'use client';
 
 import { FeedbackProvider } from '@community-go/ui-adapter/feedback-provider';
+import { AlertBanner } from '@community-go/ui-adapter/feedback';
+import { AlertTriangle } from 'lucide-react';
 import { FrontendI18nProvider, useFrontendTranslation } from '@community-go/i18n';
 import { CommandsProvider } from '@community-go/plugin-framework/commands';
 import { LeaveConfirmProvider } from '@community-go/plugin-framework/leave-confirm';
@@ -46,6 +48,7 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
   const preferences = useShellStore((state) => state.preferences);
   const hasHydrated = useShellStore((state) => state.hasHydrated);
   const workspaceHasHydrated = useWorkspaceStore((state) => state.hasHydrated);
+  const hydrationIssue = useShellStore((state) => state.hydrationIssue);
 
   const systemDark = useSyncExternalStore(subscribeSystemDark, readSystemDark, () => false);
   const themeMode = preferences.appearance.themeMode;
@@ -127,6 +130,24 @@ function RuntimeProviders({ children }: Readonly<{ children: ReactNode }>) {
                     closeLabel={t('common.close')}
                     toastDurationMs={toastDurationMs}
                   >
+                    {hydrationIssue ? (
+                      <div className="mx-auto max-w-screen-2xl p-4 sm:p-6 xl:p-8">
+                        <AlertBanner
+                          actionLabel={t('shell.recoverDefaults')}
+                          announcement="urgent"
+                          description={hydrationIssue.reason}
+                          icon={<AlertTriangle className="size-4" aria-hidden="true" />}
+                          onAction={() => {
+                            // 恢复默认：清除损坏记录并重载（不触碰收藏/通知/草稿等
+                            // 独立 Store）。
+                            window.localStorage.removeItem('community-go.shell');
+                            window.location.reload();
+                          }}
+                          title={t('shell.hydrationIssueTitle')}
+                          tone="warning"
+                        />
+                      </div>
+                    ) : null}
                     {children}
                   </FeedbackProvider>
                 </LeaveConfirmationGuard>
