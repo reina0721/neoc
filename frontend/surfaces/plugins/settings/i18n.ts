@@ -5,9 +5,6 @@ export const pluginI18nResources = {
       settings: {
         eyebrow: '系统',
         navLabel: '设置分类',
-        title: '设置',
-        description:
-          '配置外观、导航、数据展示、操作习惯、语言地区、通知、可访问性与快捷键。这些设置只影响当前设备。',
         searchLabel: '搜索设置项',
         searchPlaceholder: '搜索名称、说明或分类，如“动画”',
         searchEmpty: '没有匹配的设置项',
@@ -218,9 +215,6 @@ export const pluginI18nResources = {
       settings: {
         eyebrow: 'System',
         navLabel: 'Settings categories',
-        title: 'Settings',
-        description:
-          'Configure appearance, navigation, data display, actions, language & region, notifications, accessibility, and shortcuts. These settings affect this device only.',
         searchLabel: 'Search settings',
         searchPlaceholder: 'Search name, description or category, e.g. "motion"',
         searchEmpty: 'No matching settings',

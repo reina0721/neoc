@@ -184,14 +184,6 @@ export const generatedRouteCatalog: RouteCatalog = {
       paramNames: [],
     },
     {
-      routeId: 'settings.appearance',
-      pluginId: 'settings',
-      path: 'appearance',
-      segments: ['appearance'],
-      pattern: '/settings/appearance',
-      paramNames: [],
-    },
-    {
       routeId: 'settings.data-display',
       pluginId: 'settings',
       path: 'data-display',

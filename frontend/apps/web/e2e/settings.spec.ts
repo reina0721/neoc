@@ -9,12 +9,12 @@ async function resetPreferences(page: import('@playwright/test').Page) {
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
 }
 
-test('外观设置独立页：主题/强调色即时生效并持久化', async ({ page }) => {
+test('打开 /settings 直接是外观分类页（默认页，无索引）：即时生效并持久化', async ({ page }) => {
   await resetPreferences(page);
-  await page.goto('/settings/appearance');
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  // resetPreferences 已停在根页。
   const h1s = page.getByRole('heading', { level: 1 });
   await expect(h1s).toHaveCount(1);
+  await expect(h1s).toContainText('外观');
 
   const themeGroup = page.getByRole('radiogroup', { name: '主题模式' });
   await expect(themeGroup.getByRole('radio', { name: /^跟随系统/ })).toBeChecked();
@@ -37,43 +37,27 @@ test('外观设置独立页：主题/强调色即时生效并持久化', async (
   expect(accessibility.violations).toEqual([]);
 });
 
-test('索引页：设置搜索跨目录命中并跳转对应分类页', async ({ page }) => {
+test('分类页顶部搜索跨目录：命中"删除"跳操作偏好页', async ({ page }) => {
   await resetPreferences(page);
   const search = page.getByRole('searchbox', { name: '搜索设置项' });
-  await search.fill('动画');
-  const motionResult = page.getByRole('link', { name: /动效偏好/ });
-  await expect(motionResult).toHaveCount(1);
-  await motionResult.click();
-  await expect(page).toHaveURL(/\/settings\/appearance/);
-  await expect(page.getByRole('radiogroup', { name: '动效偏好' })).toBeVisible();
-
-  // 回到索引页搜索"删除"→ 命中 删除前二次确认（操作偏好）→ 跳 actions 页。
-  await page.goto('/settings');
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
-  const search2 = page.getByRole('searchbox', { name: '搜索设置项' });
-  await search2.fill('删除');
+  await search.fill('删除');
   const deleteResult = page.getByRole('link', { name: /删除前二次确认/ });
   await expect(deleteResult).toHaveCount(1);
   await deleteResult.click();
   await expect(page).toHaveURL(/\/settings\/actions/);
-
-  // 清空搜索恢复分类入口卡。
-  await page.goto('/settings');
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('设置');
+  await expect(page.getByRole('heading', { level: 1, name: '操作偏好' })).toBeVisible();
+  // 操作偏好页也带搜索与恢复全部默认。
+  await expect(page.getByRole('searchbox', { name: '搜索设置项' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '恢复全部默认' })).toBeVisible();
 });
 
-test('索引页：恢复全部默认（确认弹窗）重置回默认', async ({ page }) => {
+test('恢复全部默认（任意分类页 header）：确认弹窗重置回默认', async ({ page }) => {
   await resetPreferences(page);
-  await page.goto('/settings/appearance');
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page
     .getByRole('radiogroup', { name: '主题模式' })
     .getByText('深色', { exact: true })
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.goto('/settings');
-  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await page.getByRole('button', { name: '恢复全部默认' }).click();
   await page.getByRole('button', { name: '恢复', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -96,9 +80,28 @@ test('深链直达：/settings/shortcuts 打开快捷键分类页', async ({ pag
   await page.goto('/settings/shortcuts');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
   await expect(page.getByRole('switch', { name: '启用快捷键' })).toBeVisible();
-  // 左导航快捷键项为 active。
   await expect(page.getByRole('link', { name: '快捷键', exact: true })).toHaveAttribute(
     'class',
     /bg-brand-soft/,
   );
+});
+
+test('左导航跳转：外观(根) 与其他分类互跳且各自 active', async ({ page }) => {
+  await resetPreferences(page);
+  // 根页 = 外观 active。
+  await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute(
+    'class',
+    /bg-brand-soft/,
+  );
+  // 跳导航分类。
+  await page.getByRole('link', { name: '导航', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/navigation/);
+  await expect(page.getByRole('link', { name: '导航', exact: true })).toHaveAttribute(
+    'class',
+    /bg-brand-soft/,
+  );
+  // 回外观（根）。
+  await page.getByRole('link', { name: '外观', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { level: 1, name: '外观' })).toBeVisible();
 });

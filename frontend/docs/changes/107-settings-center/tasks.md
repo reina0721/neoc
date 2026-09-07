@@ -601,3 +601,21 @@ independent settings center with real preference consumers`（163 变更路径�
       appearance 等；仅清空/重置保留 /settings）；settings.spec 重写；settings-routes.spec
       新增（8 子路由可达/标题/左导航 active/刷新保持/?setting 聚焦/索引卡进入）。
 - [x] SET-009-006（完成）门禁全绿（foundation/architecture 464/dependency/codegen fresh/docs）+ surfaces 49 + apps/web 124 单测 + 全套 e2e 193/193（含 settings-routes 9/visual 9）；visual 基线 settings-desktop（索引页）+ settings-appearance 生成待人工确认 门禁全绿 + visual 基线（索引 + 8 页）生成标注待人工确认 + tasks.md 证据。
+
+## 去掉设置索引主页：/settings 直接打开外观默认分类页（SET-010，用户新需求）
+
+- [x] SET-010-001（完成）勘察：settings.title/description 仅旧索引页使用（已随删除移除键）；
+      settings.appearance 源码无 route 引用（仅 i18n 文案键与 e2e URL）；codegen 39→38 routes。
+- [x] SET-010-002（完成）shell：SettingsCategoryMetaInner 增 targetRouteId（appearance='settings'，
+      其余='settings.<shortId>'）；SettingsCategoryNav 用 targetRouteId；useSettingsPersistReport
+      返回 setLastResult；CategoryPage PageHeader actions=分类恢复+恢复全部默认（onResult 上报），
+      顶部新增跨目录 SettingsSearch（命中跳对应分类页）；导出 appearanceMeta/DEFAULT_CATEGORY。
+- [x] SET-010-003（完成）路由：删 routes/appearance/page.tsx（外观 canonical 并入根）；根
+      routes/page.tsx 重写为默认页（CategoryPage appearance + AppearanceSection）；codegen 再生成
+      38 routes；i18n 删 settings.title/description zh/en 死键。
+- [x] SET-010-004（完成）e2e：appearance-display/motion-preference goto 改 /settings；settings.spec
+      重写（根=外观页默认/搜索跳 actions/恢复全部任意页/语言页/深链 shortcuts/左导航互跳 active）；
+      settings-routes.spec appearance 案例改 /settings + 尾部改"左导航含 8 分类可跳转"；visual.spec
+      删 settings-appearance 独立截图（settings-desktop 基线=根外观页重拍）。
+- [x] SET-010-005（完成）门禁全绿（foundation/architecture 461/dependency/codegen fresh/docs）+
+      surfaces 49 + apps/web 124 单测；settings 相关 e2e 25/25；全量 e2e 见快照；visual 基线重拍待人工确认。

@@ -22,16 +22,20 @@ import { Page, PageHeader } from '@community-go/surface-foundation/layout';
 import { SettingsLayout } from '@community-go/surface-foundation/detail-settings';
 import { AlertBanner } from '@community-go/ui-adapter/feedback';
 import { Panel } from '@community-go/ui-adapter/panel';
+import { SearchBox } from '@community-go/ui-adapter/search-box';
 import { TriangleAlert } from 'lucide-react';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { Ctx } from './category-sections';
-import { RestoreCategoryButton } from './restore-defaults';
+import { RestoreAllButton, RestoreCategoryButton } from './restore-defaults';
+import { normalizeSearchTerm, searchSettings } from './settings-index';
 
-/** 短路由 id → 分类元数据（单一映射权威；与 routes/<shortId>/page.tsx 对应）。 */
+/** 短路由 id → 分类元数据（单一映射权威）。 */
 interface SettingsCategoryMetaInner {
-  /** 子路由短 id（= 文件树目录名 = routeId 后缀）。 */
+  /** 子路由短 id（= 文件树目录名 = routeId 后缀）；appearance 固定居根。 */
   shortId: string;
+  /** 导航/跳转目标 routeId（appearance = 根 'settings'；其余 = 'settings.<shortId>'）。 */
+  targetRouteId: string;
   /** preferences-model 分类 key（updateCategory/resetCategory 用）。 */
   categoryKey: keyof Preferences;
   /** i18n settings.categories.* label key。 */
@@ -41,40 +45,66 @@ interface SettingsCategoryMetaInner {
 export type SettingsCategoryMeta = Readonly<SettingsCategoryMetaInner>;
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategoryMeta[] = [
-  { shortId: 'appearance', categoryKey: 'appearance', labelKey: 'settings.categories.appearance' },
-  { shortId: 'navigation', categoryKey: 'navigation', labelKey: 'settings.categories.navigation' },
+  {
+    shortId: 'appearance',
+    targetRouteId: 'settings',
+    categoryKey: 'appearance',
+    labelKey: 'settings.categories.appearance',
+  },
+  {
+    shortId: 'navigation',
+    targetRouteId: 'settings.navigation',
+    categoryKey: 'navigation',
+    labelKey: 'settings.categories.navigation',
+  },
   {
     shortId: 'data-display',
+    targetRouteId: 'settings.data-display',
     categoryKey: 'dataDisplay',
     labelKey: 'settings.categories.dataDisplay',
   },
   {
     shortId: 'actions',
+    targetRouteId: 'settings.actions',
     categoryKey: 'actionPreferences',
     labelKey: 'settings.categories.actionPreferences',
   },
   {
     shortId: 'locale',
+    targetRouteId: 'settings.locale',
     categoryKey: 'localeRegion',
     labelKey: 'settings.categories.localeRegion',
   },
   {
     shortId: 'notifications',
+    targetRouteId: 'settings.notifications',
     categoryKey: 'notifications',
     labelKey: 'settings.categories.notifications',
   },
   {
     shortId: 'accessibility',
+    targetRouteId: 'settings.accessibility',
     categoryKey: 'accessibility',
     labelKey: 'settings.categories.accessibility',
   },
-  { shortId: 'shortcuts', categoryKey: 'shortcuts', labelKey: 'settings.categories.shortcuts' },
+  {
+    shortId: 'shortcuts',
+    targetRouteId: 'settings.shortcuts',
+    categoryKey: 'shortcuts',
+    labelKey: 'settings.categories.shortcuts',
+  },
 ] as const;
 
 /** 由 preferences-model 分类 key 找短路由 id。 */
 export function shortIdOfCategory(category: string): string | undefined {
   return SETTINGS_CATEGORIES.find((meta) => meta.categoryKey === category)?.shortId;
 }
+
+/** 默认分类（外观）：canonical 在根路由 /settings。 */
+export const DEFAULT_CATEGORY = SETTINGS_CATEGORIES[0];
+export const appearanceMeta = SETTINGS_CATEGORIES.find(
+  (meta) => meta.categoryKey === 'appearance',
+)!;
 
 /** 分类左导航（SettingsLayout navigation slot）。active = 当前分类模型 key。 */
 export function SettingsCategoryNav({ active }: Readonly<{ active: string | null }>) {
@@ -93,7 +123,7 @@ export function SettingsCategoryNav({ active }: Readonly<{ active: string | null
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink'
               }`}
               key={meta.shortId}
-              target={route(`settings.${meta.shortId}`)}
+              target={route(meta.targetRouteId)}
             >
               {t(meta.labelKey)}
             </RouteLink>
@@ -108,6 +138,8 @@ export function SettingsCategoryNav({ active }: Readonly<{ active: string | null
 export function useSettingsPersistReport(): {
   reportingPort: PreferencesPort<Preferences>;
   banner: ReactNode;
+  /** 恢复按钮 onResult 上报入口（失败 → 页面 banner）。 */
+  setLastResult: (result: PersistResult) => void;
   /** 由响应式 prefs 构造分类区段 ctx（页面用 useSyncExternalStore 订阅）。 */
   ctxFor: (prefs: Preferences) => Ctx;
 } {
@@ -157,7 +189,7 @@ export function useSettingsPersistReport(): {
     ) : null;
 
   const ctxFor = (prefs: Preferences): Ctx => ({ port: reportingPort, prefs });
-  return { reportingPort, banner, ctxFor };
+  return { reportingPort, banner, setLastResult, ctxFor };
 }
 
 /** 内容包裹（分类页统一布局：banner + 可选 children）。 */
@@ -173,9 +205,68 @@ export function SettingsContentFrame({
   );
 }
 
-/** 单个分类页（8 个子路由共用）：PageHeader(title=分类名, action=分类恢复) +
- * SettingsLayout(左分类导航 + 分类区段内容)。props.renderSection(ctx) 由路由页传入
- * 对应 XxxSection（ctx 以响应式 prefs 构造，改动经 reportingPort 上报）。
+/** 跨目录设置搜索（每分类页顶部共享）：命中结果跳对应分类页。 */
+export function SettingsSearch() {
+  const { t } = useFrontendTranslation();
+  const [searchQuery, setSearchQuery] = useState('');
+  const resolveEntryText = (key: string) => {
+    const resolved = t(key);
+    return typeof resolved === 'string' ? resolved : key;
+  };
+  const searchResults = searchSettings(searchQuery, resolveEntryText);
+  const searching = normalizeSearchTerm(searchQuery) !== '';
+
+  return (
+    <Panel aria-label={t('settings.searchLabel')} className="p-4">
+      <SearchBox
+        label={t('settings.searchLabel')}
+        placeholder={t('settings.searchPlaceholder')}
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
+      {searching ? (
+        <div className="mt-3">
+          {searchResults.entries.length === 0 ? (
+            <p className="px-1 text-sm text-ink-muted">
+              {t('settings.searchEmpty')} · {t('settings.searchNoResultsDescription')}
+            </p>
+          ) : (
+            <>
+              <p className="px-1 text-xs font-semibold text-ink-muted">
+                {t('settings.searchResults')}
+              </p>
+              <ul className="mt-1 grid gap-1">
+                {searchResults.entries.map((entry) => {
+                  const meta = SETTINGS_CATEGORIES.find(
+                    (item) => item.categoryKey === entry.category,
+                  );
+                  if (!meta) return null;
+                  return (
+                    <li key={`${entry.category}.${entry.fieldId}`}>
+                      <RouteLink
+                        ariaLabel={t(entry.nameKey)}
+                        className="flex w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-start text-sm outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-focus-ring"
+                        target={route(meta.targetRouteId)}
+                      >
+                        <span className="min-w-0 font-medium text-ink">{t(entry.nameKey)}</span>
+                        <span className="shrink-0 text-xs text-ink-muted">
+                          {t(entry.categoryLabelKey)}
+                        </span>
+                      </RouteLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** 单个分类页共用：PageHeader(分类名 + 分类恢复 + 恢复全部默认) +
+ * 顶部跨目录搜索 + SettingsLayout(左分类导航 + 分类区段内容)。
  */
 export function CategoryPage({
   meta,
@@ -185,7 +276,7 @@ export function CategoryPage({
   renderSection: (ctx: Ctx) => ReactNode;
 }>) {
   const { t } = useFrontendTranslation();
-  const { reportingPort, banner, ctxFor } = useSettingsPersistReport();
+  const { reportingPort, banner, setLastResult, ctxFor } = useSettingsPersistReport();
   const preferences = useSyncExternalStore(
     reportingPort.subscribe,
     reportingPort.getSnapshot,
@@ -195,12 +286,20 @@ export function CategoryPage({
     <Page>
       <PageHeader
         actions={
-          <RestoreCategoryButton category={meta.categoryKey} categoryLabel={t(meta.labelKey)} />
+          <>
+            <RestoreCategoryButton
+              category={meta.categoryKey}
+              categoryLabel={t(meta.labelKey)}
+              onResult={setLastResult}
+            />
+            <RestoreAllButton onResult={setLastResult} />
+          </>
         }
         eyebrow={t('settings.eyebrow')}
         title={t(meta.labelKey)}
         description={t(`settings.categoryIntro.${meta.shortId}`)}
       />
+      <SettingsSearch />
       <SettingsLayout navigation={<SettingsCategoryNav active={meta.categoryKey} />}>
         {banner}
         {renderSection(ctxFor(preferences))}

@@ -19,7 +19,7 @@ test('浏览器返回：SPA 导航后返回上一页且内容正确', async ({ p
   const nav = page.getByRole('navigation', { name: '主导航' });
   await nav.getByRole('link', { name: '设置', exact: true }).click();
   await page.waitForURL(/\/settings/);
-  await expect(page.getByRole('heading', { name: '设置', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '外观' })).toBeVisible();
   // 浏览器返回 → 回到首页。
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);

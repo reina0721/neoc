@@ -7,7 +7,7 @@ const CASES: ReadonlyArray<{
   control: ReadonlyArray<{ kind: 'radiogroup' | 'switch' | 'select'; name: string | RegExp }>;
 }> = [
   {
-    path: '/settings/appearance',
+    path: '/settings',
     heading: '外观',
     control: [{ kind: 'radiogroup', name: '主题模式' }],
   },
@@ -74,9 +74,10 @@ for (const entry of CASES) {
   });
 }
 
-test('索引页：8 个分类入口卡都在并可进入', async ({ page }) => {
+test('左导航含全部 8 分类（外观=根），点击可跳转', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  const nav = page.getByRole('navigation', { name: '设置分类' });
   const headings = [
     '外观',
     '导航',
@@ -88,7 +89,13 @@ test('索引页：8 个分类入口卡都在并可进入', async ({ page }) => {
     '快捷键',
   ];
   for (const heading of headings) {
-    const card = page.getByRole('link', { name: new RegExp(heading) }).first();
-    await expect(card).toBeVisible();
+    await expect(nav.getByRole('link', { name: heading, exact: true })).toBeVisible();
   }
+  // 外观(根) active；点导航分类跳子路由。
+  await expect(nav.getByRole('link', { name: '外观', exact: true })).toHaveAttribute(
+    'class',
+    /bg-brand-soft/,
+  );
+  await nav.getByRole('link', { name: '导航', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/navigation/);
 });
