@@ -650,3 +650,23 @@ independent settings center with real preference consumers`（163 变更路径�
       非 page-stack 容器（动画选择器不命中，壳 opacity 恒 1）+ 右侧内容区 ContentSwapTransition
       (contentKey=pathname) 克制淡入。验证：切分类壳 opacity 全程 1、搜索输入保留、196/196 e2e、
       visual 无变化。
+
+## 设置内容切换复用主 Shell Route-Transition Motion（SET-012，用户需求：不重复设计）
+
+- [x] SET-012-001（完成）勘察：主 Shell route-enter 编排唯一 authority（surface-foundation styles.css
+      .surface-route-content > .surface-page-stack > 区段 fade+rise/stagger/forward/motion-screen 降级，
+      无 exit——React 同步替换只有进入编排）；上一轮 settings 用 ContentSwapTransition（content-swap
+      语义 = 同路由内容替换）替代 route/screen 语义属错位设计；壳被整页动画根因 = layout 整体包 Page。
+- [x] SET-012-002（完成）surface-foundation styles.css：route-enter 编排并列新增
+      [data-route-content] 分支（route-content 内任意深度的路由内容容器直接区段），与 page-stack
+      分支同一 fade+rise/nth-child 错峰/forward/motion-screen-off 定义；data-route-content 契约 =
+      layout 壳页面的路由内容容器（壳不在其内则不动效）；page-stack 分支原样保留（主 Shell 零回归）。
+- [x] SET-012-003（完成）settings layout 重构：删除 ContentSwapTransition 与整体 Page 包裹；壳
+      （PageHeader + SettingsSidebar + 失败横幅）静止；右侧内容 children 放 <div data-route-content>
+      内（SettingsShellProvider 包 children）→ 分类切换由 Host RouteTransition 同门控触发，内容区段
+      执行与主 Shell 一致的进入编排；间距对齐 --surface-section-gap（space-y-6）。
+- [x] SET-012-004（完成）e2e：settings-routes.spec 新增"分类切换复用 route-enter 动效：内容区段
+      animation-name 含 content-fade-in、壳 opacity 恒 1"；settings 12/12 + 回归子集 38/38 + visual
+      无像素变化；全量 e2e 见快照。
+- [x] SET-012-005（完成）门禁全绿（codegen/architecture/foundation/dependency/docs）+ 单测 + 全量 e2e；
+      design 文档同步动效复用说明；无 ContentSwapTransition 残留（grep）。

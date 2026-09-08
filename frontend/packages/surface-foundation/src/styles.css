@@ -113,9 +113,18 @@
   /* Route content.enter：页面内容进入编排（region 级，不逐 DOM 元素）。
    * - 无方向/后退：轻上移淡入（content.enter recipe）
    * - forward（导航前进）：克制右入淡入（方向位移语义，非手机重横滑）
-   * - reduced-motion / motion-screen=off：由 Motion Policy 统一降级（见下）。 */
+   * - reduced-motion / motion-screen=off：由 Motion Policy 统一降级（见下）。
+   * - 命中区段容器两类：
+   *   1) route-content 直接子 .surface-page-stack（无 layout 页面 = 页面输出区段）；
+   *   2) 任意深度 [data-route-content]（带持久 layout 的壳页面 = layout 内容区，
+   *      如设置分类路由内容；壳 PageHeader/侧栏不在其内 → 不命中、静止）。
+   *   两分支共用同一进入编排；[data-route-content] 只允许 layout 壳页面内容容器使用，
+   *   避免无 layout 页面内误标造成双重动画。 */
   .surface-route-content[data-route-enter='true']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal),
+  .surface-route-content[data-route-enter='true']
+    [data-route-content]
     > :not(.surface-viewport-reveal) {
     animation:
       content-fade-in var(--motion-duration-standard) var(--ease-product) both,
@@ -125,6 +134,9 @@
 
   .surface-route-content[data-route-enter='true'][data-route-kind='forward']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal),
+  .surface-route-content[data-route-enter='true'][data-route-kind='forward']
+    [data-route-content]
     > :not(.surface-viewport-reveal) {
     animation:
       content-fade-in var(--motion-duration-standard) var(--ease-product) both,
@@ -134,24 +146,36 @@
 
   .surface-route-content[data-route-enter='true']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal):nth-child(2),
+  .surface-route-content[data-route-enter='true']
+    [data-route-content]
     > :not(.surface-viewport-reveal):nth-child(2) {
     animation-delay: calc(var(--motion-delay-route-content) + var(--motion-duration-fast));
   }
 
   .surface-route-content[data-route-enter='true'][data-route-kind='forward']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal):nth-child(2),
+  .surface-route-content[data-route-enter='true'][data-route-kind='forward']
+    [data-route-content]
     > :not(.surface-viewport-reveal):nth-child(2) {
     animation-delay: calc(var(--motion-delay-route-forward) + var(--motion-duration-fast));
   }
 
   .surface-route-content[data-route-enter='true']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal):nth-child(n + 3),
+  .surface-route-content[data-route-enter='true']
+    [data-route-content]
     > :not(.surface-viewport-reveal):nth-child(n + 3) {
     animation-delay: calc(var(--motion-delay-route-content) + var(--motion-duration-standard));
   }
 
   .surface-route-content[data-route-enter='true'][data-route-kind='forward']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal):nth-child(n + 3),
+  .surface-route-content[data-route-enter='true'][data-route-kind='forward']
+    [data-route-content]
     > :not(.surface-viewport-reveal):nth-child(n + 3) {
     animation-delay: calc(var(--motion-delay-route-forward) + var(--motion-duration-standard));
   }
@@ -159,6 +183,10 @@
   html[data-motion-screen='off']
     .surface-route-content[data-route-enter='true']
     > .surface-page-stack
+    > :not(.surface-viewport-reveal),
+  html[data-motion-screen='off']
+    .surface-route-content[data-route-enter='true']
+    [data-route-content]
     > :not(.surface-viewport-reveal) {
     animation-duration: 0.01ms;
     animation-delay: 0ms;

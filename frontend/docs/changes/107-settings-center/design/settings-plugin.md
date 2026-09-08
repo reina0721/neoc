@@ -48,11 +48,14 @@ SettingsLayout(左 SettingsSidebar + 右 SettingsShellProvider{children})`；8 �
   只渲染对应分类区段（useSettingsShell() 取 ctx）。共享壳插件私有（settings-layout-shell.tsx：
   SETTINGS_CATEGORIES 含 targetRouteId/iconId/group + SettingsSidebar(固定顶部跨目录搜索 +
   分组分类导航 NavigationIcon + active) + SettingsShellContext + 持久化失败统一呈现）。
-  - **视觉不重载（SET-011 修正）**：settings layout 根包一层非 `.surface-page-stack` 容器，
-    使 Host route-content 的 page-enter 整页动画（选择器要求直接子 page-stack）**不覆盖壳**——
-    切分类时头部/侧边栏/搜索完全静止（opacity 恒 1）；右侧内容区用 `ContentSwapTransition
-(contentKey=pathname)` 做克制的淡入更新。这是带持久 layout 页面的合理差异：page-enter
-    归无 layout 页面，layout 壳页面由内页 Shell 自管内容过渡。
+  - **内容动效复用主 Shell 同一 Route-Transition Motion（SET-012，替代早期 SET-011 ContentSwap 方案）**：
+    surface-foundation route-enter 编排并列新增 `[data-route-content]` 契约分支（与主 Shell
+    `.surface-page-stack` 分支同一定义：fade+rise / nth-child 错峰 / forward 方向 / motion-screen
+    降级，由 Host RouteTransition 同一门控触发）。settings layout 壳（PageHeader + SettingsSidebar +
+    失败横幅）静止持久；右侧内容 children 放 `<div data-route-content>` 内，分类路由切换时内容
+    区段执行与主 Shell 页面切换一致的进入编排，壳 opacity 恒 1 不参与动效。settings 不自建路由
+    状态机或第二套 Motion；ContentSwapTransition（content-swap = 同路由内容替换语义）不再用于
+    settings 分类切换。
   - `SettingsLayout` 现为静态两栏（detail-settings.tsx + styles.css `.surface-settings-layout`/
     `--surface-settings-nav:14rem`）；设置页在 Plugin 侧组合**带 active 状态与滚动定位的导航**
     （分类 anchor 高亮、`scroll-mt`），不扩 SettingsLayout 为万能组件；若确需"左侧分类导航

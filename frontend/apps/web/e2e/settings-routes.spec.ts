@@ -143,3 +143,36 @@ test('侧边栏：搜索顶置 + 分组导航 + 每分类语义图标（SET-011�
     /bg-brand-soft/,
   );
 });
+
+test('分类切换复用主 Shell route-enter 动效：内容区段淡入、壳静止（SET-012）', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  await page.waitForTimeout(700);
+  // 路由内容容器存在（layout 壳页面契约）。
+  expect(await page.evaluate(() => Boolean(document.querySelector('[data-route-content]')))).toBe(
+    true,
+  );
+  // 切到另一分类：动画采样期内容区段应命中 route-enter recipe（content-fade-in），
+  // 壳（PageHeader）opacity 恒 1（不参与 route-enter、不闪）。
+  let sawFade = false;
+  const shellOpacities: number[] = [];
+  await page.getByRole('link', { name: '导航', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/navigation/);
+  await expect(page.getByRole('heading', { level: 1, name: '导航' })).toBeVisible();
+  for (let i = 0; i < 40; i++) {
+    const sample = await page.evaluate(() => {
+      const content = document.querySelector('[data-route-content]');
+      const first = content?.firstElementChild;
+      const header = document.querySelector('.surface-route-region');
+      return {
+        anim: first ? getComputedStyle(first).animationName : '',
+        op: header ? parseFloat(getComputedStyle(header).opacity) : -1,
+      };
+    });
+    if (sample.anim.includes('content-fade-in')) sawFade = true;
+    shellOpacities.push(sample.op);
+    await page.waitForTimeout(16);
+  }
+  expect(sawFade).toBe(true);
+  expect(Math.min(...shellOpacities)).toBeGreaterThan(0.99);
+});
