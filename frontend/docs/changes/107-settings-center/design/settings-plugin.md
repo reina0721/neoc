@@ -48,6 +48,11 @@ SettingsLayout(左 SettingsSidebar + 右 SettingsShellProvider{children})`；8 �
   只渲染对应分类区段（useSettingsShell() 取 ctx）。共享壳插件私有（settings-layout-shell.tsx：
   SETTINGS_CATEGORIES 含 targetRouteId/iconId/group + SettingsSidebar(固定顶部跨目录搜索 +
   分组分类导航 NavigationIcon + active) + SettingsShellContext + 持久化失败统一呈现）。
+  - **视觉不重载（SET-011 修正）**：settings layout 根包一层非 `.surface-page-stack` 容器，
+    使 Host route-content 的 page-enter 整页动画（选择器要求直接子 page-stack）**不覆盖壳**——
+    切分类时头部/侧边栏/搜索完全静止（opacity 恒 1）；右侧内容区用 `ContentSwapTransition
+(contentKey=pathname)` 做克制的淡入更新。这是带持久 layout 页面的合理差异：page-enter
+    归无 layout 页面，layout 壳页面由内页 Shell 自管内容过渡。
   - `SettingsLayout` 现为静态两栏（detail-settings.tsx + styles.css `.surface-settings-layout`/
     `--surface-settings-nav:14rem`）；设置页在 Plugin 侧组合**带 active 状态与滚动定位的导航**
     （分类 anchor 高亮、`scroll-mt`），不扩 SettingsLayout 为万能组件；若确需"左侧分类导航

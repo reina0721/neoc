@@ -642,3 +642,11 @@ independent settings center with real preference consumers`（163 变更路径�
       测试；settings/导航/转场相关 spec 全过；visual settings-desktop 基线重拍（侧栏搜索顶置+图标+分组）。
 - [x] SET-011-005（完成）门禁全绿（foundation/architecture/dependency/codegen fresh/docs）+ surfaces 49 +
       apps/web 124 单测；settings 相关 e2e 全过；全量 e2e 见快照；visual 基线待人工确认。
+
+- [x] SET-011-006（视觉不重载修正，用户复验）根因：Host route-content page-enter 动画选择器
+      （route-content > .surface-page-stack > 区段）要求直接子 page-stack——settings layout 原用 Page
+      直接包壳，导致每次切分类（pathname 变 → data-route-enter false→true）壳整体重放 fade+rise，
+      观感即整页重新加载（React 未重挂但视觉在闪，mount 2→2 无法覆盖此观感）。修复：layout 根包一层
+      非 page-stack 容器（动画选择器不命中，壳 opacity 恒 1）+ 右侧内容区 ContentSwapTransition
+      (contentKey=pathname) 克制淡入。验证：切分类壳 opacity 全程 1、搜索输入保留、196/196 e2e、
+      visual 无变化。
