@@ -619,3 +619,26 @@ independent settings center with real preference consumers`（163 变更路径�
       删 settings-appearance 独立截图（settings-desktop 基线=根外观页重拍）。
 - [x] SET-010-005（完成）门禁全绿（foundation/architecture 461/dependency/codegen fresh/docs）+
       surfaces 49 + apps/web 124 单测；settings 相关 e2e 25/25；全量 e2e 见快照；visual 基线重拍待人工确认。
+
+## 设置内页 Shell UI/UX 修正：持久化布局壳 + 搜索入侧边栏 + 分类语义图标（SET-011，用户需求）
+
+- [x] SET-011-001（完成）勘察：codegen HOST_ADAPTER_KINDS 含 layout（routes/layout.tsx 装配为 Host
+      layout）；.surface-settings-layout ≥64rem 两栏 grid（左 14rem sticky + 右内容）；
+      Icon 体系 = Surface 受控 vocabulary（navigation-icon.ts）+ icon-components 唯一 lucide 映射 +
+      NavigationIcon 呈现组件（@community-go/surface/icon-presentation）。
+- [x] SET-011-002（完成）Icon vocabulary 受控扩展：navigation-icon.ts + palette/globe/accessibility/
+      keyboard（4 新语义，不改现有 15）；navigation-icon-components.ts 映射 Palette/Globe/Accessibility/
+      Keyboard。8 分类 iconId：appearance→palette、navigation→navigation、data-display→data、
+      actions→action、locale→globe、notifications→feedback、accessibility→accessibility、
+      shortcuts→keyboard（写入 SETTINGS_CATEGORIES）。
+- [x] SET-011-003（完成）持久化壳 routes/layout.tsx：Page > PageHeader(usePathname 解析活动分类 title/
+      desc/分类恢复+恢复全部) > SettingsLayout(左 SettingsSidebar + 右 SettingsShellProvider{children})；
+      8 page.tsx 收敛为薄渲染（useSettingsShell() 取 ctx → XxxSection）；SettingsSidebar = Panel 内固定
+      顶部 SettingsSearch + 分组分类导航（SETTINGS_NAV_GROUPS 显示与数据/偏好与反馈/辅助与输入，
+      NavigationIcon + active 高亮沿用主导航 leaf 视觉）；i18n 增 navGroups zh/en。
+- [x] SET-011-004（完成）Host RouteTransition 修正：去 key={pathname}（原强制整树重挂破坏 Next layout
+      语义）→ 动画改 dataset 先 false 后 rAF true 重播；layout/Provider 跨导航保留（settings 壳搜索输入
+      切分类后保留，mount 计数 2→2 验证）。e2e：settings-routes.spec 新增壳持久化 + 侧边栏图标/分组 2
+      测试；settings/导航/转场相关 spec 全过；visual settings-desktop 基线重拍（侧栏搜索顶置+图标+分组）。
+- [x] SET-011-005（完成）门禁全绿（foundation/architecture/dependency/codegen fresh/docs）+ surfaces 49 +
+      apps/web 124 单测；settings 相关 e2e 全过；全量 e2e 见快照；visual 基线待人工确认。

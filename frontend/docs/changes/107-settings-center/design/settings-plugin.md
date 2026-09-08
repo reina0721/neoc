@@ -40,12 +40,14 @@ surfaces/plugins/settings/
 
 ## 4. 页面组合与分类模型
 
-- 页面骨架（SET-009 多页 + SET-010 去索引）：**无索引主页**——`/settings` 根即默认分类页
-  （外观，canonical 居根），另 7 个分类静态子路由 `/settings/<shortId>`；每页 =
-  `Page > PageHeader(title=分类名, actions=分类恢复+恢复全部默认) > 顶部跨目录搜索 +
-SettingsLayout(左分类导航 + 该分类区段)`；共享壳插件私有（settings-layout-shell.tsx：
-  SETTINGS_CATEGORIES 含 targetRouteId（appearance='settings'）+ CategoryPage +
-  SettingsSearch + 分类导航 active + 持久化失败统一呈现）。
+- 页面骨架（SET-009 多页 + SET-010 去索引 + SET-011 持久化壳）：**无索引主页**——`/settings` 根即
+  默认分类页（外观，canonical 居根），另 7 个分类静态子路由 `/settings/<shortId>`。
+  **内页壳 = `routes/layout.tsx`（Next layout，跨分类 client 导航不重挂）**：`Page >
+PageHeader(usePathname 解析当前分类 title/desc + 分类恢复 + 恢复全部默认) >
+SettingsLayout(左 SettingsSidebar + 右 SettingsShellProvider{children})`；8 个 page.tsx
+  只渲染对应分类区段（useSettingsShell() 取 ctx）。共享壳插件私有（settings-layout-shell.tsx：
+  SETTINGS_CATEGORIES 含 targetRouteId/iconId/group + SettingsSidebar(固定顶部跨目录搜索 +
+  分组分类导航 NavigationIcon + active) + SettingsShellContext + 持久化失败统一呈现）。
   - `SettingsLayout` 现为静态两栏（detail-settings.tsx + styles.css `.surface-settings-layout`/
     `--surface-settings-nav:14rem`）；设置页在 Plugin 侧组合**带 active 状态与滚动定位的导航**
     （分类 anchor 高亮、`scroll-mt`），不扩 SettingsLayout 为万能组件；若确需"左侧分类导航

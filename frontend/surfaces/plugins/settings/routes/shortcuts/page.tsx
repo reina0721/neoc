@@ -1,10 +1,13 @@
 'use client';
 
-import { CategoryPage, SETTINGS_CATEGORIES } from '../../src/settings-layout-shell';
+import { useSettingsShell } from '../../src/settings-layout-shell';
 import { ShortcutsSection } from '../../src/category-sections';
 
-const meta = SETTINGS_CATEGORIES.find((item) => item.shortId === 'shortcuts')!;
-
-export default function SettingsPage() {
-  return <CategoryPage meta={meta} renderSection={(ctx) => <ShortcutsSection ctx={ctx} />} />;
+/**
+ * 分类区段页（/settings 内页 Shell 的右侧内容）。侧边栏/搜索/PageHeader 由
+ * routes/layout.tsx 持久化壳提供——本页只渲染分类区段，切换分类不重挂载壳。
+ */
+export default function SettingsPageContent() {
+  const ctx = useSettingsShell();
+  return <ShortcutsSection ctx={ctx} />;
 }

@@ -99,3 +99,47 @@ test('左导航含全部 8 分类（外观=根），点击可跳转', async ({ p
   await nav.getByRole('link', { name: '导航', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/navigation/);
 });
+
+test('内页壳持久化：切换分类不重建侧边栏，搜索输入与结果保留（SET-011）', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  // 搜索固定在侧边栏顶部（Panel 内、分类导航上方）。
+  const sidebar = page.getByRole('navigation', { name: '设置分类' });
+  const search = page.getByRole('searchbox', { name: '搜索设置项' });
+  await expect(search).toBeVisible();
+  await search.fill('记住');
+  // 切到另一分类：URL 变、标题变，但搜索输入保留（壳未重挂）。
+  await sidebar.getByRole('link', { name: '导航', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/navigation/);
+  await expect(page.getByRole('heading', { level: 1, name: '导航' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: '搜索设置项' })).toHaveValue('记住');
+});
+
+test('侧边栏：搜索顶置 + 分组导航 + 每分类语义图标（SET-011）', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+  const sidebar = page.getByRole('navigation', { name: '设置分类' });
+  // 分组标题。
+  await expect(sidebar.getByText('显示与数据', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('偏好与反馈', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('辅助与输入', { exact: true })).toBeVisible();
+  // 每分类项带语义 svg 图标。
+  for (const heading of [
+    '外观',
+    '导航',
+    '数据展示',
+    '操作偏好',
+    '语言与地区',
+    '通知',
+    '可访问性',
+    '快捷键',
+  ]) {
+    const item = sidebar.getByRole('link', { name: heading, exact: true });
+    await expect(item.locator('svg')).toBeVisible();
+  }
+  // 当前分类（外观=根）active。
+  await expect(sidebar.getByRole('link', { name: '外观', exact: true })).toHaveAttribute(
+    'class',
+    /bg-brand-soft/,
+  );
+});

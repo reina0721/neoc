@@ -55,10 +55,18 @@ export function RouteTransition({ children }: Readonly<{ children: ReactNode }>)
     // 视觉转场只跟随 pathname 变化；search/hash-only 不重放页面进入动画。
     if (previousPathnameRef.current === pathname) return;
     previousPathnameRef.current = pathname;
-    element.dataset.routeEnter = 'true';
-    element.dataset.routeKind =
-      document.documentElement.dataset.routeIntent === 'forward' ? 'forward' : 'content';
-    delete document.documentElement.dataset.routeIntent;
+    // 先清除再在下一帧重设，确保 CSS animation（属性选择器触发）在**同一 DOM 树**
+    // 上重播（无 key 重挂：layout/Provider 跨导航保留，符合 Next App Router layout 语义，
+    // 设置内页壳等 layout 状态因此不随分类切换丢失）。
+    element.dataset.routeEnter = 'false';
+    requestAnimationFrame(() => {
+      if (element.isConnected) {
+        element.dataset.routeEnter = 'true';
+        element.dataset.routeKind =
+          document.documentElement.dataset.routeIntent === 'forward' ? 'forward' : 'content';
+        delete document.documentElement.dataset.routeIntent;
+      }
+    });
   }, [pathname, searchParams]);
 
   return (
@@ -66,7 +74,6 @@ export function RouteTransition({ children }: Readonly<{ children: ReactNode }>)
       className="surface-route-content min-w-0"
       data-motion-recipe="route-content"
       data-route-enter="false"
-      key={pathname}
       ref={contentRef}
     >
       {children}

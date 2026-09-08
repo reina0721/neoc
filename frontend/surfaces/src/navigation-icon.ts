@@ -40,6 +40,11 @@ export const navigationIconVocabulary = [
   'states',
   'settings',
   'resource',
+  // 设置中心分类语义（SET-011：settings 内页导航为真实消费方；沿用受控语义 id 体系）。
+  'palette',
+  'globe',
+  'accessibility',
+  'keyboard',
 ] as const;
 
 /** 合法 semantic icon id。 */

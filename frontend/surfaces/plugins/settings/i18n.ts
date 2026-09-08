@@ -5,6 +5,11 @@ export const pluginI18nResources = {
       settings: {
         eyebrow: '系统',
         navLabel: '设置分类',
+        navGroups: {
+          display: '显示与数据',
+          preferences: '偏好与反馈',
+          assistive: '辅助与输入',
+        },
         searchLabel: '搜索设置项',
         searchPlaceholder: '搜索名称、说明或分类，如“动画”',
         searchEmpty: '没有匹配的设置项',
@@ -215,6 +220,11 @@ export const pluginI18nResources = {
       settings: {
         eyebrow: 'System',
         navLabel: 'Settings categories',
+        navGroups: {
+          display: 'Display & data',
+          preferences: 'Preferences & feedback',
+          assistive: 'Assistive & input',
+        },
         searchLabel: 'Search settings',
         searchPlaceholder: 'Search name, description or category, e.g. "motion"',
         searchEmpty: 'No matching settings',

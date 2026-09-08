@@ -1,14 +1,13 @@
 'use client';
 
-import { CategoryPage, appearanceMeta } from '../src/settings-layout-shell';
+import { useSettingsShell } from '../src/settings-layout-shell';
 import { AppearanceSection } from '../src/category-sections';
 
 /**
- * settings 默认页（/settings）：打开设置直接进入外观分类（默认分类，canonical 居根）。
- * 外观即默认分类——无索引中间页；每分类页共享搜索/恢复全部默认（见 CategoryPage）。
+ * 分类区段页（/settings 内页 Shell 的右侧内容）。侧边栏/搜索/PageHeader 由
+ * routes/layout.tsx 持久化壳提供——本页只渲染分类区段，切换分类不重挂载壳。
  */
-export default function SettingsDefaultPage() {
-  return (
-    <CategoryPage meta={appearanceMeta} renderSection={(ctx) => <AppearanceSection ctx={ctx} />} />
-  );
+export default function SettingsPageContent() {
+  const ctx = useSettingsShell();
+  return <AppearanceSection ctx={ctx} />;
 }

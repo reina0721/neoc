@@ -6,16 +6,20 @@
  */
 
 import {
+  Accessibility,
   Boxes,
   Circle,
   Component,
   Contact,
+  Globe,
+  Keyboard,
   Layers3,
   LayoutDashboard,
   ListChecks,
   LoaderCircle,
   MessageSquareWarning,
   MousePointerClick,
+  Palette,
   PanelsTopLeft,
   Settings2,
   Table2,
@@ -44,6 +48,11 @@ export const navigationIconComponents: Readonly<Record<NavigationIconId, LucideI
   states: Workflow,
   settings: Settings2,
   resource: TableProperties,
+  // 设置中心分类语义（SET-011）。
+  palette: Palette,
+  globe: Globe,
+  accessibility: Accessibility,
+  keyboard: Keyboard,
 };
 
 /** 语义 iconId → Icon Component；未命中 → 统一 fallback（Circle）。 */
