@@ -40,7 +40,8 @@ type Dependencies struct {
 
 // Access 只向 Application Generation 暴露受控准入、停止和诊断，不向业务模块暴露。
 type Access interface {
-	Activate(context.Context) error
+	// Activate 校验候选并持有其租约，再执行旧代切换回调。回调成功后开放候选准入。
+	Activate(ctx context.Context, beforeActivation func() error) error
 	Deactivate(context.Context) error
 	Diagnostics(context.Context) (pkgschedule.Diagnostics, error)
 	Health(context.Context) (health.Result, error)
@@ -67,12 +68,15 @@ func newAccess(delegate app.Lease[*resource]) (Access, error) {
 	return &access{delegate: delegate}, nil
 }
 
-func (a *access) Activate(ctx context.Context) error {
-	return a.delegate.Use(ctx, func(current *resource) error { return current.activate() })
+func (a *access) Activate(ctx context.Context, beforeActivation func() error) error {
+	return a.delegate.Use(ctx, func(current *resource) error { return current.activate(ctx, beforeActivation) })
 }
 
 func (a *access) Deactivate(ctx context.Context) error {
 	return a.delegate.Use(ctx, func(current *resource) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		current.deactivate()
 		return nil
 	})
@@ -244,18 +248,35 @@ func ready(ctx context.Context, current *resource) error {
 	return nil
 }
 
-func (r *resource) activate() error {
+func (r *resource) beginActivation(ctx context.Context, beforeActivation func() error) (bool, error) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if r.deactivated {
-		r.mu.Unlock()
-		return fmt.Errorf("scheduler generation %d is deactivated", r.dependencies.Generation)
+		return false, fmt.Errorf("scheduler generation %d is deactivated", r.dependencies.Generation)
 	}
 	if r.active {
-		r.mu.Unlock()
-		return nil
+		if beforeActivation != nil {
+			return false, fmt.Errorf("scheduler generation %d is already active", r.dependencies.Generation)
+		}
+		return false, nil
+	}
+	if beforeActivation != nil {
+		if err := beforeActivation(); err != nil {
+			return false, err
+		}
 	}
 	r.active = true
-	r.mu.Unlock()
+	return true, nil
+}
+
+func (r *resource) activate(ctx context.Context, beforeActivation func() error) error {
+	activated, err := r.beginActivation(ctx, beforeActivation)
+	if err != nil || !activated {
+		return err
+	}
 	if !r.config.Enabled {
 		return nil
 	}

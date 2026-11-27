@@ -130,9 +130,9 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 
 func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 	legal := []packageNode{
-		{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/composition"}},
-		{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/composition"}},
-		{ImportPath: modulePath + "/internal/composition", Imports: []string{
+		{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console/catalog"}},
+		{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/console"}},
+		{ImportPath: modulePath + "/internal/console", Imports: []string{
 			modulePath + "/internal/kernel/composition", modulePath + "/internal/module/todo",
 		}},
 		{ImportPath: modulePath + "/internal/kernel/composition", Imports: []string{modulePath + "/internal/kernel/app/database"}},
@@ -152,11 +152,14 @@ func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 		t.Fatalf("legal fixture error = %v", err)
 	}
 	for _, fixture := range [][]packageNode{
+		{{ImportPath: modulePath + "/internal/module/organization/service", Imports: []string{modulePath + "/internal/module/organization/repo"}}},
+		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console"}}},
+		{{ImportPath: modulePath + "/components/reload", Imports: []string{modulePath + "/internal/kernel/config"}}},
 		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/module/todo/binding/http"}}},
 		{{ImportPath: modulePath + "/pkg/database", Imports: []string{modulePath + "/internal/kernel"}}},
 		{{ImportPath: modulePath + "/internal/kernel/app/database", Imports: []string{modulePath + "/internal/kernel/composition"}}},
 		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/kernel/composition"}}},
-		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/composition"}}},
+		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/console"}}},
 		{{ImportPath: modulePath + "/internal/module/todo/service", Imports: []string{modulePath + "/internal/kernel"}}},
 		{{ImportPath: modulePath + "/internal/module/todo/model", Imports: []string{modulePath + "/pkg/httpx"}}},
 		{{ImportPath: modulePath + "/internal/module/todo/service", Imports: []string{modulePath + "/pkg/database"}}},
@@ -172,8 +175,8 @@ func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 		{{ImportPath: modulePath + "/internal/module/todo", Imports: []string{modulePath + "/internal/kernel/composition"}}},
 		{{ImportPath: modulePath + "/internal/module/example/service", Imports: []string{"github.com/example/sdk"}}},
 		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{"github.com/example/sdk"}}},
-		{{ImportPath: modulePath + "/internal/composition", Imports: []string{modulePath + "/internal/module/example/adapter/sdk"}}},
-		{{ImportPath: modulePath + "/internal/composition", Imports: []string{"go.uber.org/zap"}}},
+		{{ImportPath: modulePath + "/internal/console", Imports: []string{modulePath + "/internal/module/example/adapter/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console", Imports: []string{"go.uber.org/zap"}}},
 		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{"github.com/rabbitmq/amqp091-go"}}},
 	} {
 		if err := validatePackageGraph(fixture); err == nil {
@@ -297,27 +300,27 @@ func validatePackageGraph(graph []packageNode) error {
 				!allowedModuleHTTPBindingImport(node.ImportPath, imported) {
 				return fmt.Errorf("application module %s package %s imports third-party package outside its adapter: %s", sourceOwner, node.ImportPath, imported)
 			}
-			if node.ImportPath == modulePath+"/internal/composition" && moduleAdapterPackage(imported) {
+			if node.ImportPath == modulePath+"/internal/console" && moduleAdapterPackage(imported) {
 				return fmt.Errorf("application composition imports module adapter %s", imported)
 			}
 			if moduleHTTPBindingPackage(node.ImportPath) && forbiddenModuleHTTPBindingImport(imported) {
 				return fmt.Errorf("module HTTP binding %s imports application route infrastructure %s", node.ImportPath, imported)
 			}
 			if node.ImportPath == modulePath+"/cmd/app" && strings.HasPrefix(imported, modulePath+"/") &&
-				imported != modulePath+"/internal/composition" {
+				imported != modulePath+"/internal/console" {
 				return fmt.Errorf("application entrypoint %s imports forbidden project package %s", node.ImportPath, imported)
 			}
-			if strings.HasPrefix(node.ImportPath, modulePath+"/pkg/") && strings.HasPrefix(imported, modulePath+"/internal/") {
+			if (strings.HasPrefix(node.ImportPath, modulePath+"/pkg/") || strings.HasPrefix(node.ImportPath, modulePath+"/components/")) && strings.HasPrefix(imported, modulePath+"/internal/") {
 				return fmt.Errorf("package %s imports forbidden internal package %s", node.ImportPath, imported)
 			}
 			if strings.HasPrefix(node.ImportPath, modulePath+"/internal/kernel/app/") &&
 				(imported == modulePath+"/internal/kernel" || imported == modulePath+"/internal/kernel/composition") {
 				return fmt.Errorf("component package %s imports upper owner %s", node.ImportPath, imported)
 			}
-			if imported == modulePath+"/internal/kernel/composition" && node.ImportPath != modulePath+"/internal/composition" {
+			if imported == modulePath+"/internal/kernel/composition" && node.ImportPath != modulePath+"/internal/console" {
 				return fmt.Errorf("package %s bypasses the production composition root", node.ImportPath)
 			}
-			if imported == modulePath+"/internal/composition" && node.ImportPath != modulePath+"/cmd/app" && node.ImportPath != modulePath+"/internal/tools/contract-gen" {
+			if imported == modulePath+"/internal/console" && node.ImportPath != modulePath+"/cmd/app" {
 				return fmt.Errorf("package %s bypasses the application composition root", node.ImportPath)
 			}
 			sourceOwner, sourceIsModule := applicationModuleOwner(node.ImportPath)
@@ -325,13 +328,17 @@ func validatePackageGraph(graph []packageNode) error {
 			if sourceIsModule && importedIsModule && sourceOwner != importedOwner {
 				return fmt.Errorf("application module %s imports another module owner %s through %s", sourceOwner, importedOwner, imported)
 			}
-			if importedIsModule && node.ImportPath != modulePath+"/internal/composition" &&
+			if importedIsModule && node.ImportPath != modulePath+"/internal/console" && node.ImportPath != modulePath+"/internal/console/catalog" &&
 				(!sourceIsModule || sourceOwner != importedOwner) {
 				return fmt.Errorf("package %s imports application module %s outside the composition root", node.ImportPath, imported)
 			}
-			if sourceIsModule && (imported == modulePath+"/internal/composition" ||
+			if sourceIsModule && (imported == modulePath+"/internal/console" ||
 				imported == modulePath+"/internal/kernel/composition") {
 				return fmt.Errorf("application module %s imports upper owner %s", sourceOwner, imported)
+			}
+			if (node.ImportPath == modulePath+"/internal/module/organization/service" || node.ImportPath == modulePath+"/internal/module/organization/handler") &&
+				(imported == modulePath+"/internal/module/organization/repo" || imported == modulePath+"/pkg/database") {
+				return fmt.Errorf("organization use cases and handlers must use domain persistence contracts: %s imports %s", node.ImportPath, imported)
 			}
 			if moduleCorePackage(node.ImportPath) && forbiddenModuleCoreImport(imported) {
 				return fmt.Errorf("module core package %s imports forbidden boundary %s", node.ImportPath, imported)
@@ -488,7 +495,7 @@ func validateKernelAppConfigOwnership(root string) error {
 
 // validateCompositionOwnership 约束运维与服务入口只能消费组合根汇总的 HTTP 契约。
 func validateCompositionOwnership(root string) error {
-	compositionRoot := filepath.Join(root, "internal", "composition")
+	compositionRoot := filepath.Join(root, "internal", "console")
 	return filepath.WalkDir(compositionRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
 			return walkErr
@@ -543,8 +550,9 @@ func validateAdminFoundationOwnership(root string) error {
 		{path: filepath.Join(root, "internal", "permission"), rejectKernel: true},
 		{path: filepath.Join(root, "internal", "module", "migration", "catalog.go"), rejectKernel: true},
 		{path: filepath.Join(root, "internal", "module", "migration", "service.go"), rejectKernel: true},
-		{path: filepath.Join(root, "internal", "composition", "http_contracts.go")},
-		{path: filepath.Join(root, "internal", "composition", "migration.go")},
+		{path: filepath.Join(root, "internal", "console", "http_contracts.go")},
+		{path: filepath.Join(root, "internal", "console", "catalog"), rejectKernel: true},
+		{path: filepath.Join(root, "internal", "console", "migration.go")},
 	}
 	for _, target := range targets {
 		info, err := os.Stat(target.path)

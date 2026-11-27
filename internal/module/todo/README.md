@@ -9,7 +9,8 @@ todo/
 ├── model/                  # Todo、Status 与不变量
 ├── service/                # 用例、输入输出、Repository port
 ├── repo/                   # Record 转换与数据库实现
-├── handler/                # 模块顶层 HTTP handler：Operations/Handler、DTO、错误呈现、Actor 端口
+├── httpcontract/           # 纯协议 DTO 与窄操作接口
+├── handler/                # 操作实现、DTO 映射、错误呈现、Actor 端口
 ├── binding/
 │   ├── config/             # todo 配置节
 │   ├── cli/                # 显式 actor 的 Application command
@@ -19,7 +20,7 @@ todo/
 └── module.go               # 局部纯装配
 ```
 
-HTTP handler 层位于模块顶层 `handler/`：`handler.go` 实现窄 `Operations` 接口、`ActorAccess` 与错误呈现；`dto.go` 定义模块自有 HTTP DTO 与映射。`binding/http` 只负责 Huma typed input/output、operation metadata 与无资源 registration。`internal/tools/contract-gen` 和运行时 composition 消费同一 registration。模块顶层 handler 不创建 Chi Router、不加载 OpenAPI、不 import `binding/**`、`internal/transport/**` 或 Huma；生成类型不进入 model、service 或 repo。
+`httpcontract` 定义 Todo 的 HTTP DTO 与窄 `Operations` 接口。`handler` 实现这些操作，负责 DTO 映射、读取 `ActorAccess` 和呈现错误。`binding/http` 定义 Huma typed input/output、operation metadata 与无资源 registration。生成器通过产品目录消费静态声明，运行时组合根用同一声明绑定当代处理器。
 
 ## 业务操作
 

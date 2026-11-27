@@ -1,7 +1,10 @@
 // Package permission 声明 Todo 模块拥有的权限完成品。
 package permission
 
-import permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+import (
+	"github.com/rin721/go-scaffold-template/internal/module/todo/model"
+	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+)
 
 const (
 	// Read 授权读取 Todo。
@@ -13,7 +16,7 @@ const (
 // Definitions 返回 Todo 当前真实 operation 使用的精确权限定义。
 func Definitions() []permissioncatalog.Definition {
 	return []permissioncatalog.Definition{
-		{Key: Read, OwnerModuleID: "todo", DescriptionMessageID: "permission.todo.read", Risk: permissioncatalog.RiskStandard},
-		{Key: Write, OwnerModuleID: "todo", DescriptionMessageID: "permission.todo.write", Risk: permissioncatalog.RiskElevated},
+		{Key: Read, OwnerModuleID: model.ModuleID, DescriptionMessageID: "permission.todo.read", Risk: permissioncatalog.RiskStandard},
+		{Key: Write, OwnerModuleID: model.ModuleID, DescriptionMessageID: "permission.todo.write", Risk: permissioncatalog.RiskElevated},
 	}
 }

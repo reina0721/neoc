@@ -6,6 +6,7 @@ import (
 
 	"github.com/rin721/go-scaffold-template/internal/module"
 	organizationhandler "github.com/rin721/go-scaffold-template/internal/module/organization/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/organization/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/module/organization/repo"
 	"github.com/rin721/go-scaffold-template/internal/module/organization/service"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -31,7 +32,7 @@ type Module struct {
 // HTTPModule 是 Organization HTTP profile 的完整输出。
 type HTTPModule struct {
 	Module
-	Operations organizationhandler.Operations
+	Operations httpcontract.Operations
 }
 
 // New 构造 Organization Service 与 contribution，不启动资源。
@@ -40,7 +41,7 @@ func New(dependencies Dependencies) (Module, error) {
 	if err != nil {
 		return Module{}, fmt.Errorf("compose organization repository: %w", err)
 	}
-	organizationService, err := service.New(store, dependencies.Clock, dependencies.IDGenerator, dependencies.AccountDirectory)
+	organizationService, err := service.New(store, store, dependencies.Clock, dependencies.IDGenerator, dependencies.AccountDirectory)
 	if err != nil {
 		return Module{}, fmt.Errorf("compose organization service: %w", err)
 	}

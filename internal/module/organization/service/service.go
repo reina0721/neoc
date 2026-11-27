@@ -5,10 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 
 	"github.com/rin721/go-scaffold-template/internal/module/organization/model"
-	"github.com/rin721/go-scaffold-template/internal/module/organization/repo"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
 	"github.com/rin721/go-scaffold-template/pkg/idgen"
 )
@@ -77,21 +77,34 @@ type UpdatePositionCommand struct {
 }
 
 type Service struct {
-	store          *repo.Store
+	repository     Repository
+	transactions   TransactionRunner
 	clock          clock.Clock
 	ids            idgen.Generator
 	accounts       AccountDirectory
 	operationAudit OperationAuditWriter
 }
 
-func New(store *repo.Store, currentClock clock.Clock, ids idgen.Generator, accounts AccountDirectory) (*Service, error) {
+func New(repository Repository, transactions TransactionRunner, currentClock clock.Clock, ids idgen.Generator, accounts AccountDirectory) (*Service, error) {
 	if accounts == nil {
 		return nil, ErrAccountDirectoryRequired
 	}
-	if store == nil || currentClock == nil || ids == nil {
+	if missingPersistenceDependency(repository) || missingPersistenceDependency(transactions) || currentClock == nil || ids == nil {
 		return nil, fmt.Errorf("organization service dependencies are incomplete")
 	}
-	return &Service{store: store, clock: currentClock, ids: ids, accounts: accounts}, nil
+	return &Service{repository: repository, transactions: transactions, clock: currentClock, ids: ids, accounts: accounts}, nil
+}
+
+func missingPersistenceDependency(dependency any) bool {
+	value := reflect.ValueOf(dependency)
+	switch value.Kind() {
+	case reflect.Invalid:
+		return true
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
 }
 
 // WithOperationAudit 注入业务写操作审计 writer（composition 提供 Auth 适配）；
@@ -126,12 +139,11 @@ func (s *Service) CreateDepartment(ctx context.Context, code, name string, paren
 	if err != nil {
 		return model.Department{}, err
 	}
-	record := departmentRecord(department)
-	err = s.store.WithinTx(ctx, func(txCtx context.Context, unit *repo.Unit) error {
-		if err := validateParent(txCtx, unit, department.ID, department.ParentID); err != nil {
+	err = s.transactions.WithinTx(ctx, func(txCtx context.Context, tx Transaction) error {
+		if err := validateParent(txCtx, tx, department.ID, department.ParentID); err != nil {
 			return err
 		}
-		return unit.CreateDepartment(txCtx, &record)
+		return tx.CreateDepartment(txCtx, department)
 	})
 	s.auditOperation(ctx, "organization.departments.create", "create", "department", department.ID, err)
 	return department, err
@@ -142,33 +154,17 @@ func (s *Service) ListDepartments(ctx context.Context, offset, limit int, active
 	if err != nil {
 		return DepartmentList{}, err
 	}
-	var records []repo.DepartmentRecord
-	var total int64
-	err = s.store.Use(ctx, func(unit *repo.Unit) error {
-		var listErr error
-		records, total, listErr = unit.ListDepartments(ctx, offset, limit, activeOnly, query)
-		return listErr
-	})
-	items := make([]model.Department, len(records))
-	for index, record := range records {
-		items[index] = departmentModel(record)
-	}
+	items, total, err := s.repository.ListDepartments(ctx, offset, limit, activeOnly, query)
 	return DepartmentList{Items: items, Offset: offset, Limit: limit, Total: total}, err
 }
 
 func (s *Service) DepartmentTree(ctx context.Context, activeOnly bool) ([]DepartmentNode, error) {
-	var records []repo.DepartmentRecord
-	err := s.store.Use(ctx, func(unit *repo.Unit) error {
-		var listErr error
-		records, listErr = unit.AllDepartments(ctx)
-		return listErr
-	})
+	items, err := s.repository.AllDepartments(ctx)
 	if err != nil {
 		return nil, err
 	}
-	departments := make([]model.Department, 0, len(records))
-	for _, record := range records {
-		item := departmentModel(record)
+	departments := make([]model.Department, 0, len(items))
+	for _, item := range items {
 		if activeOnly && (!item.Active || item.Archived) {
 			continue
 		}
@@ -179,12 +175,12 @@ func (s *Service) DepartmentTree(ctx context.Context, activeOnly bool) ([]Depart
 
 func (s *Service) UpdateDepartment(ctx context.Context, command UpdateDepartmentCommand) (model.Department, error) {
 	var result model.Department
-	err := s.store.WithinTx(ctx, func(txCtx context.Context, unit *repo.Unit) error {
-		current, err := unit.DepartmentByID(txCtx, command.ID)
+	err := s.transactions.WithinTx(ctx, func(txCtx context.Context, tx Transaction) error {
+		current, err := tx.DepartmentByID(txCtx, command.ID)
 		if err != nil {
 			return err
 		}
-		changes := repo.DepartmentChanges{UpdatedAt: s.clock.Now().UTC()}
+		changes := DepartmentChanges{UpdatedAt: s.clock.Now().UTC()}
 		if command.Name != nil {
 			name, err := model.NormalizeName(*command.Name)
 			if err != nil {
@@ -194,18 +190,18 @@ func (s *Service) UpdateDepartment(ctx context.Context, command UpdateDepartment
 			current.Name = name
 		}
 		if command.ParentID != nil {
-			if err := validateParent(txCtx, unit, command.ID, *command.ParentID); err != nil {
+			if err := validateParent(txCtx, tx, command.ID, *command.ParentID); err != nil {
 				return err
 			}
 			changes.ParentID = command.ParentID
-			current.ParentID = *command.ParentID
+			current.ParentID = cloneString(*command.ParentID)
 		}
 		if command.Active != nil {
 			changes.Active = command.Active
 			current.Active = *command.Active
 		}
 		if command.Archived != nil && *command.Archived && !current.Archived {
-			if err := ensureDepartmentUnreferenced(txCtx, unit, command.ID); err != nil {
+			if err := ensureDepartmentUnreferenced(txCtx, tx, command.ID); err != nil {
 				return err
 			}
 		}
@@ -218,12 +214,12 @@ func (s *Service) UpdateDepartment(ctx context.Context, command UpdateDepartment
 				current.Active = false
 			}
 		}
-		if err := unit.UpdateDepartment(txCtx, command.ID, command.Version, changes); err != nil {
+		if err := tx.UpdateDepartment(txCtx, command.ID, command.Version, changes); err != nil {
 			return err
 		}
 		current.Version++
 		current.UpdatedAt = changes.UpdatedAt
-		result = departmentModel(current)
+		result = current
 		return nil
 	})
 	s.auditOperation(ctx, "organization.departments.update", "update", "department", command.ID, err)
@@ -239,8 +235,7 @@ func (s *Service) CreatePosition(ctx context.Context, code, name string) (model.
 	if err != nil {
 		return model.Position{}, err
 	}
-	record := positionRecord(position)
-	err = s.store.Use(ctx, func(unit *repo.Unit) error { return unit.CreatePosition(ctx, &record) })
+	err = s.repository.CreatePosition(ctx, position)
 	s.auditOperation(ctx, "organization.positions.create", "create", "position", position.ID, err)
 	return position, err
 }
@@ -249,27 +244,17 @@ func (s *Service) ListPositions(ctx context.Context, offset, limit int, activeOn
 	if err != nil {
 		return PositionList{}, err
 	}
-	var records []repo.PositionRecord
-	var total int64
-	err = s.store.Use(ctx, func(unit *repo.Unit) error {
-		var listErr error
-		records, total, listErr = unit.ListPositions(ctx, offset, limit, activeOnly, query)
-		return listErr
-	})
-	items := make([]model.Position, len(records))
-	for index, record := range records {
-		items[index] = positionModel(record)
-	}
+	items, total, err := s.repository.ListPositions(ctx, offset, limit, activeOnly, query)
 	return PositionList{Items: items, Offset: offset, Limit: limit, Total: total}, err
 }
 func (s *Service) UpdatePosition(ctx context.Context, command UpdatePositionCommand) (model.Position, error) {
 	var result model.Position
-	err := s.store.WithinTx(ctx, func(txCtx context.Context, unit *repo.Unit) error {
-		current, err := unit.PositionByID(txCtx, command.ID)
+	err := s.transactions.WithinTx(ctx, func(txCtx context.Context, tx Transaction) error {
+		current, err := tx.PositionByID(txCtx, command.ID)
 		if err != nil {
 			return err
 		}
-		changes := repo.PositionChanges{UpdatedAt: s.clock.Now().UTC()}
+		changes := PositionChanges{UpdatedAt: s.clock.Now().UTC()}
 		if command.Name != nil {
 			name, err := model.NormalizeName(*command.Name)
 			if err != nil {
@@ -283,7 +268,7 @@ func (s *Service) UpdatePosition(ctx context.Context, command UpdatePositionComm
 			current.Active = *command.Active
 		}
 		if command.Archived != nil && *command.Archived && !current.Archived {
-			count, err := unit.CountPositionAssignments(txCtx, command.ID)
+			count, err := tx.CountPositionAssignments(txCtx, command.ID)
 			if err != nil {
 				return err
 			}
@@ -300,12 +285,12 @@ func (s *Service) UpdatePosition(ctx context.Context, command UpdatePositionComm
 				current.Active = false
 			}
 		}
-		if err := unit.UpdatePosition(txCtx, command.ID, command.Version, changes); err != nil {
+		if err := tx.UpdatePosition(txCtx, command.ID, command.Version, changes); err != nil {
 			return err
 		}
 		current.Version++
 		current.UpdatedAt = changes.UpdatedAt
-		result = positionModel(current)
+		result = current
 		return nil
 	})
 	s.auditOperation(ctx, "organization.positions.update", "update", "position", command.ID, err)
@@ -316,27 +301,7 @@ func (s *Service) Assignment(ctx context.Context, accountID string) (model.Assig
 	if err := s.accounts.RequireAssignableAccount(ctx, accountID); err != nil {
 		return model.Assignment{}, fmt.Errorf("%w: %w", model.ErrAccountInvalid, err)
 	}
-	result := model.Assignment{AccountID: accountID, PositionIDs: []string{}}
-	err := s.store.Use(ctx, func(unit *repo.Unit) error {
-		department, err := unit.AccountDepartment(ctx, accountID)
-		if err == nil {
-			value := department.DepartmentID
-			result.DepartmentID = &value
-			result.Version = department.Version
-		} else if !repo.IsNotFound(err) {
-			return err
-		}
-		positions, err := unit.ListAccountPositions(ctx, accountID, true)
-		if err != nil {
-			return err
-		}
-		result.PositionIDs = make([]string, len(positions))
-		for index, position := range positions {
-			result.PositionIDs[index] = position.PositionID
-		}
-		return nil
-	})
-	return result, err
+	return s.repository.Assignment(ctx, accountID)
 }
 
 func (s *Service) ReplaceAssignment(ctx context.Context, accountID string, expectedVersion uint64, departmentID *string, positionIDs []string) (model.Assignment, error) {
@@ -344,24 +309,30 @@ func (s *Service) ReplaceAssignment(ctx context.Context, accountID string, expec
 		return model.Assignment{}, fmt.Errorf("%w: %w", model.ErrAccountInvalid, err)
 	}
 	positionIDs = uniqueSorted(positionIDs)
-	err := s.store.WithinTx(ctx, func(txCtx context.Context, unit *repo.Unit) error {
+	err := s.transactions.WithinTx(ctx, func(txCtx context.Context, tx Transaction) error {
 		if departmentID != nil {
-			department, err := unit.DepartmentByID(txCtx, *departmentID)
-			if err != nil || !department.Active || department.Archived {
-				return repo.ErrNotFound
+			department, err := tx.DepartmentByID(txCtx, *departmentID)
+			if err != nil {
+				return err
+			}
+			if !department.Active || department.Archived {
+				return model.ErrNotFound
 			}
 		}
 		for _, positionID := range positionIDs {
-			position, err := unit.PositionByID(txCtx, positionID)
-			if err != nil || !position.Active || position.Archived {
-				return repo.ErrNotFound
+			position, err := tx.PositionByID(txCtx, positionID)
+			if err != nil {
+				return err
+			}
+			if !position.Active || position.Archived {
+				return model.ErrNotFound
 			}
 		}
 		now := s.clock.Now().UTC()
-		if err := unit.ReplaceAccountDepartment(txCtx, accountID, expectedVersion, departmentID, now); err != nil {
+		if err := tx.ReplaceAccountDepartment(txCtx, accountID, expectedVersion, departmentID, now); err != nil {
 			return err
 		}
-		existing, err := unit.ListAccountPositions(txCtx, accountID, false)
+		existing, err := tx.AccountPositionIDs(txCtx, accountID)
 		if err != nil {
 			return err
 		}
@@ -370,10 +341,10 @@ func (s *Service) ReplaceAssignment(ctx context.Context, accountID string, expec
 			next[id] = struct{}{}
 		}
 		seen := map[string]struct{}{}
-		for _, item := range existing {
-			_, assigned := next[item.PositionID]
-			seen[item.PositionID] = struct{}{}
-			if err := unit.SetAccountPosition(txCtx, accountID, item.PositionID, assigned, now); err != nil {
+		for _, positionID := range existing {
+			_, assigned := next[positionID]
+			seen[positionID] = struct{}{}
+			if err := tx.SetAccountPosition(txCtx, accountID, positionID, assigned, now); err != nil {
 				return err
 			}
 		}
@@ -381,7 +352,7 @@ func (s *Service) ReplaceAssignment(ctx context.Context, accountID string, expec
 			if _, exists := seen[id]; exists {
 				continue
 			}
-			if err := unit.SetAccountPosition(txCtx, accountID, id, true, now); err != nil {
+			if err := tx.SetAccountPosition(txCtx, accountID, id, true, now); err != nil {
 				return err
 			}
 		}
@@ -398,7 +369,7 @@ func (s *Service) ReplaceAssignment(ctx context.Context, accountID string, expec
 	return model.Assignment{AccountID: accountID, DepartmentID: cloneString(departmentID), PositionIDs: positionIDs, Version: version}, nil
 }
 
-func validateParent(ctx context.Context, unit *repo.Unit, departmentID string, parentID *string) error {
+func validateParent(ctx context.Context, tx Transaction, departmentID string, parentID *string) error {
 	if parentID == nil {
 		return nil
 	}
@@ -410,12 +381,12 @@ func validateParent(ctx context.Context, unit *repo.Unit, departmentID string, p
 		if depth >= model.MaxTreeDepth {
 			return model.ErrDepthExceeded
 		}
-		parent, err := unit.DepartmentByID(ctx, currentID)
+		parent, err := tx.DepartmentByID(ctx, currentID)
 		if err != nil {
 			return err
 		}
 		if !parent.Active || parent.Archived {
-			return repo.ErrNotFound
+			return model.ErrNotFound
 		}
 		if parent.ID == departmentID {
 			return model.ErrCycle
@@ -426,12 +397,12 @@ func validateParent(ctx context.Context, unit *repo.Unit, departmentID string, p
 		currentID = *parent.ParentID
 	}
 }
-func ensureDepartmentUnreferenced(ctx context.Context, unit *repo.Unit, id string) error {
-	children, err := unit.CountActiveChildren(ctx, id)
+func ensureDepartmentUnreferenced(ctx context.Context, tx Transaction, id string) error {
+	children, err := tx.CountActiveChildren(ctx, id)
 	if err != nil {
 		return err
 	}
-	assignments, err := unit.CountDepartmentAssignments(ctx, id)
+	assignments, err := tx.CountDepartmentAssignments(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -469,18 +440,6 @@ func cloneString(value *string) *string {
 	}
 	clone := *value
 	return &clone
-}
-func departmentRecord(value model.Department) repo.DepartmentRecord {
-	return repo.DepartmentRecord{ID: value.ID, Code: value.Code, Name: value.Name, ParentID: cloneString(value.ParentID), Active: value.Active, Archived: value.Archived, Version: value.Version, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
-}
-func departmentModel(value repo.DepartmentRecord) model.Department {
-	return model.Department{ID: value.ID, Code: value.Code, Name: value.Name, ParentID: cloneString(value.ParentID), Active: value.Active, Archived: value.Archived, Version: value.Version, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
-}
-func positionRecord(value model.Position) repo.PositionRecord {
-	return repo.PositionRecord{ID: value.ID, Code: value.Code, Name: value.Name, Active: value.Active, Archived: value.Archived, Version: value.Version, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
-}
-func positionModel(value repo.PositionRecord) model.Position {
-	return model.Position{ID: value.ID, Code: value.Code, Name: value.Name, Active: value.Active, Archived: value.Archived, Version: value.Version, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
 }
 func buildTree(items []model.Department) []DepartmentNode {
 	byParent := map[string][]model.Department{}

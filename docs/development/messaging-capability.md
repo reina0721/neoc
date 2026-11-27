@@ -1,7 +1,7 @@
 # 业务模块接入消息系统适配能力
 
 > 权威文档：本文是业务模块声明、生产和消费消息的唯一现行开发入口。公共契约以
-> `pkg/messaging` 为准，运行装配以 `internal/kernel/app/messaging` 与 `internal/composition` 为准。
+> `pkg/messaging` 为准，运行装配以 `internal/kernel/app/messaging` 与 `internal/console` 为准。
 
 ## 1. 接入顺序
 
@@ -10,7 +10,7 @@
 1. 定义稳定的 wire Contract，并在模块边界完成 typed payload 与 `[]byte` 的转换；
 2. 声明 Producer Binding、Consumer Binding 和各自需要的治理策略；
 3. 通过 `module.Contribution.Messages` 显式输出声明；
-4. 由 `internal/composition` 聚合 Catalog、解析逻辑 Route、选择 Provider，并只向模块注入需要的窄 Publisher port。
+4. 由 `internal/console` 聚合 Catalog、解析逻辑 Route、选择 Provider，并只向模块注入需要的窄 Publisher port。
 
 模块不得导入 `amqp091-go`、创建 Broker connection/channel、读取物理 exchange/queue、调用 `Consume`，也不得通过
 `init`、扫描或全局 Registry 注册消息关系。当前默认没有业务消息声明，`messaging.enabled` 为 `false`，因此本地启动
@@ -71,7 +71,7 @@ Telemetry 或连接恢复。可重试业务错误沿用 `pkg/fault` 分类；永
 
 ## 3. 生产消息
 
-业务模块只获得 `pkg/messaging.Publisher` 或自己定义的更窄 port。`internal/composition` 是唯一可以把 Generation 的
+业务模块只获得 `pkg/messaging.Publisher` 或自己定义的更窄 port。`internal/console` 是唯一可以把 Generation 的
 Publisher 适配并注入模块的位置。构造消息时保持稳定 Message ID；同一逻辑消息的重发不得生成新 ID：
 
 ```go

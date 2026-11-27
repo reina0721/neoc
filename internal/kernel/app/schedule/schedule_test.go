@@ -36,7 +36,7 @@ func TestResourcePrepareDoesNotStartAndActivateRunsThroughGovernance(t *testing.
 	if got := current.diagnostics().Tasks[0].State; got != pkgschedule.StatePrepared {
 		t.Fatalf("Prepare state=%q want %q", got, pkgschedule.StatePrepared)
 	}
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if !engine.started.Load() {
@@ -89,7 +89,7 @@ func TestOccurrenceIdentityUsesInjectedProjectClock(t *testing.T) {
 		t.Fatalf("build resource: %v", err)
 	}
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if err := engine.trigger(binding.ID()); err != nil {
@@ -118,7 +118,7 @@ func TestGlobalConcurrencySkipsIndependentTaskWhenCapacityIsFull(t *testing.T) {
 	cfg.MaxConcurrency = 1
 	current := buildTestResourceWithConfig(t, cfg, engine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, first, second)
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	firstDone := make(chan error, 1)
@@ -160,7 +160,7 @@ func TestStrictTaskPausesAndAutomaticallyRecovers(t *testing.T) {
 	})
 	current := buildTestResource(t, engine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StatePaused)
@@ -200,7 +200,7 @@ func TestStrictSkipKeepsReadinessAndClosesAdmission(t *testing.T) {
 	binding := fixedDelayBinding(t, "notifications.digest", policy, func(context.Context) error { return nil })
 	current := buildTestResource(t, engine, newSharedManager(false), &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StateDegraded)
@@ -232,7 +232,7 @@ func TestStrictFailUsesExistingFatalChannel(t *testing.T) {
 		t.Fatalf("build resource: %v", err)
 	}
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	select {
@@ -257,7 +257,7 @@ func TestBestEffortLocalFallbackIsExplicitAndRecoversToLeader(t *testing.T) {
 	binding := fixedDelayBinding(t, "catalog.refresh", policy, func(context.Context) error { return nil })
 	current := buildTestResource(t, engine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StateWeakened)
@@ -283,10 +283,10 @@ func TestBestEffortStandbyClosesLocalFallbackAfterCoordinationRecovers(t *testin
 	second := buildTestResource(t, secondEngine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, second)
 	defer stopTestResource(t, first)
-	if err := first.activate(); err != nil {
+	if err := first.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate first: %v", err)
 	}
-	if err := second.activate(); err != nil {
+	if err := second.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate second: %v", err)
 	}
 	waitTaskState(t, first, binding.ID(), pkgschedule.StateWeakened)
@@ -321,10 +321,10 @@ func TestTwoLogicalInstancesInstallOnlyOneStrictTask(t *testing.T) {
 	second := buildTestResource(t, secondEngine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, second)
 	defer stopTestResource(t, first)
-	if err := first.activate(); err != nil {
+	if err := first.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate first: %v", err)
 	}
-	if err := second.activate(); err != nil {
+	if err := second.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate second: %v", err)
 	}
 	waitForCondition(t, func() bool {
@@ -355,6 +355,8 @@ func TestHubSwitchPreventsOldGenerationFromExecuting(t *testing.T) {
 	oldEngine, newEngine := newFakeEngine(), newFakeEngine()
 	oldResource := buildTestResource(t, oldEngine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, oldBinding)
 	newResource := buildTestResource(t, newEngine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, newBinding)
+	rejectedResource := buildTestResource(t, newFakeEngine(), coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, newBinding)
+	defer stopTestResource(t, rejectedResource)
 	defer stopTestResource(t, newResource)
 	defer stopTestResource(t, oldResource)
 	oldAccess := &access{delegate: &resourceLease{current: oldResource}}
@@ -362,6 +364,12 @@ func TestHubSwitchPreventsOldGenerationFromExecuting(t *testing.T) {
 	hub := NewHub()
 	if err := hub.Commit(context.Background(), oldAccess); err != nil {
 		t.Fatalf("commit old generation: %v", err)
+	}
+	// 候选不能激活时，原来的真实调度资源必须仍能执行任务。
+	rejectedResource.deactivate()
+	rejectedAccess := &access{delegate: &resourceLease{current: rejectedResource}}
+	if err := hub.Commit(t.Context(), rejectedAccess); err == nil {
+		t.Fatal("committed a deactivated scheduler candidate")
 	}
 	if err := oldEngine.trigger(oldBinding.ID()); err != nil {
 		t.Fatalf("trigger old generation: %v", err)
@@ -388,7 +396,7 @@ func TestTaskPanicIsContainedAndRecorded(t *testing.T) {
 	})
 	current := buildTestResourceWithLogger(t, logs, engine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(); err != nil {
+	if err := current.activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if err := engine.trigger(binding.ID()); err == nil {

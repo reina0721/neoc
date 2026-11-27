@@ -122,21 +122,17 @@ func FindRepositoryRootFromCurrentDirectory() (string, Layout, error) {
 	return FindRepositoryRoot(workingDirectory)
 }
 
-// Validate 校验 schema、路径格式和仓库内的 owner 关系。
+// Validate 校验 schema、路径归属和模块根目录。WebUI 工具负责校验它们实际读取的前端文件。
 func (l Layout) Validate(repositoryRoot string) error {
 	if l.SchemaVersion != currentSchemaVersion {
 		return fmt.Errorf("project layout schema version %d is unsupported", l.SchemaVersion)
-	}
-	root, err := filepath.Abs(repositoryRoot)
-	if err != nil {
-		return fmt.Errorf("resolve repository root: %w", err)
 	}
 	for name, value := range map[string]string{
 		"roots.webui": l.Roots.WebUI, "roots.modules": l.Roots.Modules,
 		"roots.tools": l.Roots.Tools, "roots.release": l.Roots.Release,
 		"webui.moduleFacet": l.WebUI.ModuleFacet, "webui.source": l.WebUI.Source,
 		"webui.platformStyles": l.WebUI.PlatformStyles, "webui.registryOutput": l.WebUI.RegistryOutput,
-		"webui.specOutput":                       l.WebUI.SpecOutput,
+		"webui.specOutput":                      l.WebUI.SpecOutput,
 		"generatedArtifacts.openapi":            l.GeneratedArtifacts.OpenAPI,
 		"generatedArtifacts.operationInventory": l.GeneratedArtifacts.OperationInventory,
 	} {
@@ -160,18 +156,25 @@ func (l Layout) Validate(repositoryRoot string) error {
 	if !isWithin(l.WebUI.SpecOutput, l.Roots.WebUI) {
 		return fmt.Errorf("webui.specOutput %q is outside roots.webui %q", l.WebUI.SpecOutput, l.Roots.WebUI)
 	}
-	for name, relative := range map[string]string{"roots.webui": l.Roots.WebUI, "roots.modules": l.Roots.Modules} {
-		absolute, err := l.RepositoryPath(root, relative)
-		if err != nil {
-			return err
-		}
-		info, err := os.Stat(absolute)
-		if err != nil {
-			return fmt.Errorf("stat %s %q: %w", name, relative, err)
-		}
-		if !info.IsDir() {
-			return fmt.Errorf("%s %q is not a directory", name, relative)
-		}
+	return l.requireDirectory(repositoryRoot, "roots.modules", l.Roots.Modules)
+}
+
+// ValidateWebUIRoot 要求使用前端产物的工具在已存在的 WebUI 目录内工作。
+func (l Layout) ValidateWebUIRoot(repositoryRoot string) error {
+	return l.requireDirectory(repositoryRoot, "roots.webui", l.Roots.WebUI)
+}
+
+func (l Layout) requireDirectory(repositoryRoot, field, relative string) error {
+	absolute, err := l.RepositoryPath(repositoryRoot, relative)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(absolute)
+	if err != nil {
+		return fmt.Errorf("stat %s %q: %w", field, relative, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s %q is not a directory", field, relative)
 	}
 	return nil
 }

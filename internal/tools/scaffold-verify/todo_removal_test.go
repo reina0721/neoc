@@ -22,7 +22,7 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/cli"
 )
 
-// TestTodoSourceRemoval 从当前源码制作隔离副本，只移除 Todo 源码与一条模块选择。
+// TestTodoSourceRemoval 从当前源码制作隔离副本，移除 Todo 源码、模块选择和工厂关联。
 // 用正式 CLI、生成器和 HTTP 入口验证余下应用的完整装配。
 func TestTodoSourceRemoval(t *testing.T) {
 	if testing.Short() {
@@ -35,7 +35,7 @@ func TestTodoSourceRemoval(t *testing.T) {
 
 	const openAPI = "api/openapi.yaml"
 	const inventory = "internal/transport/http/api/operation_inventory.gen.go"
-	runCommand(t, directory, goEnvironment, "go", "run", "./internal/tools/contract-gen", "-output-openapi", openAPI, "-output-inventory", inventory)
+	runCommand(t, directory, goEnvironment, "go", "generate", "./internal/transport/http/api")
 	for _, artifact := range []string{openAPI, inventory} {
 		content := readTestFile(t, filepath.Join(directory, filepath.FromSlash(artifact)))
 		assertNoTodo(t, artifact, content)
@@ -74,6 +74,7 @@ func TestTodoSourceRemoval(t *testing.T) {
 		"APP_HTTP__ADDR=127.0.0.1:0",
 		"APP_MANAGEMENT__ADDR=127.0.0.1:0",
 		"APP_LOGGER__ENCODING=json",
+		"APP_LOGGER__LEVEL=debug",
 	)
 	runCommand(t, directory, environment, application, "db", "migrate", "up")
 	assertMigrationStatus(t, runCommand(t, directory, environment, application, "db", "migrate", "status"))
@@ -115,8 +116,11 @@ func copyWithoutTodo(t *testing.T, directory string) {
 		t.Fatal(err)
 	}
 	source := os.DirFS(root)
-	const selection = "internal/composition/features.go"
-	for _, tree := range []string{"go.mod", "go.sum", ".scaffold", "api", "cmd", "internal", "locales", "pkg"} {
+	wiringLines := map[string]string{
+		"internal/console/catalog/catalog.go": "todo(),",
+		"internal/console/features.go":        "catalog.Todo: todoFeature,",
+	}
+	for _, tree := range []string{"go.mod", "go.sum", ".scaffold", "api", "cmd", "components", "internal", "locales", "pkg"} {
 		err := fs.WalkDir(source, tree, func(name string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -124,7 +128,7 @@ func copyWithoutTodo(t *testing.T, directory string) {
 			if name == "internal/module/todo" {
 				return fs.SkipDir
 			}
-			if path.Dir(name) == "internal/composition" && strings.HasPrefix(entry.Name(), "todo") && path.Ext(name) == ".go" {
+			if name == "internal/console/catalog/todo.go" || (path.Dir(name) == "internal/console" && strings.HasPrefix(entry.Name(), "todo") && path.Ext(name) == ".go") {
 				return nil
 			}
 			destination := filepath.Join(directory, filepath.FromSlash(name))
@@ -138,24 +142,28 @@ func copyWithoutTodo(t *testing.T, directory string) {
 			if err != nil {
 				return err
 			}
-			if name == selection {
+			if removedLine, ok := wiringLines[name]; ok {
 				lines := strings.Split(string(content), "\n")
 				kept := lines[:0]
 				for _, line := range lines {
-					if strings.TrimSpace(line) != "todoFeature()," {
+					if strings.TrimSpace(line) != removedLine {
 						kept = append(kept, line)
 					}
 				}
 				if len(kept) != len(lines)-1 {
-					return fmt.Errorf("%s 必须恰好包含一条 Todo 模块选择", selection)
+					return fmt.Errorf("%s 必须恰好包含一条 %q 接线", name, removedLine)
 				}
 				content = []byte(strings.Join(kept, "\n"))
+				delete(wiringLines, name)
 			}
 			return os.WriteFile(destination, content, 0o644)
 		})
 		if err != nil {
 			t.Fatalf("复制 %s 到临时源码副本：%v", tree, err)
 		}
+	}
+	if len(wiringLines) != 0 {
+		t.Fatalf("未找到待摘除的 Todo 接线文件：%v", wiringLines)
 	}
 }
 
@@ -278,7 +286,7 @@ func launchApp(t *testing.T, directory string, environment []string, application
 				if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
 					continue
 				}
-				if event.Message == "application generation started" {
+				if event.Message == "application HTTP admission committed" {
 					addresses = event
 				}
 				if event.Message == "application ready" && addresses.Business != "" && addresses.Management != "" {

@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// ModuleID 标识 Todo 的模块归属。
+const ModuleID = "todo"
+
 var (
 	// ErrInvalidID 表示 Todo ID 缺失。
 	ErrInvalidID = errors.New("todo id is invalid")

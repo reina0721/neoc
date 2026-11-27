@@ -1053,27 +1053,13 @@ func (s *Service) UpdateAccountInfo(ctx context.Context, accountID string, expec
 	return err
 }
 
-// BatchItemSuccess 是批量操作中成功处理的资源引用。
-type BatchItemSuccess struct {
-	ResourceID string `json:"resourceId"`
-}
-
-// BatchItemFailure 是批量操作中单个资源的稳定失败语义。Message 只输出受控
-// 文案键，原始错误仍停留在服务端；Retryable 明确告知客户端是否适合逐项重试。
-type BatchItemFailure struct {
-	ResourceID string `json:"resourceId"`
-	Code       string `json:"code"`
-	Message    string `json:"message"`
-	Retryable  bool   `json:"retryable"`
-}
-
 // BatchResult 是批量 mutation 的完整稳定结果，可按幂等键安全重放。
 type BatchResult struct {
-	RequestedCount int                `json:"requestedCount"`
-	ProcessedCount int                `json:"processedCount"`
-	Succeeded      []BatchItemSuccess `json:"succeeded"`
-	Failed         []BatchItemFailure `json:"failed"`
-	CorrelationID  string             `json:"correlationId,omitempty"`
+	RequestedCount int                      `json:"requestedCount"`
+	ProcessedCount int                      `json:"processedCount"`
+	Succeeded      []model.BatchItemSuccess `json:"succeeded"`
+	Failed         []model.BatchItemFailure `json:"failed"`
+	CorrelationID  string                   `json:"correlationId,omitempty"`
 }
 
 const (
@@ -1096,9 +1082,9 @@ func batchItemErrorCode(err error) string {
 	}
 }
 
-func batchItemFailure(resourceID string, err error) BatchItemFailure {
+func batchItemFailure(resourceID string, err error) model.BatchItemFailure {
 	code := batchItemErrorCode(err)
-	return BatchItemFailure{ResourceID: resourceID, Code: code, Message: code, Retryable: false}
+	return model.BatchItemFailure{ResourceID: resourceID, Code: code, Message: code, Retryable: false}
 }
 
 // BatchSetAccountStatusIdempotent 批量启停账号：逐账号复用完整安全语义，
@@ -1108,7 +1094,7 @@ func (s *Service) BatchSetAccountStatusIdempotent(ctx context.Context, key, corr
 		AccountIDs []string            `json:"accountIds"`
 		Status     model.AccountStatus `json:"status"`
 	}{AccountIDs: accountIDs, Status: status}, func() BatchResult {
-		result := BatchResult{RequestedCount: len(accountIDs), Succeeded: []BatchItemSuccess{}, Failed: []BatchItemFailure{}, CorrelationID: correlationID}
+		result := BatchResult{RequestedCount: len(accountIDs), Succeeded: []model.BatchItemSuccess{}, Failed: []model.BatchItemFailure{}, CorrelationID: correlationID}
 		for _, id := range accountIDs {
 			if err := s.SetAccountStatus(ctx, id, status); err != nil {
 				result.ProcessedCount++
@@ -1116,7 +1102,7 @@ func (s *Service) BatchSetAccountStatusIdempotent(ctx context.Context, key, corr
 				continue
 			}
 			result.ProcessedCount++
-			result.Succeeded = append(result.Succeeded, BatchItemSuccess{ResourceID: id})
+			result.Succeeded = append(result.Succeeded, model.BatchItemSuccess{ResourceID: id})
 		}
 		return result
 	})
@@ -1127,7 +1113,7 @@ func (s *Service) BatchArchiveAccountsIdempotent(ctx context.Context, key, corre
 	return s.runBatchIdempotent(ctx, "iam.accounts.archive.batch", key, struct {
 		AccountIDs []string `json:"accountIds"`
 	}{AccountIDs: accountIDs}, func() BatchResult {
-		result := BatchResult{RequestedCount: len(accountIDs), Succeeded: []BatchItemSuccess{}, Failed: []BatchItemFailure{}, CorrelationID: correlationID}
+		result := BatchResult{RequestedCount: len(accountIDs), Succeeded: []model.BatchItemSuccess{}, Failed: []model.BatchItemFailure{}, CorrelationID: correlationID}
 		for _, id := range accountIDs {
 			if err := s.ArchiveAccount(ctx, id); err != nil {
 				result.ProcessedCount++
@@ -1135,7 +1121,7 @@ func (s *Service) BatchArchiveAccountsIdempotent(ctx context.Context, key, corre
 				continue
 			}
 			result.ProcessedCount++
-			result.Succeeded = append(result.Succeeded, BatchItemSuccess{ResourceID: id})
+			result.Succeeded = append(result.Succeeded, model.BatchItemSuccess{ResourceID: id})
 		}
 		return result
 	})
@@ -2563,7 +2549,7 @@ func (s *Service) BatchRevokeApiTokensIdempotent(ctx context.Context, key, corre
 	return s.runBatchIdempotent(ctx, "iam.api-tokens.revoke.batch", key, struct {
 		TokenIDs []string `json:"tokenIds"`
 	}{TokenIDs: tokenIDs}, func() BatchResult {
-		result := BatchResult{RequestedCount: len(tokenIDs), Succeeded: []BatchItemSuccess{}, Failed: []BatchItemFailure{}, CorrelationID: correlationID}
+		result := BatchResult{RequestedCount: len(tokenIDs), Succeeded: []model.BatchItemSuccess{}, Failed: []model.BatchItemFailure{}, CorrelationID: correlationID}
 		for _, id := range tokenIDs {
 			if strings.TrimSpace(id) == "" {
 				result.ProcessedCount++
@@ -2578,7 +2564,7 @@ func (s *Service) BatchRevokeApiTokensIdempotent(ctx context.Context, key, corre
 			}
 			// 已吊销/不存在视为成功（幂等吊销语义），不重复报错。
 			result.ProcessedCount++
-			result.Succeeded = append(result.Succeeded, BatchItemSuccess{ResourceID: id})
+			result.Succeeded = append(result.Succeeded, model.BatchItemSuccess{ResourceID: id})
 		}
 		return result
 	})

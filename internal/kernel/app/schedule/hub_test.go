@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -51,14 +52,52 @@ func TestHubCommitClosesOldAdmissionBeforeOpeningCandidate(t *testing.T) {
 	}
 }
 
+func TestHubRejectedOrCanceledCandidateKeepsCurrentAdmission(t *testing.T) {
+	hub := NewHub()
+	var transitions []string
+	record := func(event string) { transitions = append(transitions, event) }
+	current := &fakeAccess{name: "current", generation: 1, record: record}
+	if err := hub.Commit(t.Context(), current); err != nil {
+		t.Fatal(err)
+	}
+	if err := hub.Commit(t.Context(), current); err != nil {
+		t.Fatal(err)
+	}
+	candidateFailure := errors.New("candidate failed before admission")
+	failed := &fakeAccess{name: "failed", generation: 2, record: record, activateErr: candidateFailure}
+	if err := hub.Commit(t.Context(), failed); !errors.Is(err, candidateFailure) {
+		t.Fatalf("Commit() error = %v, want candidate failure", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	canceled := &fakeAccess{name: "canceled", generation: 3, record: record, prepare: cancel}
+	if err := hub.Commit(ctx, canceled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Commit() error = %v, want context canceled", err)
+	}
+	if current.deactivated || fmt.Sprint(transitions) != "[activate:current]" {
+		t.Fatalf("failed cutover touched current admission: %v", transitions)
+	}
+}
+
 type fakeAccess struct {
 	name        string
 	generation  uint64
 	record      func(string)
 	deactivated bool
+	activateErr error
+	prepare     func()
 }
 
-func (a *fakeAccess) Activate(context.Context) error {
+func (a *fakeAccess) Activate(_ context.Context, beforeActivation func() error) error {
+	if a.activateErr != nil {
+		return a.activateErr
+	}
+	if a.prepare != nil {
+		a.prepare()
+	}
+	if err := beforeActivation(); err != nil {
+		return err
+	}
 	a.record("activate:" + a.name)
 	a.deactivated = false
 	return nil

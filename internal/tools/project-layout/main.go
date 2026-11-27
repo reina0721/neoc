@@ -52,6 +52,9 @@ func validateIdentity(repositoryRoot string) error {
 // 布局 WebUI 根拼接 /dist，前置构建脚本默认值必须位于布局 WebUI 根下，且两个
 // 默认脚本文件必须存在。生产 Service 不读取布局清单，因此漂移由构建期门禁拒绝。
 func validateWebUI(repositoryRoot string, layout projectlayout.Layout) error {
+	if err := layout.ValidateWebUIRoot(repositoryRoot); err != nil {
+		return err
+	}
 	defaults := webuihost.Default()
 	wantDir := layout.Roots.WebUI + "/dist"
 	if filepath.ToSlash(defaults.Hosting.Dir) != wantDir {

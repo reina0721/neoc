@@ -12,10 +12,22 @@
 6. [pkg 封装规范与能力清单](../../pkg/README.md)：面向业务模块开放的项目自有能力、第三方封装边界和暂缓路线。
 7. [应用模块开发指南](../development/application-module-development.md)：新增模块时如何做能力评估、选择模块专属 Adapter 或底层 Capability，并接入 HTTP/config/cli/migration/i18n/schedule/message binding。
 
+## 工程底座与产品
+
+| 职责 | 所有者与依赖方向 |
+| --- | --- |
+| 基础库 | `pkg/clock`、`pkg/idgen`、`pkg/validation` 可按需导入。调用方声明需要的行为，产品选择默认实现。 |
+| 宿主 | `pkg/supervisor` 负责进程就绪、任务取消和有界退出，最小 Worker 仅需标准库与该包。 |
+| 可选组件 | `components/reload` 依赖消费者提供的快照、工厂与日志，负责候选发布与退役。`components/httpserver` 持有监听入口并报告地址、连接与请求数。二者可分别使用。 |
+| 业务 | `internal/module/<业务>` 拥有用例和规则。Organization 由用例划定事务边界，SQL 仓储实现操作，账号查询通过独立依赖提供。 |
+| 产品 | `internal/console` 显式选择能力与业务。静态 `catalog` 供生成器和产品装配同时读取，当代处理器与资源由 Console 绑定。 |
+
+[独立 Worker](../../internal/tools/scaffold-verify/testdata/worker/worker.go) 展示最小接入，[换代验收](../../internal/tools/scaffold-verify/testdata/worker/reload_test.go) 展示按需添加组件。新增通用包时，先说明另一个消费者需要什么行为、实例由谁选择和关闭，再以独立编译与运行验证边界。
+
 ## 当前运行结构
 
 - `cmd/app` 只负责进程 I/O、基线日志、参数分支和信号入口。
-- `internal/composition` 是唯一应用 composition root，显式装配 Bootstrap CLI、migration one-shot 与长期 Service。
+- `internal/console` 是 Console 产品的 composition root，显式装配 Bootstrap CLI、migration one-shot 与长期 Service。
 - `Application.New` 一次构造并校验 `applicationBlueprint`，冻结 permission/WebUI/operation policy/HTTP definition；长期 Service 的所有 Generation 与 one-shot CLI 都只引用该 Blueprint。
 - 长期 Service 通过 Application Generation 管理配置快照、资源复用、runtime module/Handler、listener、HTTP route、定时任务、消息 Consumer 准入、compatibility、ready 状态和优雅停止。
 - 进程入口选择一次业务时钟。一次性命令从 Kernel 取得该值，Service 将同一个值传入每次构造的 Generation。业务时钟没有关闭权或换代过程；数据库等动态资源继续按租约与候选状态治理。
@@ -26,10 +38,10 @@
 
 | 边界 | 当前规则 |
 | --- | --- |
-| 进程入口 | `cmd/app` 不装配业务对象；所有模式进入 `internal/composition.Application`。 |
-| 配置 owner | `internal/composition/configuration.go` 集中应用配置节，Kernel composition 补齐底层配置节；未知配置在资源副作用前失败。 |
-| 产品选择 | `internal/composition/features.go` 的显式清单选择可摘除业务。组合根冻结声明，并在各入口构造已选业务的 CLI 或当代处理器。 |
-| HTTP 契约 | `composition.HTTPRegistrations()` 向离线生成器提供与应用蓝图同源的无资源声明，`internal/transport/http` 绑定运行路由。 |
+| 进程入口 | `cmd/app` 不装配业务对象；所有模式进入 `internal/console.Application`。 |
+| 配置 owner | `internal/console/configuration.go` 集中应用配置节，Kernel composition 补齐底层配置节；未知配置在资源副作用前失败。 |
+| 产品选择 | `internal/console/catalog.SelectedFeatures()` 选择可摘除业务，`internal/console/features.go` 将已选项与可用工厂匹配。组合根冻结声明，并在各入口构造已选业务的 CLI 或当代处理器。 |
+| HTTP 契约 | `catalog.HTTPRegistrations` 向离线生成器提供与应用蓝图同源的无资源声明，`internal/transport/http` 绑定运行路由。 |
 | 模块贡献 | `module.Contribution` 只输出 Participant、Schedule Binding 和 Message Contribution；composition 校验后集中安装。 |
 | 技术与承载架构 | 先按[技术选型与架构复核基线](technology-selection.md)比较成熟候选和实际收益；现有 Kernel/Generation 形态不是不可调整前提。 |
 | 底层能力 | 只有跨业务复用且由进程统一选择、并且确有进程级生命周期治理收益的资源进入 `pkg -> internal/kernel/app -> internal/kernel/composition`。 |
@@ -37,7 +49,7 @@
 
 ## 生命周期治理
 
-Service 使用 `applicationBlueprint -> GenerationCoordinator -> GenerationFactory -> typed resource pools -> ListenerHub`。候选 Generation 从同一配置快照构造 Logger、Database、Cache、I18n、Storage、Execution、Scheduler、Messaging、IAM、Organization、Navigation、Todo、Auth、Ops、HTTP route 和 management route，并引用启动期 Blueprint；Prepare 失败时 current 不变，Commit 后旧代排空并释放资源，清理失败进入 cleanup debt 并撤销 readiness。Navigation 每次 Manifest 请求读取当前数据库策略并投影 Blueprint 的静态 Catalog，不创建 watcher、cache 或独立生命周期资源。
+Console 在 `applicationBlueprint` 上构造换代工厂，用 `reload.Coordinator` 管理当代资源和退役，用 `httpserver.ListenerHub` 管理 HTTP 监听。候选 Generation 从同一配置快照构造 Logger、Database、Cache、I18n、Storage、Execution、Scheduler、Messaging、IAM、Organization、Navigation、Todo、Auth、Ops、HTTP route 和 management route，并引用启动期 Blueprint；Prepare 失败时 current 不变，Commit 后旧代排空并释放资源，清理失败进入 cleanup debt 并撤销 readiness。Navigation 每次 Manifest 请求读取当前数据库策略并投影 Blueprint 的静态 Catalog，不创建 watcher、cache 或独立生命周期资源。
 
 one-shot CLI 走 Bootstrap 或 invocation-scoped Kernel 路径，不启动长期 watcher、HTTP listener、schedule 或 messaging Consumer。
 

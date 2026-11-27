@@ -6,6 +6,7 @@ import (
 
 	"github.com/rin721/go-scaffold-template/internal/module"
 	navigationhandler "github.com/rin721/go-scaffold-template/internal/module/navigation/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/navigation/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/module/navigation/repo"
 	"github.com/rin721/go-scaffold-template/internal/module/navigation/service"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -24,7 +25,7 @@ type Module struct {
 }
 type HTTPModule struct {
 	Module
-	Operations navigationhandler.Operations
+	Operations httpcontract.Operations
 }
 
 func New(dependencies Dependencies) (Module, error) {

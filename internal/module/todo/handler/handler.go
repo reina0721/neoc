@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/rin721/go-scaffold-template/internal/module/todo/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/model"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/service"
 	"github.com/rin721/go-scaffold-template/pkg/fault"
@@ -16,14 +17,6 @@ import (
 // ActorAccess 是 Todo HTTP Handler 读取当前业务主体的窄端口。
 type ActorAccess interface {
 	Actor(context.Context) (service.Actor, bool)
-}
-
-// Operations 只声明 Todo 模块拥有的 HTTP operation，签名使用模块自有 DTO。
-type Operations interface {
-	ListTodos(context.Context, ListTodosParams) (TodoList, error)
-	CreateTodo(context.Context, CreateTodoRequest) (Todo, error)
-	GetTodo(context.Context, string) (Todo, error)
-	CompleteTodo(context.Context, string) (Todo, error)
 }
 
 // Handler 把 Todo HTTP 契约适配到项目 UseCases，不创建 Router 或绑定路由。
@@ -48,16 +41,16 @@ func NewHandler(todoService service.UseCases, translator i18n.Translator, actors
 }
 
 // ListTodos 把查询参数转换为稳定用例查询。
-func (h *Handler) ListTodos(ctx context.Context, params ListTodosParams) (TodoList, error) {
+func (h *Handler) ListTodos(ctx context.Context, params httpcontract.ListTodosParams) (httpcontract.TodoList, error) {
 	actor, err := h.actor(ctx)
 	if err != nil {
-		return TodoList{}, err
+		return httpcontract.TodoList{}, err
 	}
 	query := service.ListQuery{Actor: actor}
 	if params.Status != nil {
 		status, parseErr := model.ParseStatus(string(*params.Status))
 		if parseErr != nil {
-			return TodoList{}, &httpx.StatusError{StatusCode: http.StatusBadRequest, Code: "invalid_parameter", Message: "invalid status", Err: parseErr}
+			return httpcontract.TodoList{}, &httpx.StatusError{StatusCode: http.StatusBadRequest, Code: "invalid_parameter", Message: "invalid status", Err: parseErr}
 		}
 		query.Status = string(status)
 	}
@@ -69,50 +62,50 @@ func (h *Handler) ListTodos(ctx context.Context, params ListTodosParams) (TodoLi
 	}
 	result, err := h.service.List(ctx, query)
 	if err != nil {
-		return TodoList{}, h.present(ctx, err)
+		return httpcontract.TodoList{}, h.present(ctx, err)
 	}
-	items := make([]Todo, len(result.Items))
+	items := make([]httpcontract.Todo, len(result.Items))
 	for index, todo := range result.Items {
 		items[index] = todoDTO(todo)
 	}
-	return TodoList{Items: items, Offset: result.Offset, Limit: result.Limit, Total: result.Total}, nil
+	return httpcontract.TodoList{Items: items, Offset: result.Offset, Limit: result.Limit, Total: result.Total}, nil
 }
 
 // CreateTodo 把请求 body 转换为稳定用例命令。
-func (h *Handler) CreateTodo(ctx context.Context, body CreateTodoRequest) (Todo, error) {
+func (h *Handler) CreateTodo(ctx context.Context, body httpcontract.CreateTodoRequest) (httpcontract.Todo, error) {
 	actor, err := h.actor(ctx)
 	if err != nil {
-		return Todo{}, err
+		return httpcontract.Todo{}, err
 	}
 	created, err := h.service.Create(ctx, service.CreateCommand{Actor: actor, Title: body.Title})
 	if err != nil {
-		return Todo{}, h.present(ctx, err)
+		return httpcontract.Todo{}, h.present(ctx, err)
 	}
 	return todoDTO(created), nil
 }
 
 // GetTodo 把路径参数转换为稳定用例查询。
-func (h *Handler) GetTodo(ctx context.Context, id string) (Todo, error) {
+func (h *Handler) GetTodo(ctx context.Context, id string) (httpcontract.Todo, error) {
 	actor, err := h.actor(ctx)
 	if err != nil {
-		return Todo{}, err
+		return httpcontract.Todo{}, err
 	}
 	todo, err := h.service.Get(ctx, service.GetQuery{Actor: actor, ID: id})
 	if err != nil {
-		return Todo{}, h.present(ctx, err)
+		return httpcontract.Todo{}, h.present(ctx, err)
 	}
 	return todoDTO(todo), nil
 }
 
 // CompleteTodo 把路径参数转换为稳定用例命令。
-func (h *Handler) CompleteTodo(ctx context.Context, id string) (Todo, error) {
+func (h *Handler) CompleteTodo(ctx context.Context, id string) (httpcontract.Todo, error) {
 	actor, err := h.actor(ctx)
 	if err != nil {
-		return Todo{}, err
+		return httpcontract.Todo{}, err
 	}
 	todo, err := h.service.Complete(ctx, service.CompleteCommand{Actor: actor, ID: id})
 	if err != nil {
-		return Todo{}, h.present(ctx, err)
+		return httpcontract.Todo{}, h.present(ctx, err)
 	}
 	return todoDTO(todo), nil
 }
@@ -169,4 +162,4 @@ func errorContract(code fault.Code) (int, string, string) {
 	}
 }
 
-var _ Operations = (*Handler)(nil)
+var _ httpcontract.Operations = (*Handler)(nil)

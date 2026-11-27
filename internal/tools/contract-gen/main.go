@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/rin721/go-scaffold-template/internal/composition"
+	"github.com/rin721/go-scaffold-template/internal/console/catalog"
 	"github.com/rin721/go-scaffold-template/internal/projectlayout"
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
@@ -47,7 +47,7 @@ func main() {
 func fail(err error) { _, _ = fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
 func run(outputOpenAPI, outputInventory, packageName string) error {
-	registrations := composition.HTTPRegistrations()
+	registrations := catalog.HTTPRegistrations(catalog.SelectedFeatures())
 	openAPI, err := httptransport.BuildHumaOpenAPI30(registrations...)
 	if err != nil {
 		return fmt.Errorf("build Huma OpenAPI: %w", err)

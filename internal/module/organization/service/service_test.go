@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/database"
 	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
 	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"gorm.io/gorm"
 )
 
 func TestModuleRequiresAccountDirectory(t *testing.T) {
@@ -27,6 +29,13 @@ func TestModuleRequiresAccountDirectory(t *testing.T) {
 	})
 	if !errors.Is(err, service.ErrAccountDirectoryRequired) {
 		t.Fatalf("装配未注入 AccountDirectory 的 Organization，得到 %v，期望 %v", err, service.ErrAccountDirectoryRequired)
+	}
+}
+
+func TestServiceRejectsTypedNilPersistence(t *testing.T) {
+	var store *repo.Store
+	if _, err := service.New(store, store, clock.System(), idgen.UUID(), accountDirectory{}); err == nil {
+		t.Fatal("typed nil storage dependencies were accepted")
 	}
 }
 
@@ -107,7 +116,7 @@ func TestAssignmentVersionConflict(t *testing.T) {
 	}
 	accountID := "a9f41ec8-7a6a-4b79-b76f-eedc8f2eef66"
 	// 过期版本 → 稳定冲突。
-	if _, err := organization.ReplaceAssignment(t.Context(), accountID, 99, &department.ID, nil); !errors.Is(err, database.ErrOptimisticConflict) {
+	if _, err := organization.ReplaceAssignment(t.Context(), accountID, 99, &department.ID, nil); !errors.Is(err, model.ErrVersionConflict) || !errors.Is(err, database.ErrOptimisticConflict) {
 		t.Fatalf("stale assignment version error = %v", err)
 	}
 	assignment, err := organization.ReplaceAssignment(t.Context(), accountID, 0, &department.ID, nil)
@@ -125,6 +134,98 @@ func TestAssignmentVersionConflict(t *testing.T) {
 	if updated.DepartmentID != nil || updated.Version != 2 {
 		t.Fatalf("updated assignment = %#v", updated)
 	}
+}
+
+func TestReplaceAssignmentRollsBackAfterDepartmentAndPositionWrites(t *testing.T) {
+	organization, resource := newService(t, accountDirectory{})
+	t.Cleanup(func() {
+		if err := resource.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := t.Context()
+	previousDepartment, err := organization.CreateDepartment(ctx, "engineering", "Engineering", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextDepartment, err := organization.CreateDepartment(ctx, "design", "Design", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousPosition, err := organization.CreatePosition(ctx, "developer", "Developer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextPosition, err := organization.CreatePosition(ctx, "designer", "Designer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const accountID = "a9f41ec8-7a6a-4b79-b76f-eedc8f2eef66"
+	previous, err := organization.ReplaceAssignment(ctx, accountID, 0, &previousDepartment.ID, []string{previousPosition.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertAssignment(t, organization, previous)
+	if err := database.UseGORM(ctx, resource.Client(), func(db *gorm.DB) error {
+		// 新增岗位失败前，用例已更新部门并取消原有岗位。这两次写入必须一并回滚。
+		return db.Exec(`CREATE TRIGGER reject_new_position BEFORE INSERT ON organization_account_positions
+			BEGIN SELECT RAISE(ABORT, 'assignment test failure'); END`).Error
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = organization.ReplaceAssignment(ctx, accountID, previous.Version, &nextDepartment.ID, []string{nextPosition.ID})
+	if !errors.Is(err, database.ErrOperationFailed) {
+		t.Fatalf("ReplaceAssignment() error = %v, want database operation failure", err)
+	}
+	assertAssignment(t, organization, previous)
+	if err := database.UseGORM(ctx, resource.Client(), func(db *gorm.DB) error {
+		return db.Exec("DROP TRIGGER reject_new_position").Error
+	}); err != nil {
+		t.Fatal(err)
+	}
+	next, err := organization.ReplaceAssignment(ctx, accountID, previous.Version, &nextDepartment.ID, []string{nextPosition.ID})
+	if err != nil {
+		t.Fatalf("Retry ReplaceAssignment() error = %v", err)
+	}
+	if next.Version != previous.Version+1 {
+		t.Fatalf("retry version = %d, want %d", next.Version, previous.Version+1)
+	}
+	assertAssignment(t, organization, next)
+}
+
+func assertAssignment(t *testing.T, organization *service.Service, expected model.Assignment) {
+	t.Helper()
+	actual, err := organization.Assignment(t.Context(), expected.AccountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual.DepartmentID == nil || *actual.DepartmentID != *expected.DepartmentID ||
+		actual.Version != expected.Version || !slices.Equal(actual.PositionIDs, expected.PositionIDs) {
+		t.Fatalf("persisted assignment = %#v, want %#v", actual, expected)
+	}
+}
+
+func TestReplaceAssignmentPreservesLookupError(t *testing.T) {
+	organization, err := service.New(unusedAssignmentRepository{}, failingAssignmentTransaction{}, clock.System(), idgen.UUID(), accountDirectory{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	departmentID := "a9f41ec8-7a6a-4b79-b76f-eedc8f2eef66"
+	if _, err := organization.ReplaceAssignment(t.Context(), "account", 0, &departmentID, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ReplaceAssignment() error = %v, want cancellation from the Department lookup", err)
+	}
+}
+
+type unusedAssignmentRepository struct{ service.Repository }
+
+type failingAssignmentTransaction struct{ service.Transaction }
+
+func (transaction failingAssignmentTransaction) WithinTx(ctx context.Context, use func(context.Context, service.Transaction) error) error {
+	return use(ctx, transaction)
+}
+
+func (failingAssignmentTransaction) DepartmentByID(context.Context, string) (model.Department, error) {
+	return model.Department{}, context.Canceled
 }
 
 type accountDirectory struct{ err error }
@@ -156,7 +257,7 @@ func newService(t *testing.T, accounts service.AccountDirectory) (*service.Servi
 	if err != nil {
 		t.Fatal(err)
 	}
-	organization, err := service.New(store, clock.Fixed(time.Date(2026, 8, 22, 8, 0, 0, 0, time.UTC)), idgen.UUID(), accounts)
+	organization, err := service.New(store, store, clock.Fixed(time.Date(2026, 8, 22, 8, 0, 0, 0, time.UTC)), idgen.UUID(), accounts)
 	if err != nil {
 		t.Fatal(err)
 	}

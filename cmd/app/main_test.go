@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	applicationcomposition "github.com/rin721/go-scaffold-template/internal/composition"
+	"github.com/rin721/go-scaffold-template/internal/console"
 )
 
 func TestProcessGeneratedConfigurationSupportsMigrationAndServiceStartup(t *testing.T) {
@@ -584,8 +584,8 @@ func TestExecuteUsesCLIExitCodeAndReportsError(t *testing.T) {
 	var stderr bytes.Buffer
 	process := newTestProcess(t, strings.NewReader(""), &bytes.Buffer{}, &stderr)
 	exitCode := execute(context.Background(), process, []string{"unknown"})
-	if exitCode != applicationcomposition.ExitUsage {
-		t.Fatalf("exit code = %d, want %d", exitCode, applicationcomposition.ExitUsage)
+	if exitCode != console.ExitUsage {
+		t.Fatalf("exit code = %d, want %d", exitCode, console.ExitUsage)
 	}
 	if !strings.Contains(stderr.String(), "go-scaffold-template: run application CLI") {
 		t.Fatalf("stderr = %q, want application context", stderr.String())
@@ -599,8 +599,8 @@ func TestExecuteCoversSuccessConfigAndCancellationExitCodes(t *testing.T) {
 		args []string
 		want int
 	}{
-		{name: "success", ctx: t.Context(), args: []string{"--help"}, want: applicationcomposition.ExitSuccess},
-		{name: "config", ctx: t.Context(), args: []string{"config", "init", "--output", filepath.Join(t.TempDir(), "config.txt")}, want: applicationcomposition.ExitConfig},
+		{name: "success", ctx: t.Context(), args: []string{"--help"}, want: console.ExitSuccess},
+		{name: "config", ctx: t.Context(), args: []string{"config", "init", "--output", filepath.Join(t.TempDir(), "config.txt")}, want: console.ExitConfig},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -613,8 +613,8 @@ func TestExecuteCoversSuccessConfigAndCancellationExitCodes(t *testing.T) {
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 	current := newTestProcess(t, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
-	if code := execute(cancelled, current, []string{"config", "init", "--output", filepath.Join(t.TempDir(), "cancelled.yaml")}); code != applicationcomposition.ExitInterrupted {
-		t.Fatalf("execute(cancelled) = %d, want %d", code, applicationcomposition.ExitInterrupted)
+	if code := execute(cancelled, current, []string{"config", "init", "--output", filepath.Join(t.TempDir(), "cancelled.yaml")}); code != console.ExitInterrupted {
+		t.Fatalf("execute(cancelled) = %d, want %d", code, console.ExitInterrupted)
 	}
 }
 
@@ -622,8 +622,8 @@ func TestExecuteReturnsErrorWhenReportingFails(t *testing.T) {
 	t.Parallel()
 
 	process := newTestProcess(t, strings.NewReader(""), &bytes.Buffer{}, failingWriter{})
-	if exitCode := execute(context.Background(), process, []string{"unknown"}); exitCode != applicationcomposition.ExitError {
-		t.Fatalf("exit code = %d, want %d", exitCode, applicationcomposition.ExitError)
+	if exitCode := execute(context.Background(), process, []string{"unknown"}); exitCode != console.ExitError {
+		t.Fatalf("exit code = %d, want %d", exitCode, console.ExitError)
 	}
 }
 

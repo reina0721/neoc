@@ -34,7 +34,7 @@ areas:
     paths: [README.md, docs/repository-scope.md, .scaffold/]
     authorities: [README.md, docs/repository-scope.md]
   - id: startup
-    paths: [cmd/, internal/bootstrap/, internal/composition/]
+    paths: [cmd/, internal/bootstrap/, internal/console/]
     authorities: [README.md, docs/getting-started/local-development.md, docs/getting-started/first-use.md]
   - id: webui
     paths: [webui/, internal/module/iam/binding/webui/, internal/module/ops/binding/webui/]
@@ -46,7 +46,7 @@ areas:
     paths: [internal/module/]
     authorities: [internal/module/README.md, docs/development/application-module-development.md]
   - id: capability
-    paths: [pkg/, internal/kernel/app/]
+    paths: [pkg/, components/, internal/kernel/app/]
     authorities: [pkg/README.md, docs/architecture/README.md, docs/architecture/technology-selection.md, docs/operations/runtime-capabilities.md]
   - id: api
     paths: [api/, internal/transport/http/, internal/tools/contract-gen/]

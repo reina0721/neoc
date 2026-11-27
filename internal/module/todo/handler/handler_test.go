@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rin721/go-scaffold-template/internal/module/todo/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/model"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/service"
 	"github.com/rin721/go-scaffold-template/pkg/fault"
@@ -18,11 +19,11 @@ func TestHandlerMapsDTOToTodoUseCases(t *testing.T) {
 	useCases := &stubUseCases{}
 	handler := newHandler(t, useCases, actorAccessStub{authenticated: true})
 	ctx := httpx.WithOperationID(t.Context(), "createTodo")
-	created, err := handler.CreateTodo(ctx, CreateTodoRequest{Title: "学习 OpenAPI"})
+	created, err := handler.CreateTodo(ctx, httpcontract.CreateTodoRequest{Title: "学习 OpenAPI"})
 	if err != nil {
 		t.Fatalf("CreateTodo() error = %v", err)
 	}
-	if created.ID != "00000000-0000-0000-0000-000000000001" || created.Status != StatusPending {
+	if created.ID != "00000000-0000-0000-0000-000000000001" || created.Status != httpcontract.StatusPending {
 		t.Fatalf("CreateTodo() response = %#v", created)
 	}
 	if useCases.operationID != "createTodo" || useCases.actor.Subject != "http-test" {
@@ -49,7 +50,7 @@ func TestHandlerUsesTypedRequestLanguageForProblemPresentation(t *testing.T) {
 
 func TestHandlerFailsClosedWithoutActor(t *testing.T) {
 	handler := newHandler(t, &stubUseCases{}, actorAccessStub{})
-	_, err := handler.ListTodos(t.Context(), ListTodosParams{})
+	_, err := handler.ListTodos(t.Context(), httpcontract.ListTodosParams{})
 	var statusError *httpx.StatusError
 	if !errors.As(err, &statusError) || statusError.StatusCode != http.StatusUnauthorized || statusError.Code != "unauthenticated" {
 		t.Fatalf("ListTodos() error = %T %v", err, err)
@@ -144,5 +145,4 @@ func (s *stubUseCases) Complete(context.Context, service.CompleteCommand) (model
 	return model.Todo{}, s.err
 }
 
-var _ Operations = (*Handler)(nil)
 var _ service.UseCases = (*stubUseCases)(nil)

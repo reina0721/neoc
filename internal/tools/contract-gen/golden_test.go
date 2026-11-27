@@ -2,9 +2,39 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestGeneratorDependencyClosureExcludesRuntime(t *testing.T) {
+	command := exec.CommandContext(t.Context(), "go", "list", "-deps", ".")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("读取 contract-gen 的依赖闭包：%v\n%s", err, output)
+	}
+	const project = "github.com/rin721/go-scaffold-template/"
+	for _, dependency := range strings.Fields(string(output)) {
+		if dependency == project+"internal/console" ||
+			strings.HasPrefix(dependency, project+"internal/kernel") ||
+			strings.HasPrefix(dependency, project+"pkg/database") ||
+			strings.HasPrefix(dependency, project+"components/") ||
+			strings.HasPrefix(dependency, "gorm.io/") ||
+			strings.HasPrefix(dependency, "github.com/rabbitmq/") {
+			t.Errorf("静态协议生成器引入运行期包 %s", dependency)
+			continue
+		}
+		if modulePath, ok := strings.CutPrefix(dependency, project+"internal/module/"); ok {
+			_, modulePath, _ = strings.Cut(modulePath, "/")
+			role, _, _ := strings.Cut(modulePath, "/")
+			switch role {
+			case "repo", "service", "handler", "adapter":
+				t.Errorf("静态协议生成器引入业务运行期包 %s", dependency)
+			}
+		}
+	}
+}
 
 func TestGeneratorMatchesCommittedArtifacts(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))

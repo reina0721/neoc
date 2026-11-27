@@ -43,7 +43,7 @@ ARG BUILD_TIME=unknown
 ARG SOURCE=https://github.com/rin721/go-scaffold-template
 
 LABEL org.opencontainers.image.title="go-scaffold-template" \
-      org.opencontainers.image.description="Production-oriented Go HTTP API scaffold" \
+      org.opencontainers.image.description="Console HTTP service and CLI built on the Go application foundation" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}" \
       org.opencontainers.image.created="${BUILD_TIME}" \

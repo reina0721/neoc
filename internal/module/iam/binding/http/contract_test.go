@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	passwordadapter "github.com/rin721/go-scaffold-template/internal/module/iam/adapter/password"
 	"github.com/rin721/go-scaffold-template/internal/module/iam/authorization"
+	"github.com/rin721/go-scaffold-template/internal/module/iam/binding/http/contract"
 	migrationbinding "github.com/rin721/go-scaffold-template/internal/module/iam/binding/migration"
 	iampermission "github.com/rin721/go-scaffold-template/internal/module/iam/binding/permission"
 	"github.com/rin721/go-scaffold-template/internal/module/iam/model"
@@ -64,7 +65,7 @@ func TestSessionBoundaryPaginationAndStableConflicts(t *testing.T) {
 	if setupResponse.Code != http.StatusCreated {
 		t.Fatalf("setup status = %d, body = %s", setupResponse.Code, setupResponse.Body.String())
 	}
-	var session sessionResponse
+	var session contract.SessionResponse
 	if err := json.Unmarshal(setupResponse.Body.Bytes(), &session); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestBatchAccountMutationRequiresAndReplaysIdempotencyKey(t *testing.T) {
 	if setupResponse.Code != http.StatusCreated {
 		t.Fatalf("setup status = %d, body = %s", setupResponse.Code, setupResponse.Body.String())
 	}
-	var setupSession sessionResponse
+	var setupSession contract.SessionResponse
 	if err := json.Unmarshal(setupResponse.Body.Bytes(), &setupSession); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestApiTokenBatchRevokeContract(t *testing.T) {
 	if setupResponse.Code != http.StatusCreated {
 		t.Fatalf("setup status = %d, body = %s", setupResponse.Code, setupResponse.Body.String())
 	}
-	var setupSession sessionResponse
+	var setupSession contract.SessionResponse
 	if err := json.Unmarshal(setupResponse.Body.Bytes(), &setupSession); err != nil {
 		t.Fatal(err)
 	}
@@ -185,13 +186,13 @@ func TestApiTokenBatchRevokeContract(t *testing.T) {
 	if created.Code != http.StatusOK {
 		t.Fatalf("create token status = %d, body = %s", created.Code, created.Body.String())
 	}
-	var issued apiTokenIssuedResponse
+	var issued contract.ApiTokenIssuedResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &issued); err != nil {
 		t.Fatal(err)
 	}
 	secondBody := []byte(`{"name":"batch-b","description":"","scopes":["iam:account:self:read"],"expiresAt":"2027-01-01T00:00:00Z"}`)
 	secondCreated := serve(router, http.MethodPost, "http://example.test/api/v1/iam/api-tokens", secondBody, &resolved, func(request *http.Request) { request.Header.Set("X-CSRF-Token", setupSession.CSRFToken) })
-	var secondIssued apiTokenIssuedResponse
+	var secondIssued contract.ApiTokenIssuedResponse
 	if err := json.Unmarshal(secondCreated.Body.Bytes(), &secondIssued); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +235,7 @@ func TestDynamicAssignmentContractVersion409AndSnapshot(t *testing.T) {
 	if setupResponse.Code != http.StatusCreated {
 		t.Fatalf("setup status = %d, body = %s", setupResponse.Code, setupResponse.Body.String())
 	}
-	var setupSession sessionResponse
+	var setupSession contract.SessionResponse
 	if err := json.Unmarshal(setupResponse.Body.Bytes(), &setupSession); err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +249,7 @@ func TestDynamicAssignmentContractVersion409AndSnapshot(t *testing.T) {
 	if createRole.Code != http.StatusCreated {
 		t.Fatalf("create role status = %d, body = %s", createRole.Code, createRole.Body.String())
 	}
-	var role roleResponse
+	var role contract.RoleResponse
 	if err := json.Unmarshal(createRole.Body.Bytes(), &role); err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +301,7 @@ func TestSelfPreferencesContract(t *testing.T) {
 	if setupResponse.Code != http.StatusCreated {
 		t.Fatalf("setup status = %d, body = %s", setupResponse.Code, setupResponse.Body.String())
 	}
-	var setupSession sessionResponse
+	var setupSession contract.SessionResponse
 	if err := json.Unmarshal(setupResponse.Body.Bytes(), &setupSession); err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +379,7 @@ func humaRouter(handler *Handler) http.Handler {
 	router := chi.NewRouter()
 	config := huma.DefaultConfig("test", "1")
 	config.OpenAPIPath, config.DocsPath, config.SchemasPath = "", "", ""
-	RegisterHuma(humachi.New(router, config), handler)
+	contract.Register(humachi.New(router, config), handler)
 	return router
 }
 

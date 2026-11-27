@@ -7,6 +7,8 @@ import (
 	"github.com/rin721/go-scaffold-template/internal/module"
 	configbinding "github.com/rin721/go-scaffold-template/internal/module/todo/binding/config"
 	todohandler "github.com/rin721/go-scaffold-template/internal/module/todo/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/todo/httpcontract"
+	"github.com/rin721/go-scaffold-template/internal/module/todo/model"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/repo"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/service"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -15,7 +17,7 @@ import (
 )
 
 // ID 标识 Todo 在应用目录与运行贡献中的归属。
-const ID module.ID = "todo"
+const ID module.ID = model.ModuleID
 
 // Dependencies 是 Todo 模块实际使用的稳定能力。
 type Dependencies struct {
@@ -43,7 +45,7 @@ type HTTPDependencies struct {
 // HTTPModule 是 Todo 长期 Service profile 的完整输出。
 type HTTPModule struct {
 	Module
-	Operations todohandler.Operations
+	Operations httpcontract.Operations
 }
 
 // New 纯内存构造 Todo Service、Adapter 与 contribution。

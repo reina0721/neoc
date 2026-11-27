@@ -12,7 +12,7 @@
 2. 修复项目自有 contract/Adapter 边界；不要让业务调用方直接接管第三方客户端。
 3. 运行 quality、security、DB、container 和 release gates。
 4. 发布新版本和安全说明，列出受影响 baseline、修复 commit、迁移步骤、临时缓解和验证命令。
-5. copy-owned 消费者人工评估并迁移修复；上游不会自动覆盖副本。
+5. 直接依赖底座的工程更新依赖并复测所选能力。独立维护 Console 源码副本的团队审阅并移植修复。
 
 疑似凭据泄露时应先轮换/撤销，再调查使用记录；删除 Git 文件不能撤销已经暴露的 secret。发现 artifact、checksum、SBOM 或签名不一致时停止发布并重新从固定 source commit 构建，不允许覆盖证据继续发布。
 

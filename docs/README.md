@@ -73,7 +73,7 @@
 
 - [构建与容器](operations/build-and-container.md)：本地构建、跨平台构建和容器验证。
 - [本地候选与正式发布](operations/release.md)：本地候选、发布约束和 Release 证据。
-- [复制为独立项目](operations/copying.md)：把模板复制成独立项目时的身份、配置和验证要求。
+- [派生 Console 产品](operations/copying.md)说明独立维护整套 Console 时的身份、配置和验证要求。
 - [安全响应](operations/security.md)：凭据、漏洞和安全响应边界。
 
 ## 10. 深入底层设计

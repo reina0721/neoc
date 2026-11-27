@@ -1,6 +1,6 @@
 # 业务模块接入定时调度能力
 
-本文是业务模块声明 `cron` / `fixedDelay` 任务的当前权威入口。模块只描述“执行什么、什么时候执行、采用什么策略”；`internal/composition` 统一完成触发、并发、分布式执行权、Execution、Tracing、诊断和 Application Generation 生命周期装配。
+本文是业务模块声明 `cron` / `fixedDelay` 任务的当前权威入口。模块只描述“执行什么、什么时候执行、采用什么策略”；`internal/console` 统一完成触发、并发、分布式执行权、Execution、Tracing、诊断和 Application Generation 生命周期装配。
 
 ## 1. 声明入口
 

@@ -1,6 +1,6 @@
 # WebUI 开发指南
 
-WebUI 基线由 `internal/composition` 统一装配，模块只在确有浏览器界面需求时提供 `binding/webui`。IAM 提供首次设置、登录、账号安全、用户、角色、权限与会话管理页面和离线密码重置 CLI；Organization 提供组织目录页面；Auth 提供低敏审计日志页面；Navigation 提供已注册菜单策略页面；Ops 提供真实 management build/probe/diagnostics/metrics 看板；Todo 没有 WebUI Binding。
+WebUI 基线由 `internal/console` 统一装配，模块只在确有浏览器界面需求时提供 `binding/webui`。IAM 提供首次设置、登录、账号安全、用户、角色、权限与会话管理页面和离线密码重置 CLI；Organization 提供组织目录页面；Auth 提供低敏审计日志页面；Navigation 提供已注册菜单策略页面；Ops 提供真实 management build/probe/diagnostics/metrics 看板；Todo 没有 WebUI Binding。
 
 IAM 用户/角色页与 Organization 部门/岗位/分配页、Navigation 菜单页的写操作按钮（创建/启停/重置/改名/归档/保存策略等）经模块 Binding `ActionPermissions` 与 SDK `ActionTrigger` 接入既有动作级权限投影（066）：denied 时按钮隐藏或禁用，未声明/未投影的 operation 前端不做呈现限制，服务端授权继续 fail closed；账号/角色列表支持关键字过滤与分页，角色权限与账号角色保存遇到 409 时展示 added/removed 差异并重新加载最新版本，组织分配使用 `expectedVersion` 乐观锁。
 
@@ -70,7 +70,7 @@ WebUI 通过 `VITE_WEBUI_DATA_SOURCE`（`server-hosted` 默认 / `separated` / `
 - **真实声明（默认/separated）**：传输层行为与现状一致（mock 绝不在未声明时启用）；Ops 数据层用 `resolveManagementSource()`（`internal/module/ops/binding/webui/web/environment.ts`）叠加可达性探测，全部不可达时显示“数据源不可达”双语横幅并保留重试，不伪造数字。
 - 托管产物必须以默认或显式 `server-hosted` 构建；`webui/scripts/build-webui.mjs` 拒绝 `mock` 声明（mock 演示构建用普通 `pnpm build` + `.env.local`），防止演示产物进入托管/发布链。
 
-`webui/` 是独立 React/Vite 宿主，开发服务器使用 HTTPS，并将 `/api/v1` 与 `/management` 代理到 Go 服务。开发 host、port 和两个 proxy target 由 `webui/.env.example` 对应的环境变量声明，Vite 与 Playwright 使用同一个 parser。生成 registry 的唯一来源是 `internal/composition` 的 WebUI Catalog；不要直接编辑 `src/generated/webui-registry.ts`。
+`webui/` 是独立 React/Vite 宿主，开发服务器使用 HTTPS，并将 `/api/v1` 与 `/management` 代理到 Go 服务。开发 host、port 和两个 proxy target 由 `webui/.env.example` 对应的环境变量声明，Vite 与 Playwright 使用同一个 parser。生成 registry 的唯一来源是 `internal/console` 的 WebUI Catalog；不要直接编辑 `src/generated/webui-registry.ts`。
 
 IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用户名>` 重置；未传 `--password` 时由 CLI 的安全输入接口读取。命令先验证 migration 兼容性，再更新密码、设置首次改密并撤销该账号全部 Session。
 

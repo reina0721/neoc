@@ -6,26 +6,26 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	navigationhandler "github.com/rin721/go-scaffold-template/internal/module/navigation/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/navigation/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
 
+// MutationGuard 保留 Navigation 所属的 Origin/Session/CSRF mutation 语义。
 type MutationGuard interface{ ValidateMutation(*http.Request) error }
 
-// MutationGuard 保留 Navigation 所属的 Origin/Session/CSRF mutation 语义。
 type navigationEmptyInput struct{}
 type navigationUpdateInput struct {
 	ID        string `path:"id" minLength:"1"`
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      navigationhandler.UpdateMenuRequest
+	Body      httpcontract.UpdateMenuRequest
 }
-type navigationListOutput struct{ Body navigationhandler.MenuList }
-type navigationRevisionOutput struct{ Body navigationhandler.Revision }
+type navigationListOutput struct{ Body httpcontract.MenuList }
+type navigationRevisionOutput struct{ Body httpcontract.Revision }
 
 // Register 注册 Navigation 的全部 typed HTTP operation。
-func Register(api huma.API, operations navigationhandler.Operations, guard MutationGuard) {
+func Register(api huma.API, operations httpcontract.Operations, guard MutationGuard) {
 	list := humabinding.Define(huma.Operation{OperationID: "navigation.menus.list", Method: http.MethodGet, Path: "/api/v1/navigation/menus", Tags: []string{"Navigation"}}, humabinding.Definition{Security: humabinding.SecurityWebUISession, Policy: humabinding.PolicyProtected, Scope: "navigation:menu:read", Action: "navigation.menu.list"})
 	huma.Register(api, list, func(ctx context.Context, _ *navigationEmptyInput) (*navigationListOutput, error) {
 		value, err := operations.ListMenus(ctx)
@@ -45,7 +45,7 @@ func Register(api huma.API, operations navigationhandler.Operations, guard Mutat
 	})
 }
 
-func HumaRegistration(operations navigationhandler.Operations, guard MutationGuard) humabinding.Registration {
+func HumaRegistration(operations httpcontract.Operations, guard MutationGuard) humabinding.Registration {
 	return func(api huma.API) { Register(api, operations, guard) }
 }
 
@@ -62,4 +62,9 @@ func mutationMiddleware(guard MutationGuard) func(huma.Context, func(huma.Contex
 		}
 		next(ctx)
 	}
+}
+
+// Registration 返回仅供静态目录使用的协议声明。
+func Registration() humabinding.Registration {
+	return HumaRegistration(nil, nil)
 }

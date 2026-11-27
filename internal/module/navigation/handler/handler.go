@@ -6,15 +6,12 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/rin721/go-scaffold-template/internal/module/navigation/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/module/navigation/model"
 	"github.com/rin721/go-scaffold-template/internal/module/navigation/service"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
 
-type Operations interface {
-	ListMenus(context.Context) (MenuList, error)
-	UpdateMenu(context.Context, UpdateMenuRequest) (Revision, error)
-}
 type Handler struct{ service *service.Service }
 
 func New(navigationService *service.Service) (*Handler, error) {
@@ -23,23 +20,23 @@ func New(navigationService *service.Service) (*Handler, error) {
 	}
 	return &Handler{service: navigationService}, nil
 }
-func (handler *Handler) ListMenus(ctx context.Context) (MenuList, error) {
+func (handler *Handler) ListMenus(ctx context.Context) (httpcontract.MenuList, error) {
 	menus, snapshot, err := handler.service.MenuSnapshot(ctx)
 	if err != nil {
-		return MenuList{}, present(err)
+		return httpcontract.MenuList{}, present(err)
 	}
-	items := make([]Menu, len(menus))
+	items := make([]httpcontract.Menu, len(menus))
 	for index, item := range menus {
-		items[index] = Menu{ID: item.ID, ModuleID: item.ModuleID, RouteID: item.RouteID, TitleMessageID: item.TitleMessageID, IconID: item.IconID, DefaultParentID: item.DefaultParentID, DefaultOrder: int(item.DefaultOrder), Enabled: item.Enabled, ParentID: item.ParentID, Order: int(item.Order), Version: item.Version, Overridden: item.Overridden, ParentOverridden: item.ParentOverridden, OrderOverridden: item.OrderOverridden}
+		items[index] = httpcontract.Menu{ID: item.ID, ModuleID: item.ModuleID, RouteID: item.RouteID, TitleMessageID: item.TitleMessageID, IconID: item.IconID, DefaultParentID: item.DefaultParentID, DefaultOrder: int(item.DefaultOrder), Enabled: item.Enabled, ParentID: item.ParentID, Order: int(item.Order), Version: item.Version, Overridden: item.Overridden, ParentOverridden: item.ParentOverridden, OrderOverridden: item.OrderOverridden}
 	}
-	return MenuList{Items: items, CatalogRevision: snapshot.CatalogRevision, NavigationRevision: snapshot.NavigationRevision}, nil
+	return httpcontract.MenuList{Items: items, CatalogRevision: snapshot.CatalogRevision, NavigationRevision: snapshot.NavigationRevision}, nil
 }
-func (handler *Handler) UpdateMenu(ctx context.Context, request UpdateMenuRequest) (Revision, error) {
+func (handler *Handler) UpdateMenu(ctx context.Context, request httpcontract.UpdateMenuRequest) (httpcontract.Revision, error) {
 	snapshot, err := handler.service.Update(ctx, service.UpdateCommand{NavigationID: request.ID, Enabled: request.Enabled, ParentOverride: request.ParentOverride, OrderOverride: request.OrderOverride, Version: request.Version})
 	if err != nil {
-		return Revision{}, present(err)
+		return httpcontract.Revision{}, present(err)
 	}
-	return Revision{CatalogRevision: snapshot.CatalogRevision, NavigationRevision: snapshot.NavigationRevision}, nil
+	return httpcontract.Revision{CatalogRevision: snapshot.CatalogRevision, NavigationRevision: snapshot.NavigationRevision}, nil
 }
 func present(err error) error {
 	status, code := http.StatusInternalServerError, "navigation_internal_error"
@@ -54,4 +51,4 @@ func present(err error) error {
 	return &httpx.StatusError{StatusCode: status, Code: code, Message: code, Err: err}
 }
 
-var _ Operations = (*Handler)(nil)
+var _ httpcontract.Operations = (*Handler)(nil)

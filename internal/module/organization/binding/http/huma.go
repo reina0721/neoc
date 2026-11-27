@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	organizationhandler "github.com/rin721/go-scaffold-template/internal/module/organization/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/organization/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
@@ -31,52 +31,52 @@ type organizationPathInput struct {
 type createDepartmentInput struct {
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      organizationhandler.CreateDepartmentRequest
+	Body      httpcontract.CreateDepartmentRequest
 }
 type updateDepartmentInput struct {
 	ID        string `path:"id" minLength:"1" maxLength:"36"`
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      organizationhandler.UpdateDepartmentRequest
+	Body      httpcontract.UpdateDepartmentRequest
 }
 type createPositionInput struct {
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      organizationhandler.CreatePositionRequest
+	Body      httpcontract.CreatePositionRequest
 }
 type updatePositionInput struct {
 	ID        string `path:"id" minLength:"1" maxLength:"36"`
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      organizationhandler.UpdatePositionRequest
+	Body      httpcontract.UpdatePositionRequest
 }
 type replaceAssignmentInput struct {
 	ID        string `path:"id" minLength:"1" maxLength:"36"`
 	Origin    string `header:"Origin" required:"true"`
 	CSRFToken string `header:"X-CSRF-Token" required:"true"`
-	Body      organizationhandler.ReplaceAssignmentRequest
+	Body      httpcontract.ReplaceAssignmentRequest
 }
 type departmentOutput struct {
-	Body organizationhandler.Department
+	Body httpcontract.Department
 }
 type departmentListOutput struct {
-	Body organizationhandler.DepartmentList
+	Body httpcontract.DepartmentList
 }
 type departmentTreeOutput struct {
-	Body []organizationhandler.DepartmentNode
+	Body []httpcontract.DepartmentNode
 }
-type positionOutput struct{ Body organizationhandler.Position }
+type positionOutput struct{ Body httpcontract.Position }
 type positionListOutput struct {
-	Body organizationhandler.PositionList
+	Body httpcontract.PositionList
 }
 type assignmentOutput struct {
-	Body organizationhandler.Assignment
+	Body httpcontract.Assignment
 }
 
 // Register 注册 Organization 的全部 typed HTTP operation。
 // 069/076：Operation 统一使用 WebUI Session（webuiSession）认证 profile，
 // mutation operation 额外经 MutationGuard 校验 Origin/Session/CSRF。
-func Register(api huma.API, operations organizationhandler.Operations, guard MutationGuard) {
+func Register(api huma.API, operations httpcontract.Operations, guard MutationGuard) {
 	huma.Register(api, organizationOperation("organization.departments.list", http.MethodGet, "/api/v1/organization/departments", "organization:department:read", "organization.department.list", http.StatusOK), func(ctx context.Context, input *organizationListInput) (*departmentListOutput, error) {
 		value, err := operations.ListDepartments(ctx, humaListParams(input))
 		if err != nil {
@@ -85,7 +85,7 @@ func Register(api huma.API, operations organizationhandler.Operations, guard Mut
 		return &departmentListOutput{Body: value}, nil
 	})
 	huma.Register(api, organizationOperation("organization.departments.tree", http.MethodGet, "/api/v1/organization/departments/tree", "organization:department:read", "organization.department.tree", http.StatusOK), func(ctx context.Context, input *organizationTreeInput) (*departmentTreeOutput, error) {
-		value, err := operations.DepartmentTree(ctx, organizationhandler.TreeParams{ActiveOnly: input.ActiveOnly.Pointer()})
+		value, err := operations.DepartmentTree(ctx, httpcontract.TreeParams{ActiveOnly: input.ActiveOnly.Pointer()})
 		if err != nil {
 			return nil, protocolError(ctx, err)
 		}
@@ -145,11 +145,11 @@ func Register(api huma.API, operations organizationhandler.Operations, guard Mut
 	})
 }
 
-func HumaRegistration(operations organizationhandler.Operations, guard MutationGuard) humabinding.Registration {
+func HumaRegistration(operations httpcontract.Operations, guard MutationGuard) humabinding.Registration {
 	return func(api huma.API) { Register(api, operations, guard) }
 }
-func humaListParams(input *organizationListInput) organizationhandler.ListParams {
-	return organizationhandler.ListParams{Offset: input.Offset.Pointer(), Limit: input.Limit.Pointer(), ActiveOnly: input.ActiveOnly.Pointer(), Query: input.Query.Pointer()}
+func humaListParams(input *organizationListInput) httpcontract.ListParams {
+	return httpcontract.ListParams{Offset: input.Offset.Pointer(), Limit: input.Limit.Pointer(), ActiveOnly: input.ActiveOnly.Pointer(), Query: input.Query.Pointer()}
 }
 func protocolError(ctx context.Context, err error) error {
 	return httpx.NewProtocolProblemError(ctx, err)
@@ -177,4 +177,9 @@ func mutationMiddleware(guard MutationGuard) func(huma.Context, func(huma.Contex
 		}
 		next(ctx)
 	}
+}
+
+// Registration 返回仅供静态目录使用的协议声明。
+func Registration() humabinding.Registration {
+	return HumaRegistration(nil, nil)
 }

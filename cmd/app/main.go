@@ -10,12 +10,12 @@ import (
 	"strings"
 	"syscall"
 
-	applicationcomposition "github.com/rin721/go-scaffold-template/internal/composition"
+	"github.com/rin721/go-scaffold-template/internal/console"
 )
 
 const (
 	applicationName        = "go-scaffold-template"
-	applicationDescription = "Go 后端服务与 CLI 工具基础设施脚手架"
+	applicationDescription = "基于 Go 工程底座的 Console 后端与 CLI"
 	environmentPrefix      = "APP_"
 )
 
@@ -43,18 +43,18 @@ func runMain(stdin io.Reader, stdout, stderr io.Writer, args []string) int {
 }
 
 func generateWebUIRegistry(stdout, stderr io.Writer, check bool) int {
-	if err := applicationcomposition.WriteWebUIRegistryFromCurrentDirectory(check); err != nil {
+	if err := console.WriteWebUIRegistryFromCurrentDirectory(check); err != nil {
 		_, _ = fmt.Fprintf(stderr, "webui registry: %v\n", err)
-		return applicationcomposition.ExitError
+		return console.ExitError
 	}
-	if err := applicationcomposition.WriteWebUIOpenAPISpecFromCurrentDirectory(check); err != nil {
+	if err := console.WriteWebUIOpenAPISpecFromCurrentDirectory(check); err != nil {
 		_, _ = fmt.Fprintf(stderr, "webui contract snapshot: %v\n", err)
-		return applicationcomposition.ExitError
+		return console.ExitError
 	}
 	if check {
 		_, _ = fmt.Fprintln(stdout, "webui registry and contract snapshot are current")
 	}
-	return applicationcomposition.ExitSuccess
+	return console.ExitSuccess
 }
 
 // runWebUIBuild 执行托管前构建脚本（配置缺失时使用默认 node 脚本），
@@ -62,12 +62,12 @@ func generateWebUIRegistry(stdout, stderr io.Writer, check bool) int {
 func runWebUIBuild(stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := applicationcomposition.RunWebUIBuild(ctx, applicationcomposition.DefaultConfigPath, environmentPrefix, io.MultiWriter(stdout, stderr)); err != nil {
+	if err := console.RunWebUIBuild(ctx, console.DefaultConfigPath, environmentPrefix, io.MultiWriter(stdout, stderr)); err != nil {
 		_, _ = fmt.Fprintf(stderr, "webui build: %v\n", err)
-		return applicationcomposition.ExitError
+		return console.ExitError
 	}
 	_, _ = fmt.Fprintln(stdout, "webui build completed")
-	return applicationcomposition.ExitSuccess
+	return console.ExitSuccess
 }
 
 // process 保存应用入口拥有的固定装配参数和标准流。
@@ -83,7 +83,7 @@ type process struct {
 
 func newProcess(stdin io.Reader, stdout, stderr io.Writer) process {
 	return process{
-		configPath:        applicationcomposition.DefaultConfigPath,
+		configPath:        console.DefaultConfigPath,
 		environmentPrefix: environmentPrefix,
 		stdin:             stdin,
 		stdout:            stdout,
@@ -99,21 +99,21 @@ func (p process) run(ctx context.Context, args []string) error {
 	if ctx == nil {
 		return fmt.Errorf("application context is nil")
 	}
-	return applicationcomposition.Run(ctx, applicationcomposition.EntryConfig{
+	return console.Run(ctx, console.EntryConfig{
 		Name: applicationName, Description: applicationDescription,
 		ConfigPath: p.configPath, EnvironmentPrefix: p.environmentPrefix,
 		Stdin: p.stdin, Stdout: p.stdout, Stderr: p.stderr,
-		Build: applicationcomposition.BuildInfo{Version: buildVersion, Commit: buildCommit, BuildTime: buildTime, GoVersion: runtime.Version(), Dirty: strings.EqualFold(buildDirty, "true")},
+		Build: console.BuildInfo{Version: buildVersion, Commit: buildCommit, BuildTime: buildTime, GoVersion: runtime.Version(), Dirty: strings.EqualFold(buildDirty, "true")},
 	}, args)
 }
 
 func execute(ctx context.Context, process process, args []string) int {
 	err := process.run(ctx, args)
 	if err == nil {
-		return applicationcomposition.ExitSuccess
+		return console.ExitSuccess
 	}
 	if _, writeErr := fmt.Fprintf(process.stderr, "%s: %v\n", applicationName, err); writeErr != nil {
-		return applicationcomposition.ExitError
+		return console.ExitError
 	}
-	return applicationcomposition.ExitCode(err)
+	return console.ExitCode(err)
 }

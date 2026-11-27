@@ -14,7 +14,7 @@ Invoke-RestMethod http://127.0.0.1:9090/readyz
 
 ## 2. 检查 Admin WebUI 宿主
 
-WebUI 有模式 B（默认，Go 服务托管 `http://127.0.0.1:8080`）与模式 A（Vite `https://127.0.0.1:5173`）两种启动路径，见[全栈 WebUI 启动（两种模式）](../../README.md#全栈-webui-启动（两种模式）)：
+WebUI 有模式 B（默认，Go 服务托管 `http://127.0.0.1:8080`）与模式 A（Vite `https://127.0.0.1:5173`）两种启动路径，见[Console 的 WebUI 托管](../../README.md#console-的-webui-托管)：
 
 1. 按所选模式启动 Go 服务（和模式 A 的 Vite）。
 2. 打开 `http://127.0.0.1:8080`（模式 B）或 `https://127.0.0.1:5173`（模式 A）。

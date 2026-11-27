@@ -117,7 +117,8 @@ internal/module/<capability>/
 ├── service/        # 用例与调用方拥有的窄 port
 ├── adapter/        # 仅模块专属第三方实现；不得向外泄漏技术类型
 ├── repo/           # 持久化 Adapter；仅在真实需要时建立
-├── handler/        # 模块顶层 HTTP handler：Operations/Handler、DTO 映射、错误呈现、请求窄端口
+├── httpcontract/   # 纯协议 DTO 与窄操作接口
+├── handler/        # HTTP 操作实现、DTO 映射、错误呈现、请求窄端口
 ├── middleware/     # 模块拥有的 HTTP 横切策略
 ├── binding/
 │   ├── config/     # 模块配置 owner
@@ -130,11 +131,10 @@ internal/module/<capability>/
 Todo 是当前完整示例，但只复制依赖方向和验证方法，不复制业务字段或无关入口：
 
 ```text
-model <- service <- repo
-   ↑         ↑
- handler  module.go <- internal/composition
-   ↑
- binding/http   （Huma registration + typed binding）
+model <- service <- handler <- module.go <- internal/console
+service <- repo <- module.go
+httpcontract <- handler
+httpcontract <- binding/http <- internal/console/catalog
 ```
 
 开发顺序：
@@ -143,9 +143,9 @@ model <- service <- repo
 2. Service 定义用例和自己需要的 Repository、跨模块、Clock、ID 等窄 port。
 3. 先用 fake port、固定时间和固定 ID 验证成功、冲突、依赖失败、取消与超时。
 4. 实现实际需要的数据库、缓存、远程协议或其他 Adapter，并验证第三方错误转换、exported 类型、配置和资源边界；模块 `repo` 可在 `pkg/database` 的租约 callback 内直接使用 GORM concrete record，但不得把 GORM 类型带入 Service、Model、port 或 composition。只有跨业务复用与进程统一选择两项均有证据时才走完整底层 Capability 路径。
-5. 实现真实验收需要的 HTTP、CLI 或后台入口；HTTP 语义适配落在模块顶层 `handler/`（实现 `Operations`、DTO、错误呈现与 `ActorAccess`），`binding/http` 拥有 Huma typed input/output、operation metadata 与无资源 registration；handler 不创建 Router、不加载 OpenAPI、不 import `binding/**`、`internal/transport/**` 或 Huma；不同入口复用同一 Service，不互相回环。
+5. 根据用例实现 HTTP、CLI 或后台入口。普通 HTTP 模块在 `httpcontract` 定义操作接口与协议 DTO，由 `handler` 实现操作并负责映射、错误呈现和主体访问。`binding/http` 拥有 Huma typed input/output、operation metadata 与无资源 registration。不同入口直接复用同一 Service。
 6. `module.go` 只做无 I/O、无 goroutine、无资源探测的局部装配，并返回窄 Handler/Service 与完成品 contribution。
-7. `internal/composition` 显式选择模块、适配最小 Capability、连接跨模块 port、聚合模块基础契约与运行期 handler、合并 contribution 并建立 Host；`internal/tools/contract-gen` 从模块契约生成 `api/openapi.yaml` 与 operation inventory，`internal/transport/http` 只把完整契约绑定一次路由与校验。
+7. `internal/console` 显式选择模块、适配最小 Capability、连接跨模块 port、聚合模块基础契约与运行期 handler、合并 contribution 并建立 Host；`internal/tools/contract-gen` 从模块契约生成 `api/openapi.yaml` 与 operation inventory，`internal/transport/http` 只把完整契约绑定一次路由与校验。
 
 HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registration → composition 显式聚合 → transport 统一安装 operation metadata、Problem、OperationGate 与 chi route → application Router → Server`。registration 必须能在没有数据库、缓存、网络客户端或业务 Service 的 build mode 下构造 OpenAPI；运行期依赖只允许被 handler closure 捕获。`none`、`bearerAuth`、`webuiSession` 只描述认证 profile，Bearer header、Cookie、Origin 与 CSRF 细节由 Auth 来源或具体模块拥有，transport 不按 URL 前缀猜测。新增模块不得复制 Router、OpenAPI、operation 表或另建协议 DSL。
 
@@ -155,27 +155,27 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 | Binding / 契约 | 声明位置 | 接入方式 | 维护位置 |
 | --- | --- | --- | --- |
-| HTTP binding | 模块顶层 `handler/`（Operations/DTO/ActorAccess/错误呈现）+ `binding/http`（Huma typed input/output 与 registration） | 在应用装配处选择 registration，生成器从同一产品选择取得声明；`internal/transport/http` 绑定 | `internal/module/<name>/handler` 与 `binding/http` |
+| HTTP binding | `httpcontract`（操作接口与 DTO），`handler`（实现与映射），`binding/http`（Huma 声明） | 产品目录为生成器提供静态 registration，运行时用同一声明绑定处理器 | `internal/module/<name>` |
 | config binding | `binding/config` | composition 连接模块 Config | `internal/module/<name>/binding/config` |
 | cli binding | `binding/cli` | cmd（command）装配 | `internal/module/<name>/binding/cli` |
 | migration binding | `binding/migration` 的独立 Set/版本表/checksum | composition 显式注册到 application Migration Catalog | `internal/module/<name>/binding/migration` |
 | permission binding | `binding/permission` 的精确 Key/owner/description message ID | composition 显式聚合 Permission Catalog，并校验 operation/WebUI 引用 | `internal/module/<name>/binding/permission` |
 | i18n binding | `binding/i18n`（模块自有语言资源 + 窄契约，如 `MessageFiles()`/`fs.FS`/catalog） | composition 显式聚合进 Non-Essential I18n 装配，再按模块注入 `pkg/i18n.Translator` | `internal/module/<name>/binding/i18n` 与模块内语言资源 |
 | middleware | `middleware/`（横切策略） | composition 挂载 | `internal/module/<name>/middleware` |
-| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区，085） | `internal/composition` 唯一 WebUI 模块列表选中；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/module/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
+| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区，085） | `internal/console` 唯一 WebUI 模块列表选中；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/module/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
 | schedule binding | `module.go` 构造 `pkg/schedule.Binding` | `module.Contribution.Schedules`，由 application composition 统一聚合 | 模块 Service 与 `module.go` |
 | message binding | 模块 `binding/message` 或 `module.go` 构造 `pkg/messaging` Contract/Producer/Consumer Binding | `module.Contribution.Messages`，由 application composition 聚合 Catalog、解析 Route 并注入窄 Publisher | 模块 wire contract、payload Adapter、Service Handler 与 `module.go` |
 
 **新增业务模块必须接入的基础契约**：
 
-- 暴露 HTTP operation 时提供模块的 `handler/` 和 `binding/http`。应用从已选接线取得无资源 registration，供蓝图与生成器使用。运行工厂将同一 registration 绑定到当代 handler。生成器直接消费 `composition.HTTPRegistrations()`。
+- 暴露 HTTP operation 时，纯协议包应能独立于 Service、仓储和运行处理器导入。普通模块使用 `httpcontract` 和 `binding/http`。Auth 与 IAM 在 `binding/http/contract` 管理其协议声明和类型。蓝图与生成器从 `internal/console/catalog` 读取同一产品选择，运行工厂用同一声明绑定当代处理器。
 - 064 实例：`auth.audit.list`（审计只读查询）、`iam.sessions.list/revoke`（会话集中管理）均按本节接入——Auth/IAM 各自扩展 `binding/http`、`binding/permission` 与 migration（Auth 新增 `auth_schema_migrations`），沿用 `webuiSession`/protected policy 与精确权限键；审计的持久化 Sink 由 Auth 模块内部装配（composition 只注入数据库租约，不 import 模块 adapter）。
 - 065 实例（业务操作审计）：IAM/Organization/Navigation 在写操作完成边界经**模块自有窄 `OperationAuditWriter` port** 记录低敏操作审计；模块不 import Auth 实现，composition 是唯一连接点（把 Auth `OperationAuditWriter` 适配为各模块 port）。成功与最终失败都记录，审计写与业务事务解耦（失败低敏上报但不回滚业务结果）。
 - 066 实例（实体生命周期与乐观并发）：IAM 账号资料更新/归档、角色资料更新/归档复用既有 `iam:account:write`/`iam:role:write` 与 optimistic version 协议——展示字段更新（改名）不触发授权 revision、归档走完整授权发布链路；Organization 分配改造为 `expectedVersion` 全量替换（冲突 409）。业务实体「状态/归档/改名」等生命周期操作与本模块业务规则同层实现，不开绕 Catalog 权限键或第二套授权。
 - 若 operation 使用权限：模块贡献当前真实精确权限定义；禁止通配符、未知引用、预留未来模块 key，Catalog 也不承担角色关系。授权执行由 IAM 的 Casbin evaluator（`internal/module/iam/adapter/casbin`）承担：模块只定义 `binding/permission` 的 Key，管理员经 IAM 动态分配把这些 Key 授予业务角色，Auth 通过 `DecisionPoint` 逐 operation 判断；业务模块不得自建第二套授权判断或直接读取 IAM 角色关系。
 - 若拥有数据库 schema：每个模块使用自己的版本表和 source，显式注册到 Migration Catalog；执行顺序按 ModuleID 确定，不建立跨 set 事务或扫描目录自动注册。
 - 若有用户可见翻译：必须提供 i18n binding（自有语言资源 + `binding/i18n`），经 composition/kernel 聚合后通过注入的 `pkg/i18n.Translator` 消费；不得绕过注入直接读 `pkg/i18n` 默认配置。
-- `module.go` 只做纯内存装配并返回窄 Handler/Service 与 contribution；`internal/composition` 是唯一跨模块连接点。
+- `module.go` 只做纯内存装配并返回窄 Handler/Service 与 contribution；`internal/console` 是唯一跨模块连接点。
 - 配置边界：`pkg/*` 只提供通用能力和基础默认；`kernel/app/*` 负责应用层默认与装配，不隐式依赖 `pkg/*.DefaultConfig()`。
 - 若声明定时任务：业务逻辑留在模块 Service，`module.go` 只构造不可变 Binding；触发、并发、协调、Execution、Tracing、健康与 Generation 切换均由统一底层能力负责。
 - 若声明消息生产/消费：payload 编解码与业务 Handler 留在模块，`module.go` 只构造不可变 Contract/Binding；Provider、confirm、ack/retry/DLX、Execution、Tracing、健康与 Consumer 代际均由统一消息能力负责。
@@ -245,7 +245,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 ### 8.1 消息系统
 
-当前消息能力采用 `pkg/messaging -> internal/kernel/app/messaging -> internal/composition` 单轨：模块声明 Contract、
+当前消息能力采用 `pkg/messaging -> internal/kernel/app/messaging -> internal/console` 单轨：模块声明 Contract、
 Producer/Consumer Binding 与 Handler；composition 显式聚合并选择命名 Provider；Messaging Component 拥有连接、
 confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provider 为 RabbitMQ 4.3，公共语义是 Broker confirm
 与 at-least-once，不承诺 Outbox/Inbox、事务发布或 exactly-once。
@@ -285,7 +285,7 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 i18n 是业务模块的正式 binding 契约：业务模块按统一方式提供自身的 i18n 语言资源与 `binding/i18n`，而不是仅由底层 `kernel/app/i18n` 统一处理。业务模块统一通过注入的 `pkg/i18n.Translator` 消费翻译，不自行创建 Translator，不直接读取或依赖 `pkg/i18n` 的默认配置。
 
 - **i18n binding 声明位置**：`internal/module/<name>/binding/i18n`（例如 `catalog.go`），暴露模块自有语言资源（如 `MessageFiles() []string`、`MessagesFS() fs.FS` 或静态 catalog），并在该目录下提供模块语言内容（如 `locales/messages.<lang>.yaml`，相对模块目录）。
-- **接入方式**：`internal/composition` 显式聚合各业务模块的 i18n binding 语言资源到 Kernel I18n App（`internal/kernel/app/i18n`）或组装进 `i18n.messageFiles`，再按模块注入 `pkg/i18n.Translator`（如 Todo 的 `HTTPDependencies.Translator`）。Handler 只在呈现边界调用 `Translate`/`MustTranslate`。不引入动态注册/Service Locator，聚合由 composition 显式完成。
+- **接入方式**：`internal/console` 显式聚合各业务模块的 i18n binding 语言资源到 Kernel I18n App（`internal/kernel/app/i18n`）或组装进 `i18n.messageFiles`，再按模块注入 `pkg/i18n.Translator`（如 Todo 的 `HTTPDependencies.Translator`）。Handler 只在呈现边界调用 `Translate`/`MustTranslate`。不引入动态注册/Service Locator，聚合由 composition 显式完成。
 - **统一路径**：全局 `./locales` 仍是默认语言目录与聚合源（由 `internal/kernel/app/i18n` 集中声明 `LocalesDir`）；业务模块自有的 `binding/i18n/locales/` 语言资源可被聚合进同一 Translator。语言文件按 `messages.<lang>.yaml|yml|json` 命名（lang 为 BCP 47，如 `zh-CN`、`en`）。
 - **维护位置**：新增或修改语言内容优先在业务模块自身的 i18n binding 语言资源中维护（`internal/module/<name>/binding/i18n/locales/messages.<lang>.yaml`），并在 `binding/i18n` 暴露、经 composition 聚合；全局 `./locales/messages.<lang>.yaml` 作为聚合/默认源。新增语言即新增对应消息文件并暴露。
 - **消息 ID 约定**：使用 `<domain>.<type>.<key>` 命名，例如 `todo.error.todo_not_found`；同一模块的消息 ID 前缀统一。

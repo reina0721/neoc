@@ -6,31 +6,33 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	todopermission "github.com/rin721/go-scaffold-template/internal/module/todo/binding/permission"
-	todohandler "github.com/rin721/go-scaffold-template/internal/module/todo/handler"
+	"github.com/rin721/go-scaffold-template/internal/module/todo/httpcontract"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
 
 type listTodosInput struct {
-	Status humabinding.Optional[todohandler.TodoStatus] `query:"status" enum:"pending,completed"`
-	Offset humabinding.Optional[int]                    `query:"offset" minimum:"0"`
-	Limit  humabinding.Optional[int]                    `query:"limit" minimum:"1"`
+	Status humabinding.Optional[httpcontract.TodoStatus] `query:"status" enum:"pending,completed"`
+	Offset humabinding.Optional[int]                     `query:"offset" minimum:"0"`
+	Limit  humabinding.Optional[int]                     `query:"limit" minimum:"1"`
 }
-type createTodoInput struct{ Body todohandler.CreateTodoRequest }
+type createTodoInput struct {
+	Body httpcontract.CreateTodoRequest
+}
 type todoPathInput struct {
 	ID string `path:"id" minLength:"1" maxLength:"36"`
 }
-type todoOutput struct{ Body todohandler.Todo }
-type listTodosOutput struct{ Body todohandler.TodoList }
+type todoOutput struct{ Body httpcontract.Todo }
+type listTodosOutput struct{ Body httpcontract.TodoList }
 
 // Register 注册 Todo 的全部 typed HTTP operation。
-func Register(api huma.API, operations todohandler.Operations) {
+func Register(api huma.API, operations httpcontract.Operations) {
 	huma.Register(api, todoJSONOperation("createTodo", http.MethodPost, "/api/v1/todos", todopermission.Write, "todo.create", http.StatusCreated), func(ctx context.Context, input *createTodoInput) (*todoOutput, error) {
 		result, err := operations.CreateTodo(ctx, input.Body)
 		return todoResult(ctx, result, err)
 	})
 	huma.Register(api, todoOperation("listTodos", http.MethodGet, "/api/v1/todos", todopermission.Read, "todo.list", http.StatusOK), func(ctx context.Context, input *listTodosInput) (*listTodosOutput, error) {
-		result, err := operations.ListTodos(ctx, todohandler.ListTodosParams{Status: input.Status.Pointer(), Offset: input.Offset.Pointer(), Limit: input.Limit.Pointer()})
+		result, err := operations.ListTodos(ctx, httpcontract.ListTodosParams{Status: input.Status.Pointer(), Offset: input.Offset.Pointer(), Limit: input.Limit.Pointer()})
 		if err != nil {
 			return nil, httpx.NewProtocolProblemError(ctx, err)
 		}
@@ -46,7 +48,7 @@ func Register(api huma.API, operations todohandler.Operations) {
 	})
 }
 
-func HumaRegistration(operations todohandler.Operations) humabinding.Registration {
+func HumaRegistration(operations httpcontract.Operations) humabinding.Registration {
 	return func(api huma.API) { Register(api, operations) }
 }
 
@@ -56,9 +58,14 @@ func todoOperation(id, method, path, scope, action string, status int) huma.Oper
 func todoJSONOperation(id, method, path, scope, action string, status int) huma.Operation {
 	return humabinding.JSONDefinition(huma.Operation{OperationID: id, Method: method, Path: path, Tags: []string{"Todo"}, DefaultStatus: status}, humabinding.Definition{Security: humabinding.SecurityBearer, Policy: humabinding.PolicyProtected, Scope: scope, Action: action})
 }
-func todoResult(ctx context.Context, result todohandler.Todo, err error) (*todoOutput, error) {
+func todoResult(ctx context.Context, result httpcontract.Todo, err error) (*todoOutput, error) {
 	if err != nil {
 		return nil, httpx.NewProtocolProblemError(ctx, err)
 	}
 	return &todoOutput{Body: result}, nil
+}
+
+// Registration 返回仅供静态目录使用的协议声明。
+func Registration() humabinding.Registration {
+	return HumaRegistration(nil)
 }

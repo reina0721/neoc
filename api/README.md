@@ -1,17 +1,17 @@
 # HTTP API 契约
 
-`api/openapi.yaml` 是公开 HTTP operation、路径、请求/响应 schema、security 与兼容性的产物，由项目自有生成器 **从各模块的代码优先（code-first）契约声明生成**。Go 代码是唯一权威；不再由 openapi.yaml 生成 Go 代码，也不再维护第二份手写路由/DTO 清单。生成器默认从 `.scaffold/layout.json` 读取 OpenAPI 与 operation inventory 输出路径；只有临时外部消费才通过显式 flags 覆盖。
+`api/openapi.yaml` 是公开 HTTP operation、路径、请求/响应 schema、security 与兼容性的产物，由项目生成器从各模块的代码优先（code-first）契约声明生成。生成器从 `.scaffold/layout.json` 读取默认输出路径，只含 Go 源码的副本也能执行默认命令。独立比对产物时可运行 `internal/tools/contract-gen`，并通过 `-output-openapi` 和 `-output-inventory` 将结果写到临时目录。
 
 ## 权威与生成
 
-1. 每个业务模块分层声明自己的 HTTP 契约与 handler：普通业务模块由顶层 `internal/module/<name>/handler` 实现窄 `Operations`、DTO 映射、错误呈现与主体访问；`internal/module/<name>/binding/http` 拥有 Huma typed input/output 与无资源 registration。registration 是 schema、route、security 和 policy metadata 的唯一代码 authority。IAM 的 Cookie、Origin 与 CSRF 仍属于其 Session 协议边界，不进入 Service，也不由宿主按 URL 特判。
+1. 普通业务模块在 `httpcontract` 定义窄操作接口和协议 DTO，`handler` 实现操作并负责映射、错误呈现与主体访问。`binding/http` 拥有 Huma typed input/output 与无资源 registration。Auth 与 IAM 将对应的纯协议声明放在 `binding/http/contract`。同一 registration 声明 schema、route、security 与 policy metadata，IAM 的 Cookie、Origin 和 CSRF 由其 Session 协议边界处理。
 2. 在仓库根目录执行：
 
    ```powershell
    go generate ./...
    ```
 
-   这会运行 `internal/tools/contract-gen`，由 `composition.HTTPRegistrations()` 提供默认产品选中的静态声明，生成以下产物：
+   这会运行 `internal/tools/contract-gen`，由 `internal/console/catalog` 的 `HTTPRegistrations(SelectedFeatures())` 提供默认产品选中的静态声明，生成以下产物：
 
    - `api/openapi.yaml` —— 公开契约产物；
    - `internal/transport/http/api/operation_inventory.gen.go` —— operation identity 与 policy inventory。
@@ -30,5 +30,5 @@
 - `none`、`bearerAuth`、`webuiSession` 是有限 security profile。OpenAPI 只声明 scheme，operation gate 从 composition 注入的 Auth 来源认证一次并写入 Principal；transport 不硬编码 URL 前缀、Cookie、Origin 或 CSRF。
 - 受保护 operation 的精确 scope 必须存在于 Permission Catalog；菜单隐藏不替代服务端授权。
 
-- 普通业务模块顶层 handler 使用模块自有 DTO（`internal/module/<name>/handler/dto.go`），不依赖全局生成包、不 import `binding/**` 或 `internal/transport/**`。需要直接拥有 Cookie/Header 协议状态的身份边界可以在模块 `binding/http` 内集中实现，但不得把该例外扩散到其他模块或下沉到 Service。
+- 普通业务模块顶层 handler 使用模块自有 `httpcontract` 中的操作接口与协议 DTO，不依赖全局生成包、不 import `binding/**` 或 `internal/transport/**`。需要直接拥有 Cookie/Header 协议状态的身份边界可以在模块 `binding/http` 内集中实现，但不得把该例外扩散到其他模块或下沉到 Service。
 - Huma 核心 typed API 只允许出现在模块 `binding/http` 与 transport 接入边界；Router adapter 只由 `internal/transport/http/humabinding` 拥有，Service、Model 与顶层 handler 不导入 Huma。Huma 的传递依赖不会成为项目业务契约。

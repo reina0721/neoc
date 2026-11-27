@@ -18,7 +18,7 @@ type Hub struct {
 // NewHub 创建空的进程级调度准入点。
 func NewHub() *Hub { return &Hub{} }
 
-// Commit 先关闭 Hub 自己持有的旧候选准入，再开放新候选，保证同进程同 Task ID 跨代不重叠。
+// Commit 在切换旧代前先校验候选并持有其租约，避免因候选失败撤销当前调度。
 func (h *Hub) Commit(ctx context.Context, candidate Access) error {
 	if ctx == nil {
 		return fmt.Errorf("schedule hub commit context is nil")
@@ -28,12 +28,20 @@ func (h *Hub) Commit(ctx context.Context, candidate Access) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.current != nil {
-		if err := h.current.Deactivate(ctx); err != nil {
-			return fmt.Errorf("deactivate previous scheduler: %w", err)
-		}
+	if h.current == candidate {
+		return nil
 	}
-	if err := candidate.Activate(ctx); err != nil {
+	if err := candidate.Activate(ctx, func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if h.current != nil {
+			if err := h.current.Deactivate(ctx); err != nil {
+				return fmt.Errorf("deactivate previous scheduler: %w", err)
+			}
+		}
+		return nil
+	}); err != nil {
 		return fmt.Errorf("activate candidate scheduler: %w", err)
 	}
 	h.current = candidate

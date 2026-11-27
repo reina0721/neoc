@@ -71,7 +71,7 @@ Logger 的 API、配置和资源所有权见 [`pkg/logger`](../../pkg/logger/REA
 
 - 生命周期：`application`、`owner`、`phase`、`attempt`、`generation`；
 - 资源：`built_resources`、`reused_resources`；
-- listener：`bound_address`、`management_bound_address`；
+- Console 在 Info 事件 `application HTTP admission committed` 记录 `generation`、`bound_address` 和 `management_bound_address`。通用换代事件仅报告代际与资源。
 - reload：`changed_sections`、`previous_generation`、`current_generation`；
 - HTTP：`method`、`operation`、`request_id`、`trace_id`、`duration`、`status`、`status_class`、`error_code`；
 - 失败：`error_type`、`cause_type`。

@@ -9,7 +9,7 @@
 1. [构建与容器](build-and-container.md)：本地构建、跨平台构建、容器验证和 CI 证据边界。
 2. [数据库迁移与回滚](migration-and-rollback.md)：迁移状态、前滚、回滚、dirty 处理和生产约束。
 3. [本地候选与正式发布](release.md)：本地候选、发布约束、Release 证据和不允许冒充的门禁。
-4. [复制为独立项目](copying.md)：模板复制后的身份、配置、Git 历史和验证要求。
+4. [派生 Console 产品](copying.md)说明源码派生后的身份、配置和验证要求。
 5. [安全响应](security.md)：凭据、漏洞、安全修复和低敏交付边界。
 6. [定时任务运维](scheduled-tasks.md)：调度配置、执行权、健康、恢复观察和多实例边界。
 7. [消息系统运维](messaging.md)：Provider 配置、RabbitMQ topology、恢复、DLX 和真实协议门禁。

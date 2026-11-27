@@ -9,7 +9,7 @@
 当前已有 [IAM](iam/README.md)、[Organization](organization/README.md)、[Navigation](navigation/README.md)、[Auth](auth/README.md)、[Ops](ops/README.md)、[Migration](migration/README.md)、[Settings](settings/README.md)、[OpenAPI](openapi/README.md) 与 [Todo](todo/README.md) 模块。IAM 拥有本地身份、凭据、Session、Core RBAC、口令/会话治理（077）、机器访问令牌（078/080：权限知情创建 + 状态机 + IAM 独立管理页）与 MFA/TOTP（078）及安全告警事件接驳（079），Organization 拥有部门、岗位与账号组织关系，Navigation 拥有已注册菜单的运行策略，Auth 拥有通用认证/授权/审计执行，Ops 拥有 management、探针和诊断用例，Migration 编排显式多 set status/up，Settings 与 OpenAPI 是 WebUI-only 模块（OpenAPI 为「API 文档 + 在线调试」的工作台式模块：单路由 /openapi，左资源树 + 顶部多标签 + 请求/响应上下分割，对齐 Apifox 核心骨架、系统组件呈现，075/009；访问门槛绑定 iam.session.read），Todo 拥有业务实体、对象授权 port 与 SQL migration set；composition 只连接完成品：
 
 ```text
-model <- service <- repo/binding <- module.go <- internal/composition
+model <- service <- repo/binding <- module.go <- internal/console
                     middleware ───────────────┘
 ```
 
@@ -21,9 +21,9 @@ model <- service <- repo/binding <- module.go <- internal/composition
 - `module.go` 只做纯内存局部装配。
 - 模块需要定时任务时只在 `module.go` 构造项目自有 `schedule.Binding` 并通过 `Contribution.Schedules` 输出；统一调度层负责触发和运行治理，详见[定时调度能力](../../docs/development/scheduled-task-capability.md)。
 - 模块需要消息生产或消费时只声明项目自有 Contract/Binding，并通过 `Contribution.Messages` 输出；payload 转换与业务 Handler 留在模块，Provider Client、ack/retry/DLX 和 Consumer lifecycle 由统一能力治理，详见[消息系统适配能力](../../docs/development/messaging-capability.md)。
-- `internal/composition` 是唯一可以同时知道 Kernel Capability 与应用模块的位置。
+- `internal/console` 是唯一可以同时知道 Kernel Capability 与应用模块的位置。
 
-HTTP 模块遵循固定的代码优先源头与分层：模块顶层 `handler/` 承载 HTTP 应用语义适配（`Operations`、DTO 与映射、错误呈现、`ActorAccess`），`binding/http` 拥有 Huma typed input/output 与无资源 registration；`internal/composition` 显式聚合 registration 与运行期依赖；`internal/transport/http` 统一安装 OpenAPI 校验、operation gate、项目 Problem 和 chi route。Huma 核心包仅允许进入 `binding/http`，Huma Router adapter 由 `internal/transport/http/humabinding` 隔离，`handler`、Service 与 Model 不感知框架。静态生成、policy、observability 与运行时路由消费同一 registration；新增模块不得复制 Router、route binding 或 method/path 表。
+HTTP 模块采用代码优先契约。普通业务模块在 `httpcontract` 声明窄操作接口与协议 DTO，`handler` 实现操作并负责数据映射、错误呈现和主体访问。`binding/http` 拥有 Huma typed input/output、operation metadata 和无资源 registration。Auth 与 IAM 将纯协议声明放在各自的 `binding/http/contract`，由同一模块的运行处理器实现。`internal/console/catalog` 根据产品选择提供静态注册，`internal/console` 绑定当代处理器，`internal/transport/http` 统一安装 Huma 校验、operation gate、项目 Problem 和 chi route。Huma Router adapter 由 `internal/transport/http/humabinding` 隔离。静态生成、policy、observability 与运行时路由共用该声明。
 
 各模块契约形态：**Todo** 是完整垂直切片参考。**IAM** 贡献本地账号、Session、RBAC 的 HTTP/WebUI/CLI/config/migration/permission 完成品。**Organization** 贡献组织目录 HTTP/WebUI/migration/permission，并通过自有 `AccountDirectory` port 读取账号可分配事实。**Navigation** 贡献菜单策略 HTTP/WebUI/migration/permission，通过自有 Catalog port 读取代码静态定义，不拥有 Route 或授权关系。**Ops** 的 management HTTP 是独立 management 监听，不参与公开 contract-gen。**Auth** 只提供横切认证来源、授权和审计。**Migration** 聚合各模块显式贡献的 Set Catalog，本身不拥有业务 SQL。新增业务模块按 [应用模块开发指南](../../docs/development/application-module-development.md) 只创建真实需要的 binding。
 

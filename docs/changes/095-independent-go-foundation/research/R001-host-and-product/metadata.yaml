@@ -1,0 +1,38 @@
+schema_version: 1
+id: R001
+title: 工程宿主与产品边界
+status: active
+question: Console 之外的工程如何只选择需要的公开能力？
+research_type: architecture
+topics: [composition, ownership, lifecycle]
+keywords: [Go, Kratos, Gitea, Caddy, Worker, OpenAPI, Generation]
+summary: 从产品装配中分离协议目录与传输状态，沿用进程宿主，以独立消费者验证边界。
+applicable_scenarios: [单 Go module, 编译期装配, 独立消费者]
+non_applicable_scenarios: [运行时插件, 跨版本升级承诺]
+evidence:
+  types: [source-code, tests, upstream-source]
+  snapshot: 6135c1e5
+  primary_sources:
+    - title: 产品装配、生成器和业务事务
+      locator: internal/composition, internal/kernel/generation.go, internal/tools/contract-gen, internal/module/organization
+      snapshot: 6135c1e5
+    - title: Kratos Gateway
+      locator: https://github.com/go-kratos/gateway/blob/a553bef5c1a8cc03ae3d114e5e578c51b8ac06a0/cmd/gateway/main.go
+      snapshot: a553bef5c1a8cc03ae3d114e5e578c51b8ac06a0
+    - title: Caddy 反向代理
+      locator: https://github.com/caddyserver/caddy/blob/v2.10.2/modules/caddyhttp/reverseproxy/reverseproxy.go
+      snapshot: v2.10.2
+    - title: Gitea 后端开发规范
+      locator: https://docs.gitea.com/1.26/contributing/guidelines-backend/
+      snapshot: '1.26'
+researched_at: '2026-11-27'
+verified_at: '2026-11-27'
+validity:
+  mode: snapshot
+  refresh_triggers: [产品选择或租约责任改变, 引入独立发布]
+relations:
+  extends: []
+  related: [094/R001]
+  supersedes: []
+  superseded_by: []
+report: report.md

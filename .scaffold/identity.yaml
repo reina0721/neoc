@@ -1,10 +1,11 @@
 schema_version: 1
-ownership: copy-owned
+# 以下迁移清单适用于独立派生 Console 产品的团队。
+ownership: console-source-fork
 source:
   repository: github.com/rin721/go-scaffold-template
   module: github.com/rin721/go-scaffold-template
   application_name: go-scaffold-template
-  application_description: Go 后端服务与 CLI 工具基础设施脚手架
+  application_description: 基于 Go 工程底座的 Console 后端与 CLI
   binary_name: go-scaffold-template
   environment_prefix: APP_
   config_filename: config.yaml
@@ -13,6 +14,7 @@ required_identity_changes:
     owners:
       - go.mod
       - cmd/**/*.go
+      - components/**/*.go
       - internal/**/*.go
       - pkg/**/*.go
   - id: application

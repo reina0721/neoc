@@ -226,6 +226,6 @@ func (g *Gateway) Find(ctx context.Context, id string, out any) error {
 
 `Server.Stop(ctx)` 只执行 `http.Server.Shutdown` 并等待 Serve 完成，不会在超时后暗中强关连接。进程 owner 只有在 graceful 失败且预算仍允许时，才通过 `Server.ForceStop(ctx)` 显式调用 `Close`；forced 会作为有损结果上报。当前 Server 不治理 hijacked/WebSocket 连接，出现真实升级协议时必须增加独立 owner。
 
-长期 Service 使用 `ListenerHub` 独占物理 TCP listener。每个不可变 Application Generation 创建自己的 `Server` 和虚拟 listener route；候选先通过 `StartWithListener` 进入 Serve-ready，commit 再把新连接 dispatch 到新 route。旧 route 的 pending connection 先交付旧 Server，然后 `Shutdown` 排空 active connection/request。`ListenerHub` 是 composition owner 的基础设施，不应进入业务模块或作为运行时查询入口。
+长期 Service 使用 [components/httpserver](../../components/httpserver/listener_hub.go) 的 `ListenerHub` 独占物理 TCP listener。每个不可变 Application Generation 创建自己的 `Server` 和虚拟 listener route；候选先通过 `StartWithListener` 进入 Serve-ready，commit 再把新连接 dispatch 到新 route。旧 route 的 pending connection 先交付旧 Server，然后 `Shutdown` 排空 active connection/request。`ListenerHub` 是 composition owner 的基础设施，不应进入业务模块或作为运行时查询入口。
 
 基础 Client 不实现通用重试或熔断；Server 的 OpenAPI、安全和观测能力由各自现行文档说明。新增出站韧性必须在明确下游 failure domain 后单独设计，并继续保持业务侧只依赖项目契约。
