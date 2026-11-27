@@ -1,7 +1,0 @@
-.env
-.nuxt/
-.output/
-node_modules/
-dist/
-coverage/
-*.tsbuildinfo
