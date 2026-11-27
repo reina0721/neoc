@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"github.com/reina0721/neoc/internal/console/wiring"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -10,8 +9,10 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	"github.com/reina0721/neoc/internal/console/modules"
+	"github.com/reina0721/neoc/internal/console/wiring"
 	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
@@ -26,9 +27,10 @@ func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testin
 		Scope: "contract-probe:read", Action: "contractProbe.read",
 	}
 	factory.blueprint.httpDefinitions = append(factory.blueprint.httpDefinitions, declared)
+	addTestExtension(t, factory, assembly.Module{ID: "contract-probe", DefaultEnabled: true})
 	drift := false
-	factory.runtimeExtensions = func(deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := wiring.RuntimeExtensions(deps)
+	factory.runtimeExtensions = func(selection assembly.Selection, deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
+		selected, err := wiring.RuntimeExtensions(selection, deps)
 		if err != nil {
 			return nil, err
 		}
@@ -81,4 +83,13 @@ func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testin
 	if recovered, err := coordinator.Reload(t.Context()); err != nil || !recovered.Applied {
 		t.Fatalf("重新提交符合契约的候选 = %#v, %v", recovered, err)
 	}
+}
+
+func addTestExtension(t *testing.T, factory *applicationGenerationFactory, declaration assembly.Module) {
+	t.Helper()
+	catalog, err := assembly.NewCatalog(append(factory.blueprint.extensions.Modules(), declaration))
+	if err != nil {
+		t.Fatal(err)
+	}
+	factory.blueprint.extensions = catalog
 }

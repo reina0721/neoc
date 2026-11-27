@@ -814,16 +814,8 @@ func writeVersionFile(t *testing.T, path, version string) {
 func writeWatchRecoveryFile(t *testing.T, path, version, other string) {
 	t.Helper()
 	content := []byte("service:\n  version: " + version + "\nother:\n  value: " + other + "\n")
-	temporary := path + ".next"
-	if err := os.WriteFile(temporary, content, 0o600); err != nil {
+	// 测试关注重载拒绝与恢复；重命名保存由 config 的监听测试覆盖。
+	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatalf("write recovery config %s/%s: %v", version, other, err)
-	}
-	if err := os.Rename(temporary, path); err != nil {
-		if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			t.Fatalf("remove previous recovery config: %v", removeErr)
-		}
-		if retryErr := os.Rename(temporary, path); retryErr != nil {
-			t.Fatalf("publish recovery config %s/%s: %v", version, other, retryErr)
-		}
 	}
 }

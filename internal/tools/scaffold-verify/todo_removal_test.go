@@ -301,6 +301,9 @@ func launchApp(t *testing.T, directory string, environment []string, application
 	defer timeout.Stop()
 	retry := time.NewTicker(25 * time.Millisecond)
 	defer retry.Stop()
+	probe := &http.Client{Transport: &http.Transport{}, Timeout: time.Second}
+	defer probe.CloseIdleConnections()
+	var addresses listenerAddresses
 	for {
 		select {
 		case <-finished:
@@ -308,8 +311,26 @@ func launchApp(t *testing.T, directory string, environment []string, application
 		case <-timeout.C:
 			t.Fatalf("等待服务 ready 超时\n%s", readTestFile(t, logFile.Name()))
 		case <-retry.C:
+			if addresses.Management != "" && addresses.Business != "" {
+				// 日志提供监听地址，真正的就绪状态由管理探针报告。
+				response, err := probe.Get("http://" + addresses.Management + "/readyz")
+				if err != nil {
+					continue
+				}
+				_, readErr := io.Copy(io.Discard, response.Body)
+				if err := errors.Join(readErr, response.Body.Close()); err != nil {
+					t.Fatal(err)
+				}
+				switch response.StatusCode {
+				case http.StatusOK:
+					return addresses
+				case http.StatusServiceUnavailable:
+					continue
+				default:
+					t.Fatalf("就绪探针返回意外状态 %d", response.StatusCode)
+				}
+			}
 			scanner := bufio.NewScanner(bytes.NewReader(readTestFile(t, logFile.Name())))
-			var addresses listenerAddresses
 			for scanner.Scan() {
 				var event listenerAddresses
 				if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
@@ -317,9 +338,6 @@ func launchApp(t *testing.T, directory string, environment []string, application
 				}
 				if event.Message == "application HTTP admission committed" {
 					addresses = event
-				}
-				if event.Message == "application ready" && addresses.Business != "" && addresses.Management != "" {
-					return addresses
 				}
 			}
 			if err := scanner.Err(); err != nil {

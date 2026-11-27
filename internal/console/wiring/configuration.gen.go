@@ -3,21 +3,39 @@
 package wiring
 
 import (
-	auth_config "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
-	iam_config "github.com/reina0721/neoc/internal/console/modules/iam/binding/config"
-	migration_config "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
-	ops_config "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
-	todo_config "github.com/reina0721/neoc/internal/console/modules/todo/binding/config"
+	auth_configuration "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
+	iam_configuration "github.com/reina0721/neoc/internal/console/modules/iam/binding/config"
+	migration_configuration "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
+	ops_configuration "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
+	todo_configuration "github.com/reina0721/neoc/internal/console/modules/todo/binding/config"
 	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
-// ConfigurationBindings 返回各模块声明的配置节和默认值。
+// ConfigurationBindings 返回所有已编译模块的配置契约，即使部署时停用。
 func ConfigurationBindings(developmentGrants []string) []config.Binding {
-	return []config.Binding{
-		auth_config.Binding(developmentGrants...),
-		iam_config.Binding(),
-		migration_config.Binding(),
-		todo_config.Binding(),
-		ops_config.Binding(),
+	return configurationBindings(ConfigurationInputs{DevelopmentGrants: developmentGrants})
+}
+func configurationBindings(host ConfigurationInputs) []config.Binding {
+	var bindings []config.Binding
+	{
+		bound := iam_configuration.Binding()
+		bindings = append(bindings, bound)
 	}
+	{
+		bound := auth_configuration.Binding(host.DevelopmentGrants...)
+		bindings = append(bindings, bound)
+	}
+	{
+		bound := migration_configuration.Binding()
+		bindings = append(bindings, bound)
+	}
+	{
+		bound := ops_configuration.Binding()
+		bindings = append(bindings, bound)
+	}
+	{
+		bound := todo_configuration.Binding()
+		bindings = append(bindings, bound)
+	}
+	return bindings
 }

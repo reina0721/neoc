@@ -60,7 +60,7 @@ definition, err := app.ManagedConfigured(
 )
 ```
 
-- `decodeAndValidate` 只解码并校验，不打开资源。
+- `decodeAndValidate` 只解码并校验，不打开资源。配置源的 `Binding` 提供同一套校验和默认值，供未启动组件的配置校验和 `config init` 使用。
 - `build` 接收 Context、typed 配置和 typed 依赖，返回 Kernel 私有实例。
 - `newAccess` 把 `app.Lease[I]` 收窄为组件自己的 Access；不得泄漏 `I` 的关闭权。
 - `WithStart`、`WithReady` 与 `WithTerminalFinalizer` 全部可选，只声明真实行为；不拥有终结动作的值不注册空函数。terminal finalizer 在 admission 关闭并排空后每个实例代际至多执行一次，失败会缓存错误并保留 owner/reference，不承诺 retry 或 force。
@@ -110,8 +110,8 @@ dependencies, err := app.DependencySet(func(values app.Values) (Dependencies, er
 
 1. `pkg/<name>`：定义项目能力接口、薄封装、错误和所有权。
 2. `internal/kernel/app/<name>`：定义稳定 ID 和一个或多个可选择 Definition；明确替换既有 target 时定义 Replacement。
-3. `internal/kernel/composition/<name>.go`：选择当前实现并使用 `app.Add` 或显式 `app.Replace`。
-4. `composition.Compose`：在正确顺序调用该 compose 函数；普通组件把 `Added.Output` 放入 `Capabilities`，Replacement 复用 target 输出。
+3. 在 `internal/kernel/composition` 选择构造声明。Database、Cache、I18n、Storage、Execution 集中在 `resources.go`。
+4. 在需要该资源的作用域使用 `app.Add` 或显式 `app.Replace`。普通组件通过 `Added.Output` 提供能力，Replacement 复用 target 输出。
 5. 组件、Plan、composition 与文档测试。
 
 验收时逐项确认：

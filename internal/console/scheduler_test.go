@@ -3,7 +3,6 @@ package console
 import (
 	"context"
 	"errors"
-	"github.com/reina0721/neoc/internal/console/wiring"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,8 +12,10 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	redisserver "github.com/alicebob/miniredis/v2/server"
 	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	"github.com/reina0721/neoc/internal/console/modules"
+	"github.com/reina0721/neoc/internal/console/wiring"
 	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
 	"github.com/reina0721/neoc/pkg/cache"
 	"github.com/reina0721/neoc/pkg/schedule"
@@ -65,6 +66,7 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	coordinator, factory := newGenerationTestCoordinator(t, configPath)
 
 	const taskID = "reports.rollup"
+	addTestExtension(t, factory, assembly.Module{ID: "reports", DefaultEnabled: true, ScheduleTasks: []string{taskID}})
 	trigger, err := schedule.FixedDelay(25*time.Millisecond, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -86,8 +88,8 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	factory.runtimeExtensions = func(deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := wiring.RuntimeExtensions(deps)
+	factory.runtimeExtensions = func(selection assembly.Selection, deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
+		selected, err := wiring.RuntimeExtensions(selection, deps)
 		if err != nil {
 			return nil, err
 		}

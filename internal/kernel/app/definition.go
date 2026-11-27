@@ -56,10 +56,9 @@ func ManagedConfigured[C, D, I, O any](
 	}
 	return newManagedDefinition(
 		id,
-		source.path,
+		pointerBinding(source.Binding(id)),
 		source.decode,
 		nil,
-		source.defaults,
 		dependencies,
 		build,
 		exposure,
@@ -101,7 +100,7 @@ func ManagedConfiguredReplacement[C, T, I any](
 	}
 	definition := ReplacementDefinition[T]{
 		id:            id,
-		configuration: pointerBinding(source.binding(id)),
+		configuration: pointerBinding(source.Binding(id)),
 	}
 	definition.instantiate = func(plan *Plan, _ int, target T) (RuntimeComponent, error) {
 		if isNil(target) {
@@ -138,10 +137,9 @@ func ManagedFixed[C, D, I, O any](
 ) (Definition[O], error) {
 	return newManagedDefinition(
 		id,
-		"",
+		nil,
 		nil,
 		func() (C, error) { return configuration, nil },
-		nil,
 		dependencies,
 		build,
 		exposure,
@@ -152,10 +150,9 @@ func ManagedFixed[C, D, I, O any](
 
 func newManagedDefinition[C, D, I, O any](
 	id ID,
-	path string,
+	configuration *config.Binding,
 	decode Decoder[C],
 	fixed func() (C, error),
-	defaults config.DefaultContract,
 	dependencies Dependencies[D],
 	build Builder[C, D, I],
 	exposure Exposure[I, O],
@@ -183,19 +180,10 @@ func newManagedDefinition[C, D, I, O any](
 			return Definition[O]{}, fmt.Errorf("component %s option %d: %w", id, index, err)
 		}
 	}
-	definition := Definition[O]{
-		id: id,
-	}
-	if decode != nil {
-		definition.configuration = &config.Binding{
-			CapabilityID: string(id),
-			ConfigPath:   path,
-			Contract:     defaults,
-			Validate: func(snapshot config.Snapshot) error {
-				_, err := decode(snapshot)
-				return err
-			},
-		}
+	definition := Definition[O]{id: id, configuration: configuration}
+	var configPath string
+	if configuration != nil {
+		configPath = configuration.ConfigPath
 	}
 	definition.instantiate = func(plan *Plan, index int) (O, RuntimeComponent, error) {
 		var zero O
@@ -212,7 +200,7 @@ func newManagedDefinition[C, D, I, O any](
 		}
 		component := &managedComponent[C, D, I]{
 			componentID: id,
-			configPath:  path,
+			configPath:  configPath,
 			policy:      reload,
 			decode:      decode,
 			fixed:       fixed,

@@ -2,11 +2,13 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/reina0721/neoc/components/httpserver"
 	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/kernel"
 	"github.com/reina0721/neoc/internal/kernel/config"
 )
@@ -43,6 +45,17 @@ func newConsoleGenerationCoordinator(loader *config.Loader, bindings []config.Bi
 			return snapshot, err
 		},
 		Digest: config.Snapshot.Digest, Provenance: config.Snapshot.Provenance,
+		RejectionReason: func(err error) string {
+			var selection *assembly.SelectionError
+			if errors.As(err, &selection) {
+				return selection.Error()
+			}
+			var section *config.SectionValidationError
+			if errors.As(err, &section) {
+				return fmt.Sprintf("invalid configuration in section %q", section.Path)
+			}
+			return ""
+		},
 		ChangedSections: func(previous, candidate config.Snapshot) ([]string, error) {
 			return changedConfigSections(previous, candidate, bindings)
 		},
@@ -61,6 +74,7 @@ type consoleGenerationDiagnostics struct {
 	RetiringAddress        string
 	RetiringConnections    int64
 	RetiringRequests       int64
+	EnabledExtensions      []assembly.ID
 }
 
 func (c *consoleGenerationCoordinator) Diagnostics() consoleGenerationDiagnostics {
@@ -68,6 +82,7 @@ func (c *consoleGenerationCoordinator) Diagnostics() consoleGenerationDiagnostic
 	result := consoleGenerationDiagnostics{Diagnostics: diagnostics}
 	current, retiring := c.factory.diagnosticGenerations(diagnostics.CurrentGeneration, diagnostics.RetiringGeneration)
 	if current != nil {
+		result.EnabledExtensions = current.selected.IDs()
 		result.Snapshot = current.route.Snapshot()
 		result.ManagementBoundAddress = current.managementRoute.Snapshot().BoundAddress
 	}
@@ -92,47 +107,14 @@ func (c *consoleGenerationCoordinator) Watch(ctx context.Context, onReloadError 
 	if len(paths) == 0 {
 		return fmt.Errorf("application generation has no file config source")
 	}
-	changes := make(chan struct{}, 1)
-	notify := func() {
-		select {
-		case changes <- struct{}{}:
-		default:
-		}
-	}
-	watchCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	watchDone := make(chan error, 1)
-	go func() {
-		watchDone <- config.WatchFiles(watchCtx, paths, c.debounce, config.WatchCallbacks{
-			OnReady: func() {
-				notify()
-				if ready != nil {
-					close(ready)
-					ready = nil
-				}
-			},
-			OnChange: notify,
-		})
-	}()
-	for {
-		select {
-		case <-ctx.Done():
-			cancel()
-			return <-watchDone
-		case err := <-watchDone:
-			if ctx.Err() != nil {
-				return nil
-			}
-			if err == nil {
-				return fmt.Errorf("application generation watcher stopped unexpectedly")
-			}
+	return config.WatchReload(ctx, paths, c.debounce, config.ReloadWatchCallbacks{
+		Ready: ready,
+		Reload: func(ctx context.Context) error {
+			_, err := c.Reload(ctx)
 			return err
-		case <-changes:
-			if _, err := c.Reload(ctx); err != nil && ctx.Err() == nil {
-				onReloadError(err)
-			}
-		}
-	}
+		},
+		OnReloadError: onReloadError,
+	})
 }
 
 func changedConfigSections(previous, candidate config.Snapshot, bindings []config.Binding) ([]string, error) {

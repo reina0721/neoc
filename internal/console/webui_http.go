@@ -12,7 +12,7 @@ import (
 )
 
 // newWebUIManifestHandler 把 Auth policy 接到纯 WebUI Catalog，不让 Catalog 反向依赖业务模块。
-func newWebUIManifestHandler(catalog webuicontract.Catalog, policyProvider func(context.Context) (webuicontract.NavigationPolicySnapshot, error), authorizer operationAuthorizer, availabilityLookup func(string) webuicontract.Availability) (http.Handler, error) {
+func newWebUIManifestHandler(catalog webuicontract.Catalog, enabled func(string) bool, policyProvider func(context.Context) (webuicontract.NavigationPolicySnapshot, error), authorizer operationAuthorizer, availabilityLookup func(string) webuicontract.Availability) (http.Handler, error) {
 	if policyProvider == nil {
 		return nil, fmt.Errorf("webui navigation policy provider is nil")
 	}
@@ -22,7 +22,7 @@ func newWebUIManifestHandler(catalog webuicontract.Catalog, policyProvider func(
 			http.Error(writer, "webui manifest unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		manifest, err := catalog.ManifestForWithNavigation(policy, func(operation string) webuicontract.Access {
+		manifest, err := catalog.ManifestForSelection(policy, enabled, func(operation string) webuicontract.Access {
 			if operation == "" {
 				return webuicontract.AccessAllowed
 			}

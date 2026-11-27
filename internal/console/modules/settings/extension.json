@@ -1,6 +1,10 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "defaultEnabled": true,
   "id": "settings",
+  "dependsOn": [
+    "iam"
+  ],
   "facets": {
     "webui": true
   }

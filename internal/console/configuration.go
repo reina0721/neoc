@@ -11,6 +11,7 @@ import (
 // Bootstrap、Service 与 one-shot CLI 必须调用本函数，避免各入口复制集合后发生漂移。
 func (blueprint *applicationBlueprint) configurationBindings() []config.Binding {
 	return append(wiring.ConfigurationBindings(blueprint.developmentGrants),
+		blueprint.extensions.Configuration(),
 		composed.ObservabilityConfiguration(),
 		composed.AlertingConfiguration(),
 		webuihost.Binding(),

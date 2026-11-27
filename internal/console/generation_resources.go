@@ -12,7 +12,6 @@ import (
 	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
 	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
-	i18napp "github.com/reina0721/neoc/internal/kernel/app/i18n"
 	loggerapp "github.com/reina0721/neoc/internal/kernel/app/logger"
 	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
 	"github.com/reina0721/neoc/internal/kernel/config"
@@ -140,6 +139,37 @@ type immutableComponent[T any] struct {
 	output      T
 }
 
+// acquireConfiguredResource 只按声明自己的配置节复用资源。
+// 此入口用于依赖在工厂生命周期内固定的定义，避免跨代复用时捕获旧代对象。
+func acquireConfiguredResource[T any](
+	ctx context.Context,
+	generation *applicationGeneration,
+	pool *resourcePool[T],
+	definition app.Definition[T],
+) (*resourceHandle[T], error) {
+	binding, configured := app.Configuration(definition)
+	if !configured {
+		return nil, fmt.Errorf("pooled component %s has no configuration binding", pool.name)
+	}
+	digest, err := generation.snapshot.SectionDigest(binding.ConfigPath)
+	if err != nil {
+		return nil, fmt.Errorf("digest component %s configuration: %w", binding.CapabilityID, err)
+	}
+	handle, reused, err := pool.acquire(ctx, digest, func(ctx context.Context) (T, func(context.Context) error, error) {
+		component, err := startConfiguredComponent(ctx, generation.snapshot, generation.factory.logging, definition, binding)
+		if err != nil {
+			var zero T
+			return zero, nil, err
+		}
+		return component.output, component.close, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	generation.recordResource(binding.CapabilityID, reused)
+	return handle, nil
+}
+
 func startImmutableComponent[T any](
 	ctx context.Context,
 	snapshot config.Snapshot,
@@ -150,35 +180,22 @@ func startImmutableComponent[T any](
 	if !configured {
 		return nil, fmt.Errorf("immutable component has no configuration binding")
 	}
+	return startConfiguredComponent(ctx, snapshot, logging, definition, binding)
+}
+
+func startConfiguredComponent[T any](
+	ctx context.Context,
+	snapshot config.Snapshot,
+	logging *kernellogging.Manager,
+	definition app.Definition[T],
+	binding config.Binding,
+) (*immutableComponent[T], error) {
 	isolated, err := isolateComponentSnapshot(ctx, snapshot, binding.ConfigPath)
 	if err != nil {
 		return nil, fmt.Errorf("isolate component %s configuration: %w", binding.CapabilityID, err)
 	}
 	loader := config.New(config.MapSource("application-generation", isolated.Data()))
-	runtime, err := kernel.New(loader, kernel.Options{Logging: logging})
-	if err != nil {
-		return nil, err
-	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		return nil, err
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		return nil, err
-	}
-	if err := runtime.Install(frozen); err != nil {
-		return nil, err
-	}
-	coordinator, err := kernel.NewCoordinator(runtime)
-	if err != nil {
-		return nil, err
-	}
-	if err := coordinator.Start(ctx); err != nil {
-		return nil, err
-	}
-	return &immutableComponent[T]{coordinator: coordinator, output: added.Output}, nil
+	return startComponent(ctx, loader, logging, definition)
 }
 
 func startFixedComponent[T any](
@@ -187,6 +204,15 @@ func startFixedComponent[T any](
 	definition app.Definition[T],
 ) (*immutableComponent[T], error) {
 	loader := config.New(config.MapSource("application-generation-fixed", map[string]any{}))
+	return startComponent(ctx, loader, logging, definition)
+}
+
+func startComponent[T any](
+	ctx context.Context,
+	loader *config.Loader,
+	logging *kernellogging.Manager,
+	definition app.Definition[T],
+) (*immutableComponent[T], error) {
 	runtime, err := kernel.New(loader, kernel.Options{Logging: logging})
 	if err != nil {
 		return nil, err
@@ -275,66 +301,6 @@ func startImmutableLogger(
 	return &immutableComponent[pkglogger.Logger]{coordinator: coordinator, output: local.Logger()}, nil
 }
 
-// startImmutableExecution 在 Application Generation 隔离装配 execution 内核组件。
-// execution 组件需要注入内置 Logger（kernellogging.Target），因此不能走无依赖的 startImmutableComponent，
-// 这里显式绑定 builtin logger target 到 execution Definition（镜像 startImmutableLogger 的装配方式）。
-func startImmutableExecution(
-	ctx context.Context,
-	snapshot config.Snapshot,
-	baseline *kernellogging.Manager,
-) (*immutableComponent[executionapp.Access], error) {
-	if baseline == nil {
-		return nil, fmt.Errorf("execution component logging manager is nil")
-	}
-	local, err := kernellogging.New(baseline.Logger())
-	if err != nil {
-		return nil, err
-	}
-	isolated, err := isolateComponentSnapshot(ctx, snapshot, executionConfigPath)
-	if err != nil {
-		return nil, fmt.Errorf("isolate execution component configuration: %w", err)
-	}
-	loader := config.New(config.MapSource("application-generation-execution", isolated.Data()))
-	runtime, err := kernel.New(loader, kernel.Options{Logging: local})
-	if err != nil {
-		return nil, err
-	}
-	plan := app.NewPlan()
-	builtin, err := app.Value[kernellogging.Target](kernel.BuiltinLoggerID, local)
-	if err != nil {
-		return nil, err
-	}
-	builtinAdded, err := app.Add(plan, builtin)
-	if err != nil {
-		return nil, err
-	}
-	definition, err := executionapp.Definition(app.InputOf(builtinAdded.Binding))
-	if err != nil {
-		return nil, err
-	}
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		return nil, err
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		return nil, err
-	}
-	if err := runtime.Install(frozen); err != nil {
-		return nil, err
-	}
-	coordinator, err := kernel.NewCoordinator(runtime)
-	if err != nil {
-		return nil, err
-	}
-	if err := coordinator.Start(ctx); err != nil {
-		return nil, err
-	}
-	return &immutableComponent[executionapp.Access]{coordinator: coordinator, output: added.Output}, nil
-}
-
-const executionConfigPath = "execution"
-
 // isolateComponentSnapshot 只保留目标 binding 所属的顶层配置对象。
 // 独立 immutable component 仍执行自己的严格未知字段校验，但不会把同一
 // Application Generation 中由其他 owner 管理的配置节误判为未知配置。
@@ -353,15 +319,6 @@ func isolateComponentSnapshot(ctx context.Context, snapshot config.Snapshot, pat
 	}
 	return config.New(config.MapSource("application-generation-section", values)).Load(ctx)
 }
-
-func databaseDefinition() (app.Definition[databaseapp.Access], error) {
-	return databaseapp.Definition()
-}
-func cacheDefinition() (app.Definition[cacheapp.Access], error) { return cacheapp.Definition() }
-func i18nDefinition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], error) {
-	return i18napp.Definition(catalog)
-}
-func storageDefinition() (app.Definition[storageapp.Access], error) { return storageapp.Definition() }
 
 func releaseGenerationResources(
 	ctx context.Context,

@@ -182,6 +182,61 @@ func TestWatchFilesPreservesAddAndCloseErrors(t *testing.T) {
 	}
 }
 
+func TestWatchReloadJoinsWatcherAndPreservesExitErrors(t *testing.T) {
+	closeFailure := errors.New("close failed")
+	watchFailure := errors.New("watch failed")
+	for _, test := range []struct {
+		name     string
+		closeErr error
+		watchErr error
+		want     error
+	}{
+		{name: "正常取消"},
+		{name: "关闭失败", closeErr: closeFailure, want: closeFailure},
+		{name: "监听异常", watchErr: watchFailure, want: watchFailure},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			backend := &fakeWatchBackend{
+				events:   make(chan fsnotify.Event),
+				errors:   make(chan error, 1),
+				closeErr: test.closeErr,
+			}
+			ready := make(chan struct{})
+			done := make(chan error, 1)
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			go func() {
+				done <- watchReload(ctx, []string{path}, time.Millisecond, ReloadWatchCallbacks{
+					Ready:         ready,
+					Reload:        func(context.Context) error { return nil },
+					OnReloadError: func(err error) { t.Errorf("重载不应失败：%v", err) },
+				}, func() (watchBackend, error) { return backend, nil })
+			}()
+			select {
+			case <-ready:
+			case err := <-done:
+				t.Fatalf("监听准备前结束：%v", err)
+			case <-time.After(time.Second):
+				t.Fatal("监听准备超时")
+			}
+			if test.watchErr != nil {
+				backend.errors <- test.watchErr
+			} else {
+				cancel()
+			}
+			select {
+			case err := <-done:
+				if !errors.Is(err, test.want) {
+					t.Fatalf("监听退出错误 = %v，期望 %v", err, test.want)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("等待监听完成超时")
+			}
+		})
+	}
+}
+
 type fakeWatchBackend struct {
 	events   chan fsnotify.Event
 	errors   chan error

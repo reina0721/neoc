@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,133 @@ import (
 
 	"github.com/reina0721/neoc/pkg/httpx"
 )
+
+func TestListenerHubRoutesKeepAliveRequestsAfterPublication(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	hub, err := NewListenerHub(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = hub.Stop(context.Background()) }()
+	const address = "127.0.0.1:0"
+	type connectionOwner struct{}
+	prepare := func(name string, serve http.HandlerFunc) *PreparedRoute {
+		t.Helper()
+		route, err := hub.Prepare(ctx, address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler, err := route.DispatchRequests(serve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := &http.Server{
+			Handler: handler, ReadHeaderTimeout: time.Second,
+			ConnContext: func(ctx context.Context, _ net.Conn) context.Context {
+				return context.WithValue(ctx, connectionOwner{}, name)
+			},
+		}
+		done := make(chan error, 1)
+		go func() { done <- server.Serve(route.Listener()) }()
+		t.Cleanup(func() {
+			if err := server.Close(); err != nil {
+				t.Error(err)
+			}
+			if err := <-done; !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
+				t.Errorf("Serve() error = %v", err)
+			}
+		})
+		return route
+	}
+	first := prepare("first", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "first")
+	})
+	if _, err := hub.Commit(first, nil); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", first.BoundAddress().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	deadline, _ := ctx.Deadline()
+	if err := conn.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	reader := bufio.NewReader(conn)
+	send := func() {
+		t.Helper()
+		if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		response, err := http.ReadResponse(reader, &http.Request{Method: http.MethodGet})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	send()
+	if body := read(); body != "first" {
+		t.Fatalf("initial body = %q", body)
+	}
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	second := prepare("second", func(w http.ResponseWriter, request *http.Request) {
+		close(entered)
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return
+		}
+		_, _ = fmt.Fprintf(w, "second on %s", request.Context().Value(connectionOwner{}))
+	})
+	rejected := errors.New("candidate rejected")
+	change := Handoff{Next: second, Previous: first}
+	if err := CommitTogether(func() error { return rejected }, change); !errors.Is(err, rejected) {
+		t.Fatalf("failed candidate commit = %v", err)
+	}
+	send()
+	if body := read(); body != "first" {
+		t.Fatalf("body after failed commit = %q", body)
+	}
+	if err := CommitTogether(nil, change); err != nil {
+		t.Fatal(err)
+	}
+	send()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("旧连接的后续请求未进入新代")
+	}
+	if first.Snapshot().ActiveRequests != 0 || second.Snapshot().ActiveRequests != 1 || second.ActiveConnections() != 0 {
+		t.Fatalf("old=%+v new=%+v", first.Snapshot(), second.Snapshot())
+	}
+	if err := hub.Retire(second); err != nil {
+		t.Fatal(err)
+	}
+	drainCtx, stopWait := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer stopWait()
+	if err := second.WaitRequests(drainCtx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("WaitRequests with a request entering through old transport = %v", err)
+	}
+	close(release)
+	if body := read(); body != "second on first" {
+		t.Fatalf("body after publication = %q", body)
+	}
+	if err := second.WaitRequests(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestListenerHubSwitchesSameAddressWithoutRebind(t *testing.T) {
 	hub, err := NewListenerHub(4)

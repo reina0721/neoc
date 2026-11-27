@@ -18,13 +18,13 @@ import (
 func NewRuntime(
 	snapshot config.Snapshot,
 	database repo.Access,
-	currentClock clock.Clock,
-	ids idgen.Generator,
-	execute execution.OperationExecutor,
+	clock clock.Clock,
+	idGenerator idgen.Generator,
+	execution execution.OperationExecutor,
 	translator i18n.Translator,
-	authorize extensionapi.AuthorizeAction,
+	authorizeAction extensionapi.AuthorizeAction,
 ) (extensionapi.Runtime, error) {
-	dependencies, err := newDependencies(snapshot, database, currentClock, ids, execute, authorize)
+	dependencies, err := newDependencies(snapshot, database, clock, idGenerator, execution, authorizeAction)
 	if err != nil {
 		return extensionapi.Runtime{}, err
 	}

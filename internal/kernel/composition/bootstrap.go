@@ -4,18 +4,12 @@ import (
 	"fmt"
 
 	"github.com/reina0721/neoc/internal/kernel/app"
-	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
-	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
-	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
-	i18napp "github.com/reina0721/neoc/internal/kernel/app/i18n"
 	loggerapp "github.com/reina0721/neoc/internal/kernel/app/logger"
 	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
 	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
-	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
 	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	pkgcli "github.com/reina0721/neoc/pkg/cli"
-	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
 )
 
 // Bootstrap 保存 one-shot 启动命令所需的最小装配结果。
@@ -71,51 +65,11 @@ func ConfigurationBindings(application ...config.Binding) ([]config.Binding, err
 	}
 	bindings = append(bindings, loggerBinding)
 
-	databaseDefinition, err := databaseapp.Definition()
+	bindings, err = appendResourceConfigurations(bindings)
 	if err != nil {
-		return nil, fmt.Errorf("define bootstrap database configuration: %w", err)
+		return nil, err
 	}
-	cacheDefinition, err := cacheapp.Definition()
-	if err != nil {
-		return nil, fmt.Errorf("define bootstrap cache configuration: %w", err)
-	}
-	i18nDefinition, err := i18napp.Definition(pkgi18n.Catalog{})
-	if err != nil {
-		return nil, fmt.Errorf("define bootstrap i18n configuration: %w", err)
-	}
-	storageDefinition, err := storageapp.Definition()
-	if err != nil {
-		return nil, fmt.Errorf("define bootstrap storage configuration: %w", err)
-	}
-	for _, binding := range []struct {
-		value config.Binding
-		ok    bool
-	}{
-		bindingOf(databaseDefinition),
-		bindingOf(cacheDefinition),
-		bindingOf(i18nDefinition),
-		bindingOf(storageDefinition),
-		{value: executionapp.Configuration(), ok: true},
-		{value: scheduleapp.Configuration(), ok: true},
-		{value: messagingapp.Configuration(), ok: true},
-	} {
-		if !binding.ok {
-			return nil, fmt.Errorf("bootstrap component configuration is missing")
-		}
-		bindings = append(bindings, binding.value)
-	}
-	bindings = append(bindings, HTTPConfiguration())
+	bindings = append(bindings, scheduleapp.Configuration(), messagingapp.Configuration(), HTTPConfiguration())
 	bindings = append(bindings, application...)
 	return bindings, nil
-}
-
-func bindingOf[O any](definition app.Definition[O]) struct {
-	value config.Binding
-	ok    bool
-} {
-	binding, ok := app.Configuration(definition)
-	return struct {
-		value config.Binding
-		ok    bool
-	}{value: binding, ok: ok}
 }

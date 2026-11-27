@@ -36,11 +36,26 @@ func generate(root string, layout projectlayout.Layout, check bool) error {
 	if err != nil {
 		return err
 	}
+	wiring, err := layout.RepositoryPath(root, layout.GeneratedArtifacts.ConsoleWiring)
+	if err != nil {
+		return fmt.Errorf("resolve typed Console wiring path: %w", err)
+	}
+	hostPorts, err := readHostPorts(filepath.Join(wiring, "runtime.go"))
+	if err != nil {
+		return err
+	}
+	if err := resolveFactories(modules, manifests, hostPorts); err != nil {
+		return err
+	}
+	stages, catalog, err := planStages(manifests, hostPorts)
+	if err != nil {
+		return err
+	}
 	module, err := readModulePath(root)
 	if err != nil {
 		return err
 	}
-	outputs, err := renderAll(module, layout, manifests)
+	outputs, err := renderAll(module, layout, manifests, stages, catalog)
 	if err != nil {
 		return err
 	}

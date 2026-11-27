@@ -176,8 +176,8 @@ Binding 策略冲突会在 Candidate Freeze 时失败。运行时只做 passive 
 - required Route 不可用时 messaging readiness 为 `fail`；只有 optional Route 不可用时为 `warn`。两者的发布失败都
   显式返回，optional 不代表丢消息降级。
 - Execution health 失败时暂停 Consumer admission，恢复后自动重开；健康变化竞态中的 delivery 使用不计数延后。
-- Candidate Freeze 和 Prepare 不消费消息。Commit 先撤销旧代 Consumer admission、排空后激活新代；候选激活失败会
-  尝试恢复旧代。旧代 Publisher 保持到其 HTTP 请求排空，之后才随 Generation 关闭。
+- 发布时先排空旧代消费者，再准备候选订阅。候选消息在发布闸门内等待。业务与管理监听和调度交接成功后，才允许候选处理消息。发布失败时取消候选订阅并尝试恢复旧代准入。
+- 旧代 Publisher 保持到 HTTP 请求排空，之后随 Generation 关闭。配置保留的路由若归属已关闭模块，当前代跳过该路由。
 - Provider connection、恢复循环、Consumer channel、handler 和监控 goroutine 均由 Messaging Component 拥有并等待；
   模块没有关闭权。
 

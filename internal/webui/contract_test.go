@@ -2,6 +2,7 @@ package webui
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -215,6 +216,60 @@ func TestDefaultNavigationPolicyMatchesStaticCatalogAndUsesDualRevisions(t *test
 	}
 	if strings.Contains(string(encoded), `"revision"`) || !strings.Contains(string(encoded), `"catalogRevision"`) || !strings.Contains(string(encoded), `"navigationRevision"`) {
 		t.Fatalf("dual revisions are not explicit: %s", encoded)
+	}
+}
+
+func TestManifestForSelectionRestoresModuleAndRetainsPolicyRevisions(t *testing.T) {
+	reports := testBinding("reports", true)
+	reports.Routes[0].ViewOperationID = "reports.view"
+	reports.HeaderActions = []HeaderAction{{
+		ZoneContributionBase: ZoneContributionBase{
+			ID: "reports.refresh", EntryID: "reports.page", TitleMessageID: "reports.refresh.title",
+			OperationID: "reports.refresh",
+		},
+		IconID: "menu",
+	}}
+	reports.ActionPermissions = []ActionPermission{{OperationID: "reports.export"}}
+	catalog, err := BuildCatalog(reports, testBinding("ops", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := "reports.page"
+	order := 17
+	policy, err := BuildNavigationPolicySnapshot(catalog,
+		NavigationPolicy{NavigationID: "reports.page", Enabled: true, OrderOverride: &order},
+		NavigationPolicy{NavigationID: "ops.page", Enabled: true, ParentOverride: &parent},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := func(reportsEnabled bool) Manifest {
+		t.Helper()
+		manifest, err := catalog.ManifestForSelection(
+			policy, func(module string) bool { return module != "reports" || reportsEnabled },
+			func(string) Access { return AccessAllowed },
+			func(string) Availability { return Availability{State: AvailabilityAvailable} },
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manifest.CatalogRevision != catalog.Revision || manifest.NavigationRevision != policy.Revision {
+			t.Fatalf("module selection changed persisted revisions: %#v", manifest)
+		}
+		return manifest
+	}
+	initial := project(true)
+	if len(initial.Routes) != 2 || len(initial.Menu) != 2 || len(initial.Zones) != 1 || len(initial.ActionPermissions) != 2 {
+		t.Fatalf("initial manifest = %#v", initial)
+	}
+	disabled := project(false)
+	if len(disabled.Routes) != 1 || disabled.Routes[0].ModuleID != "ops" ||
+		len(disabled.Menu) != 0 || len(disabled.Zones) != 0 || len(disabled.ActionPermissions) != 0 {
+		t.Fatalf("disabled manifest = %#v", disabled)
+	}
+	restored := project(true)
+	if !reflect.DeepEqual(initial, restored) {
+		t.Fatalf("restored manifest = %#v, want %#v", restored, initial)
 	}
 }
 

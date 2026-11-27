@@ -42,30 +42,32 @@ func (g *applicationGeneration) Commit(ctx context.Context, previous reload.Acti
 	}
 	// 消息准入可恢复。调度旧代撤销后不能重新激活，因此放在两个 HTTP 入口验证后的发布边界。
 	g.messagingPrevious = previousGeneration
-	if err := g.factory.messagingHub.Commit(ctx, g.messaging.output.Control); err != nil {
+	if err := g.factory.messagingHub.CommitWith(ctx, g.messaging.output.Control, func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := g.checkHTTPRunningLocked(); err != nil {
+			return err
+		}
+		if err := httpserver.CommitTogether(
+			func() error { return g.factory.scheduleHub.Commit(ctx, g.scheduler.output) },
+			httpserver.Handoff{Next: g.route, Previous: previousRoute},
+			httpserver.Handoff{Next: g.managementRoute, Previous: previousManagementRoute},
+		); err != nil {
+			return err
+		}
+		g.factory.logging.Replace(g.logger.value())
+		g.committed = true
+		g.current.Store(true)
+		if previousGeneration != nil {
+			previousGeneration.current.Store(false)
+		}
+		g.messagingPrevious = nil
+		g.factory.setCurrent(g, previousGeneration)
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if err := g.checkHTTPRunningLocked(); err != nil {
-		return nil, err
-	}
-	if err := httpserver.CommitTogether(
-		func() error { return g.factory.scheduleHub.Commit(ctx, g.scheduler.output) },
-		httpserver.Handoff{Next: g.route, Previous: previousRoute},
-		httpserver.Handoff{Next: g.managementRoute, Previous: previousManagementRoute},
-	); err != nil {
-		return nil, err
-	}
-	g.factory.logging.Replace(g.logger.value())
-	g.committed = true
-	g.current.Store(true)
-	if previousGeneration != nil {
-		previousGeneration.current.Store(false)
-	}
-	g.messagingPrevious = nil
-	g.factory.setCurrent(g, previousGeneration)
 	g.logger.value().Info("application HTTP admission committed",
 		logger.Any("generation", g.id),
 		logger.String("bound_address", g.route.Snapshot().BoundAddress),

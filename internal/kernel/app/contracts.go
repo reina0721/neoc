@@ -43,7 +43,8 @@ type ConfiguredSource[C any] struct {
 	defaults config.DefaultContract
 }
 
-func (s ConfiguredSource[C]) binding(id ID) config.Binding {
+// Binding 投影由 Configured 构造的配置源，不装配组件或运行其生命周期。
+func (s ConfiguredSource[C]) Binding(id ID) config.Binding {
 	return config.Binding{
 		CapabilityID: string(id),
 		ConfigPath:   s.path,

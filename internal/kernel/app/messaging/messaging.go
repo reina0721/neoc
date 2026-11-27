@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -35,6 +36,8 @@ type Dependencies struct {
 	ExecutionHealth func() (health.Result, error)
 	Telemetry       pkgobservability.Telemetry
 	Factories       []Factory
+	// InactiveRoutes 是由已停用模块声明的路由。配置仍由 provider 校验。
+	InactiveRoutes []string
 }
 
 // Output 分离业务可注入的 Publisher 与只供 composition 使用的 Control。
@@ -47,6 +50,8 @@ type Output struct {
 type Control interface {
 	Freeze(pkgmessaging.Catalog) error
 	OpenPublisher(context.Context) error
+	// PrepareConsumers 准备待发布订阅，返回仅在发布成功后调用的准入操作。
+	PrepareConsumers(context.Context) (func(), error)
 	Activate(context.Context) error
 	Deactivate(context.Context) error
 	Diagnostics(context.Context) (pkgmessaging.Diagnostics, error)
@@ -58,6 +63,7 @@ type control struct{ delegate app.Lease[*resource] }
 
 // Definition 构造由 Application Generation 持有的 Messaging Component 声明。
 func Definition(dependencies Dependencies) (app.Definition[Output], error) {
+	dependencies.InactiveRoutes = slices.Clone(dependencies.InactiveRoutes)
 	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return app.Definition[Output]{}, err
@@ -85,15 +91,22 @@ type resource struct {
 	admissionMu    sync.Mutex
 	executionReady atomic.Bool
 
-	mu              sync.RWMutex
-	frozen          bool
-	active          bool // Publisher admission；旧代 HTTP 排空期间保持开放。
-	consuming       bool
-	admitted        bool
-	admissionCancel context.CancelFunc
-	retired         bool
-	producers       map[pkgmessaging.ProducerID]producerRuntime
-	consumers       []*consumerRuntime
+	mu                 sync.RWMutex
+	frozen             bool
+	active             bool // Publisher admission；旧代 HTTP 排空期间保持开放。
+	consuming          bool
+	admitted           bool
+	providersNeedDrain bool
+	consumerAdmission  *consumerAdmission
+	admissionCancel    context.CancelFunc
+	retired            bool
+	producers          map[pkgmessaging.ProducerID]producerRuntime
+	consumers          []*consumerRuntime
+}
+
+type consumerAdmission struct {
+	ctx       context.Context
+	published chan struct{}
 }
 
 type producerRuntime struct {
@@ -198,6 +211,7 @@ func stop(ctx context.Context, current *resource) error {
 	current.mu.Lock()
 	current.active = false
 	current.consuming = false
+	current.consumerAdmission = nil
 	current.retired = true
 	for _, consumer := range current.consumers {
 		consumer.active.Store(false)
@@ -226,6 +240,16 @@ func (c *control) Freeze(catalog pkgmessaging.Catalog) error {
 
 func (c *control) Activate(ctx context.Context) error {
 	return c.delegate.Use(ctx, func(current *resource) error { return current.activate(ctx) })
+}
+
+func (c *control) PrepareConsumers(ctx context.Context) (func(), error) {
+	var publish func()
+	err := c.delegate.Use(ctx, func(current *resource) error {
+		var err error
+		publish, err = current.prepareConsumers(ctx)
+		return err
+	})
+	return publish, err
 }
 
 func (c *control) OpenPublisher(ctx context.Context) error {
@@ -339,12 +363,12 @@ func (r *resource) freeze(catalog pkgmessaging.Catalog) error {
 		consumer.lastError.Store("")
 		r.consumers = append(r.consumers, consumer)
 		byProvider[configured.Provider] = append(byProvider[configured.Provider], Consumer{
-			Binding: binding, Route: resolved.route, Handle: consumer.handle,
+			Binding: binding, Route: resolved.route, AwaitPublication: r.awaitConsumerPublication, Handle: consumer.handle,
 		})
 		usedRoutes[binding.Route()] = struct{}{}
 	}
 	for id := range r.config.Routes {
-		if _, exists := usedRoutes[pkgmessaging.RouteID(id)]; !exists {
+		if _, exists := usedRoutes[pkgmessaging.RouteID(id)]; !exists && !slices.Contains(r.dependencies.InactiveRoutes, id) {
 			return fmt.Errorf("messaging configured route %q has no module binding", id)
 		}
 	}
@@ -382,47 +406,95 @@ func (r *resource) resolveRoute(id pkgmessaging.RouteID) (resolvedRoute, error) 
 }
 
 func (r *resource) activate(ctx context.Context) error {
+	publish, err := r.prepareConsumers(ctx)
+	if err != nil {
+		return err
+	}
+	publish()
+	return nil
+}
+
+func (r *resource) prepareConsumers(ctx context.Context) (func(), error) {
 	if ctx == nil {
-		return app.ErrNilContext
+		return nil, app.ErrNilContext
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	r.mu.Lock()
 	if !r.frozen {
 		r.mu.Unlock()
-		return fmt.Errorf("messaging catalog is not frozen")
+		return nil, fmt.Errorf("messaging catalog is not frozen")
 	}
 	if r.retired {
 		r.mu.Unlock()
-		return pkgmessaging.ErrRetired
+		return nil, pkgmessaging.ErrRetired
 	}
 	if !r.active {
 		r.mu.Unlock()
-		return fmt.Errorf("messaging publisher admission is not open")
+		return nil, fmt.Errorf("messaging publisher admission is not open")
 	}
 	if r.consuming {
+		admission := r.consumerAdmission
 		r.mu.Unlock()
-		return nil
+		return func() { r.publishConsumers(admission) }, nil
 	}
 	r.consuming = true
 	monitorCtx, monitorCancel := context.WithCancel(r.ctx)
+	admission := &consumerAdmission{ctx: monitorCtx, published: make(chan struct{})}
+	r.consumerAdmission = admission
 	r.admissionCancel = monitorCancel
 	r.mu.Unlock()
 	if len(r.consumers) == 0 {
-		monitorCancel()
-		return nil
+		return func() { r.publishConsumers(admission) }, nil
 	}
 	ready := r.executionHealthy()
 	if ready {
-		if err := r.setConsumerAdmission(ctx, true); err != nil {
-			_ = r.deactivate(context.WithoutCancel(ctx))
-			return err
+		handoffCtx, cancel := context.WithTimeout(ctx, r.config.HandoffTimeout)
+		defer cancel()
+		if err := r.setConsumerAdmission(handoffCtx, true); err != nil {
+			return nil, errors.Join(err, r.deactivate(context.WithoutCancel(ctx)))
 		}
 	}
 	r.wg.Add(1)
 	go r.monitorExecution(monitorCtx, ready)
-	return nil
+	return func() { r.publishConsumers(admission) }, nil
+}
+
+func (r *resource) publishConsumers(admission *consumerAdmission) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.consumerAdmission != admission || !r.consuming {
+		return
+	}
+	select {
+	case <-admission.published:
+		return
+	default:
+	}
+	for _, consumer := range r.consumers {
+		consumer.active.Store(r.admitted)
+	}
+	close(admission.published)
+}
+
+func (r *resource) awaitConsumerPublication(ctx context.Context) bool {
+	r.mu.RLock()
+	admission := r.consumerAdmission
+	r.mu.RUnlock()
+	if admission == nil {
+		return false
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-admission.ctx.Done():
+		return false
+	case <-admission.published:
+		r.mu.RLock()
+		defer r.mu.RUnlock()
+		return r.consumerAdmission == admission && r.admitted && ctx.Err() == nil && admission.ctx.Err() == nil
+	}
 }
 
 func (r *resource) openPublisher() error {
@@ -445,11 +517,12 @@ func (r *resource) deactivate(ctx context.Context) error {
 	handoffCtx, handoffCancel := context.WithTimeout(ctx, r.config.HandoffTimeout)
 	defer handoffCancel()
 	r.mu.Lock()
-	if r.retired || !r.consuming {
+	if r.retired {
 		r.mu.Unlock()
 		return nil
 	}
 	r.consuming = false
+	r.consumerAdmission = nil
 	if r.admissionCancel != nil {
 		r.admissionCancel()
 		r.admissionCancel = nil
@@ -461,15 +534,28 @@ func (r *resource) deactivate(ctx context.Context) error {
 func (r *resource) setConsumerAdmission(ctx context.Context, enabled bool) error {
 	r.admissionMu.Lock()
 	defer r.admissionMu.Unlock()
-	r.mu.RLock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
 	desired, admitted, retired := r.consuming, r.admitted, r.retired
-	r.mu.RUnlock()
 	if enabled && (!desired || retired) {
+		r.mu.Unlock()
 		return nil
 	}
-	if admitted == enabled {
+	if enabled && admitted || !enabled && !r.providersNeedDrain {
+		r.mu.Unlock()
 		return nil
 	}
+	if enabled {
+		r.providersNeedDrain = true
+	} else {
+		r.admitted = false
+		for _, consumer := range r.consumers {
+			consumer.active.Store(false)
+		}
+	}
+	r.mu.Unlock()
 	names := r.config.SortedProviderNames()
 	if !enabled {
 		sort.Sort(sort.Reverse(sort.StringSlice(names)))
@@ -483,18 +569,39 @@ func (r *resource) setConsumerAdmission(ctx context.Context, enabled bool) error
 			}
 			continue
 		}
-		joined = errors.Join(joined, r.providers[name].Deactivate(ctx))
+		if err := r.providers[name].Deactivate(ctx); err != nil {
+			joined = errors.Join(joined, fmt.Errorf("deactivate messaging provider %q: %w", name, err))
+		}
 	}
-	if joined != nil && enabled {
-		for _, name := range names {
-			_ = r.providers[name].Deactivate(context.WithoutCancel(ctx))
+	if joined != nil {
+		if enabled {
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.config.HandoffTimeout)
+			defer cancel()
+			var cleanupErr error
+			for _, name := range slices.Backward(names) {
+				if err := r.providers[name].Deactivate(cleanupCtx); err != nil {
+					cleanupErr = errors.Join(cleanupErr, fmt.Errorf("rollback messaging provider %q activation: %w", name, err))
+				}
+			}
+			r.mu.Lock()
+			r.providersNeedDrain = cleanupErr != nil
+			r.mu.Unlock()
+			return errors.Join(joined, cleanupErr)
 		}
 		return joined
 	}
 	r.mu.Lock()
 	r.admitted = enabled
-	for _, consumer := range r.consumers {
-		consumer.active.Store(enabled)
+	if !enabled {
+		r.providersNeedDrain = false
+	} else if r.consumerAdmission != nil {
+		select {
+		case <-r.consumerAdmission.published:
+			for _, consumer := range r.consumers {
+				consumer.active.Store(true)
+			}
+		default:
+		}
 	}
 	r.mu.Unlock()
 	return joined

@@ -58,7 +58,7 @@ type PoolConfig struct {
 
 // Definition 返回无安装副作用的 Database 组件声明。
 func Definition() (app.Definition[Access], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
+	source, err := configurationSource()
 	if err != nil {
 		return app.Definition[Access]{}, err
 	}
@@ -72,6 +72,19 @@ func Definition() (app.Definition[Access], error) {
 		app.WithReady(ready),
 		app.WithTerminalFinalizer(stop),
 	)
+}
+
+// Configuration 返回 Database 的配置契约供只读校验和生成默认配置使用。
+func Configuration() (config.Binding, error) {
+	source, err := configurationSource()
+	if err != nil {
+		return config.Binding{}, err
+	}
+	return source.Binding(ID), nil
+}
+
+func configurationSource() (app.ConfiguredSource[Config], error) {
+	return app.Configured(ConfigPath, decode, defaults{})
 }
 
 type access struct {

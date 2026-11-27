@@ -44,15 +44,17 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 		joined = errors.Join(joined, g.factory.scheduleHub.Retire(ctx, g.scheduler.output))
 	}
 	if previous != nil {
-		if err := g.factory.messagingHub.Commit(ctx, previous.messaging.output.Control); err != nil {
+		if err := g.factory.messagingHub.Restore(ctx, previous.messaging.output.Control); err != nil {
 			joined = errors.Join(joined, err)
 		} else {
 			g.mu.Lock()
 			g.messagingPrevious = nil
 			g.mu.Unlock()
 		}
-	} else if g.messaging != nil {
-		joined = errors.Join(joined, g.factory.messagingHub.Retire(ctx, g.messaging.output.Control))
+	}
+	var messagingErr error
+	if g.messaging != nil {
+		messagingErr = g.messaging.output.Control.Deactivate(ctx)
 	}
 	var transportErr error
 	if g.managementServer != nil {
@@ -67,8 +69,8 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 	if g.managementRoute != nil {
 		transportErr = errors.Join(transportErr, g.factory.managementHub.Abort(g.managementRoute))
 	}
-	if transportErr != nil {
-		return errors.Join(joined, transportErr)
+	if transportErr != nil || messagingErr != nil {
+		return errors.Join(joined, transportErr, messagingErr)
 	}
 	joined = errors.Join(joined, g.stopParticipants(ctx))
 	drained, drainErr := g.waitForScheduler(ctx)
@@ -128,6 +130,9 @@ func (g *applicationGeneration) stop(ctx context.Context, retireCurrentRoute boo
 	if g.managementRoute != nil {
 		joined = errors.Join(joined, g.managementRoute.WaitDrained(ctx))
 	}
+	if joined == nil {
+		joined = errors.Join(g.route.WaitRequests(ctx), g.managementRoute.WaitRequests(ctx))
+	}
 	if joined == nil && g.server != nil {
 		joined = errors.Join(joined, g.server.Stop(ctx), g.waitRun(ctx))
 	}
@@ -182,6 +187,9 @@ func (g *applicationGeneration) ForceStop(ctx context.Context) error {
 	}
 	if g.managementServer != nil {
 		joined = errors.Join(joined, g.managementServer.ForceStop(ctx), g.waitManagementRun(ctx))
+	}
+	if joined == nil {
+		joined = errors.Join(g.route.WaitRequests(ctx), g.managementRoute.WaitRequests(ctx))
 	}
 	if joined == nil && g.route != nil {
 		joined = errors.Join(joined, g.factory.hub.Release(g.route))

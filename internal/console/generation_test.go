@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/reina0721/neoc/pkg/idgen"
 	"io"
 	"net"
 	"net/http"
@@ -25,6 +24,7 @@ import (
 	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
 	"github.com/reina0721/neoc/pkg/clock"
 	pkgdatabase "github.com/reina0721/neoc/pkg/database"
+	"github.com/reina0721/neoc/pkg/idgen"
 	"github.com/reina0721/neoc/pkg/logger"
 )
 
@@ -59,7 +59,7 @@ func TestApplicationGenerationReloadsTodoAndHTTPWithoutRestart(t *testing.T) {
 	})
 	initial := coordinator.Diagnostics()
 	if initial.CurrentGeneration != 1 || initial.ConfiguredAddress != "127.0.0.1:0" || initial.BoundAddress == "" ||
-		fmt.Sprint(initial.ResourceBuilt) != fmt.Sprint([]string{"logger", "database", "cache", "i18n", "storage", "observability.metrics", "observability.telemetry", "application.alerting", "execution", "messaging", "todo", "scheduler", "auth", "iam", "organization", "navigation", "ops", "http"}) {
+		fmt.Sprint(initial.ResourceBuilt) != fmt.Sprint([]string{"logger", "database", "cache", "i18n", "storage", "observability.metrics", "observability.telemetry", "application.alerting", "execution", "messaging", "iam", "auth", "navigation", "ops", "organization", "todo", "scheduler", "http"}) {
 		t.Fatalf("initial diagnostics = %#v", initial)
 	}
 	if status := createTodo(t, initial.BoundAddress, strings.Repeat("x", 100)); status != http.StatusCreated {
@@ -91,7 +91,7 @@ func TestApplicationGenerationReloadsTodoAndHTTPWithoutRestart(t *testing.T) {
 		t.Fatalf("reloaded diagnostics = %#v, initial = %#v", after, initial)
 	}
 	if fmt.Sprint(after.ResourceReused) != fmt.Sprint([]string{"logger", "database", "cache", "i18n", "storage", "observability.metrics", "execution"}) ||
-		fmt.Sprint(after.ResourceBuilt) != fmt.Sprint([]string{"observability.telemetry", "application.alerting", "messaging", "todo", "scheduler", "auth", "iam", "organization", "navigation", "ops", "http"}) {
+		fmt.Sprint(after.ResourceBuilt) != fmt.Sprint([]string{"observability.telemetry", "application.alerting", "messaging", "iam", "auth", "navigation", "ops", "organization", "todo", "scheduler", "http"}) {
 		t.Fatalf("reloaded resource diagnostics = %#v", after)
 	}
 	if status := createTodo(t, after.BoundAddress, strings.Repeat("x", 100)); status != http.StatusBadRequest {
@@ -174,7 +174,7 @@ func TestAllConfigurationSectionsCommitOneGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reload() error = %v", err)
 	}
-	wantSections := []string{"logger", "database", "cache", "i18n", "storage", "http", "auth", "todo", "management", "observability"}
+	wantSections := []string{"logger", "database", "cache", "i18n", "storage", "http", "auth", "management", "todo", "observability"}
 	if !result.Applied || result.PreviousGeneration != 1 || result.CurrentGeneration != 2 || fmt.Sprint(result.ChangedSections) != fmt.Sprint(wantSections) {
 		t.Fatalf("Reload() result = %#v", result)
 	}
@@ -315,7 +315,7 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commit(first) error = %v", err)
 	}
-	// 已由旧代接收的连接在切换后仍使用原来的 handler、策略与数据库租约。
+	// 使用同一个客户端复用发布前建立的连接，验证后续请求按当前代执行。
 	oldClient := &http.Client{Transport: &http.Transport{MaxConnsPerHost: 1}, Timeout: 5 * time.Second}
 	t.Cleanup(oldClient.CloseIdleConnections)
 	if status, _ := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodPost, "old database"); status != http.StatusCreated {
@@ -337,15 +337,18 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commit(second) error = %v", err)
 	}
+	if first.database.entry == second.database.entry || factory.databasePool.remaining() != 2 {
+		t.Fatalf("旧代退役前必须保持独立的数据库租约")
+	}
 	newClient := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
-	if status, _ := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodPost, "1234567890"); status != http.StatusCreated {
-		t.Fatalf("old-generation request status = %d, want 201", status)
+	if status, _ := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodPost, "1234567890"); status != http.StatusBadRequest {
+		t.Fatalf("keep-alive request after publication status = %d, want 400", status)
 	}
 	if status, _ := requestGenerationTodo(t, newClient, second.BoundAddress(), http.MethodPost, "1234567890"); status != http.StatusBadRequest {
 		t.Fatalf("new-generation request status = %d, want 400", status)
 	}
-	if status, total := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodGet, ""); status != http.StatusOK || total != 2 {
-		t.Fatalf("List(first) status = %d total = %d, want 200 and 2", status, total)
+	if status, total := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodGet, ""); status != http.StatusOK || total != 0 {
+		t.Fatalf("keep-alive List() status = %d total = %d, want 200 and 0", status, total)
 	}
 	if status, total := requestGenerationTodo(t, newClient, second.BoundAddress(), http.MethodGet, ""); status != http.StatusOK || total != 0 {
 		t.Fatalf("List(second) status = %d total = %d, want 200 and 0", status, total)
@@ -355,6 +358,9 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	defer cancel()
 	if err := first.Retire(ctx); err != nil {
 		t.Fatalf("Retire(first) error = %v", err)
+	}
+	if factory.databasePool.remaining() != 1 {
+		t.Fatal("旧代退役后数据库租约未释放")
 	}
 	if err := secondActive.Stop(ctx); err != nil {
 		t.Fatalf("Stop(second) error = %v", err)

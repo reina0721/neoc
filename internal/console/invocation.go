@@ -4,13 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	"github.com/reina0721/neoc/internal/console/modules/auth"
 	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
 	"github.com/reina0721/neoc/internal/kernel"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
-	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
-	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
 	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/clock"
@@ -22,6 +21,7 @@ import (
 
 type businessInvocation struct {
 	snapshot     config.Snapshot
+	selected     generationSelection
 	database     databaseAccessAdapter
 	clock        clock.Clock
 	ids          idgen.Generator
@@ -31,30 +31,47 @@ type businessInvocation struct {
 	verifySchema func(context.Context) error
 }
 
-func (a *Application) prepareBusinessInvocation(ctx context.Context) (businessInvocation, error) {
-	if a == nil {
-		return businessInvocation{}, fmt.Errorf("application is nil")
-	}
+type commandConfiguration struct {
+	snapshot     config.Snapshot
+	selected     generationSelection
+	capabilities kernelcomposition.InvocationCapabilities
+	coordinator  *kernel.Coordinator
+}
+
+// prepareCommandConfiguration 只装配显式端口和校验配置，资源由具体命令启动和关闭。
+func (a *Application) prepareCommandConfiguration(ctx context.Context) (commandConfiguration, error) {
 	loader := config.New(config.FileSource(a.config.ConfigPath), config.EnvSource(a.config.EnvironmentPrefix))
 	runtime, err := kernel.New(loader, kernel.Options{Logging: a.config.Logging})
 	if err != nil {
-		return businessInvocation{}, fmt.Errorf("create kernel: %w", err)
+		return commandConfiguration{}, fmt.Errorf("create kernel: %w", err)
 	}
-	capabilities, err := kernelcomposition.Compose(runtime, kernelcomposition.Options{
+	capabilities, coordinator, err := kernelcomposition.ComposeInvocation(runtime, kernelcomposition.Options{
 		Logger: kernelcomposition.ConfiguredLoggerReplacement, Clock: a.config.Clock,
-		IDGenerator: a.config.IDGenerator, Messages: a.blueprint.messages,
-	})
+		IDGenerator: a.config.IDGenerator,
+	}, a.blueprint.configurationBindings()...)
 	if err != nil {
-		return businessInvocation{}, fmt.Errorf("compose application capabilities: %w", err)
-	}
-	coordinator, err := kernel.NewCoordinator(runtime, a.blueprint.invocationConfigurationBindings()...)
-	if err != nil {
-		return businessInvocation{}, fmt.Errorf("create configuration coordinator: %w", err)
+		return commandConfiguration{}, fmt.Errorf("compose application capabilities: %w", err)
 	}
 	candidate, err := coordinator.Prepare(ctx)
 	if err != nil {
-		return businessInvocation{}, fmt.Errorf("prepare application configuration: %w", err)
+		return commandConfiguration{}, fmt.Errorf("prepare application configuration: %w", err)
 	}
+	selected, err := a.blueprint.selectExtensions(candidate)
+	if err != nil {
+		return commandConfiguration{}, err
+	}
+	a.config.Logging.Logger().Info("application CLI configuration selected",
+		logger.String("config_path", a.config.ConfigPath), logger.String("config_digest", candidate.Digest()),
+		logger.Any("enabled_extensions", selected.IDs()))
+	return commandConfiguration{snapshot: candidate, selected: selected, capabilities: capabilities, coordinator: coordinator}, nil
+}
+
+func (scope commandScope) prepareBusinessInvocation(owner assembly.ID) (businessInvocation, error) {
+	command, err := scope.forExtension(owner)
+	if err != nil {
+		return businessInvocation{}, err
+	}
+	candidate, capabilities := command.snapshot, command.capabilities
 	databaseConfig, err := databaseapp.Decode(candidate)
 	if err != nil {
 		return businessInvocation{}, err
@@ -68,8 +85,8 @@ func (a *Application) prepareBusinessInvocation(ctx context.Context) (businessIn
 		return businessInvocation{}, err
 	}
 	return businessInvocation{
-		snapshot: candidate, database: databaseAccess, clock: capabilities.Clock, ids: capabilities.IDGenerator,
-		logger: capabilities.Logger, execution: capabilities.Execution, coordinator: coordinator,
+		snapshot: candidate, selected: command.selected, database: databaseAccess, clock: capabilities.Clock, ids: capabilities.IDGenerator,
+		logger: capabilities.Logger, execution: capabilities.Execution, coordinator: command.coordinator,
 		verifySchema: migrationService.Compatible,
 	}, nil
 }
@@ -90,13 +107,22 @@ func (invocation businessInvocation) run(ctx context.Context, participants []sup
 	})
 }
 
-func (a *Application) openInvocation(ctx context.Context) (extensionapi.Invocation, error) {
-	invocation, err := a.prepareBusinessInvocation(ctx)
+func (scope commandScope) openInvocationFor(owner assembly.ID) extensionapi.OpenInvocation {
+	return func(ctx context.Context) (extensionapi.Invocation, error) {
+		if err := ctx.Err(); err != nil {
+			return extensionapi.Invocation{}, err
+		}
+		return scope.openInvocation(owner)
+	}
+}
+
+func (scope commandScope) openInvocation(owner assembly.ID) (extensionapi.Invocation, error) {
+	invocation, err := scope.prepareBusinessInvocation(owner)
 	if err != nil {
 		return extensionapi.Invocation{}, err
 	}
 	authModule, err := auth.NewLocal(auth.Dependencies{
-		Clock: invocation.clock, Logger: invocation.logger, Policies: a.blueprint.policyCopy(),
+		Clock: invocation.clock, Logger: invocation.logger, Policies: invocation.selected.policyCopy(),
 	})
 	if err != nil {
 		return extensionapi.Invocation{}, fmt.Errorf("compose local auth module: %w", err)
@@ -117,13 +143,6 @@ func (a *Application) openInvocation(ctx context.Context) (extensionapi.Invocati
 			})
 		},
 	}, nil
-}
-
-// invocationConfigurationBindings 补齐同一配置文件中由长期运行入口拥有的配置节。
-func (blueprint *applicationBlueprint) invocationConfigurationBindings() []config.Binding {
-	return append([]config.Binding{
-		kernelcomposition.HTTPConfiguration(), scheduleapp.Configuration(), messagingapp.Configuration(),
-	}, blueprint.configurationBindings()...)
 }
 
 func newInvocationSupervisor(coordinator supervisor.Participant, participants []supervisor.Participant) (*supervisor.Supervisor, error) {

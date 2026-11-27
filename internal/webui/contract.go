@@ -440,8 +440,16 @@ func (c Catalog) ManifestForWithAvailability(accessLookup func(string) Access, a
 
 // ManifestForWithNavigation 在策略、访问和可用性三类门禁后生成安全 manifest。
 func (c Catalog) ManifestForWithNavigation(policy NavigationPolicySnapshot, accessLookup func(string) Access, availabilityLookup func(string) Availability) (Manifest, error) {
+	return c.ManifestForSelection(policy, func(string) bool { return true }, accessLookup, availabilityLookup)
+}
+
+// ManifestForSelection 在完整目录上应用已保存的导航策略，只向请求投影本代启用的模块。
+func (c Catalog) ManifestForSelection(policy NavigationPolicySnapshot, enabled func(string) bool, accessLookup func(string) Access, availabilityLookup func(string) Availability) (Manifest, error) {
 	if policy.catalogRevision != c.Revision || policy.Revision == "" {
 		return Manifest{}, fmt.Errorf("webui navigation policy snapshot does not match catalog revision")
+	}
+	if enabled == nil {
+		return Manifest{}, fmt.Errorf("webui module selection is required")
 	}
 	if accessLookup == nil {
 		accessLookup = func(string) Access { return AccessAuthenticationRequired }
@@ -460,6 +468,9 @@ func (c Catalog) ManifestForWithNavigation(policy NavigationPolicySnapshot, acce
 		}
 	}
 	for _, binding := range c.Bindings {
+		if !enabled(binding.ModuleID) {
+			continue
+		}
 		for _, route := range binding.Routes {
 			if route.DeliveryState != DeliveryImplemented {
 				continue

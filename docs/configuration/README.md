@@ -54,6 +54,7 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 | `i18n` | Kernel I18n App | 默认语言、选中模块的内嵌翻译、外部消息文件覆盖和缺失翻译策略 |
 | `storage` | Kernel Storage App | 本地、S3、MinIO 对象存储配置 |
 | `execution` | Kernel Execution App | 单进程幂等、同步记录与完整重试预算的命名策略 |
+| `extensions` | Console 扩展目录 | 选择当前二进制内可选模块的运行期启用状态 |
 | `scheduler` | Application Schedule Component | cron/fixedDelay、全局并发、关闭预算、执行权租约与任务级运维覆盖 |
 | `messaging` | Application Messaging Component | 命名 Provider、逻辑 Route、confirm/handoff/恢复与 RabbitMQ topology 要求 |
 | `todo` | Todo 模块 | Todo 业务约束 |
@@ -65,7 +66,23 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 | `alerting` | Kernel Alerting App（`application.alerting`） | 安全告警 webhook 通道（默认关闭；webhookUrl/signingKey 属配置秘密） |
 | `webui` | 应用 WebUI 托管组件（`internal/webuihost`） | 托管开关、托管目录（默认 `webui/dist`）、托管前构建脚本路径与运行时 |
 
-Bootstrap CLI、migration one-shot、已选业务的 CLI 和长期 Service 共享同一组应用配置节。摘除 Todo 后，新生成的配置会同时移除 Todo 节和产品为本地匿名用户授予的两项 Todo 权限。`auth.anonymousScopes` 的显式列表完整替代产品默认值，开发匿名模式会拒绝空列表。模块的权限目录只声明可用权限，匿名授权须由产品单独选择。
+Bootstrap CLI、migration one-shot、业务 CLI 和长期 Service 校验同一组配置 owner。业务 CLI 只启动命令使用的 Logger、Database 和 Execution，时钟与 ID 生成器由入口直接提供。源码裁剪 Todo 后，新生成的配置会移除 Todo 节及产品为本地匿名用户授予的两项 Todo 权限。`auth.anonymousScopes` 的显式列表完整替代产品默认值，开发匿名模式会拒绝空列表。
+
+## 扩展启用
+
+把以下配置写入 `config.yaml` 可关闭默认启用的 Todo。
+
+```yaml
+extensions:
+  todo:
+    enabled: false
+```
+
+省略模块条目时采用编译时默认值。环境变量覆盖形式为 `APP_EXTENSIONS__TODO__ENABLED=false`，与其他配置应用同样的覆盖规则。未知模块、缺失或非布尔的 `enabled`、关闭必备模块、启用模块依赖已关闭的模块，都会拒绝候选。依赖项须显式启用。
+
+长期 Service 通过配置文件监听提交新选集。关闭后的模块没有当代 HTTP 路由、WebUI 入口、任务或消费者。模块的 CLI 命令仍可发现，调用时按当前配置明确拒绝执行。配置 owner、权限定义、内嵌翻译、迁移契约与已保存数据随编译产物保留。再次启用使用已有数据。
+
+独立业务命令在标准错误日志中报告本次配置的路径、`config_digest` 和 `enabled_extensions`。命令帮助读取编译目录。服务的 management `/diagnostics` 返回当前发布代 `generation`、`configDigest`、`enabledExtensions` 和最近候选的 `lastRejectionReason`。新代发布后，如果旧代未在期限内排空，检查 `retiringGeneration`、`retiringRequests`、`cleanupRequired` 与 `lastFailureType`。
 
 ## WebUI 托管
 
@@ -85,7 +102,7 @@ Bootstrap CLI、migration one-shot、已选业务的 CLI 和长期 Service 共�
 
 ## 定时调度
 
-`scheduler.enabled` 默认为 `false`。业务模块通过 `module.Contribution.Schedules` 声明真实任务；配置只能按已声明 Task ID 覆盖启用状态与协调不可用策略，未知 Task ID 会让候选 Generation 在 Commit 前失败。
+`scheduler.enabled` 默认为 `false`。业务任务在清单的 `scheduleTasks` 声明归属，运行工厂通过 `module.Contribution.Schedules` 提供真实任务。配置可按 Task ID 覆盖启用状态和协调不可用策略。已关闭模块的任务配置暂不参与候选装配，未知 Task ID 会拒绝候选。
 
 严格分布式任务需要 `cache.driver: redis`。Redis 暂时不可用时不会默认降级为本地执行，而是按任务声明进入 `skip`、`pause` 或 `fail`；best-effort 任务只有显式声明 `local` 才允许弱化。配置字段、声明示例和保证边界见 [定时调度能力](../development/scheduled-task-capability.md)。
 
@@ -101,11 +118,10 @@ memory backend 只在单进程内可见，记录同步写入，不提供外部�
 
 ## 消息系统
 
-`messaging.enabled` 默认为 `false`。启用后，配置中的每个 Route 必须命中模块经
-`module.Contribution.Messages` 声明的 Producer 或 Consumer；未知、未使用或策略冲突会让候选 Generation 在 Commit
-前失败。当前生产 Provider 为 RabbitMQ，应用只验证 topology，不创建 exchange、queue 或 Policy。配置字段、Binding
+`messaging.enabled` 默认为 `false`。路由归属由模块清单的 `messageRoutes` 声明，启用的模块经
+`module.Contribution.Messages` 提供 Producer 或 Consumer。只有已关闭模块所拥有的 Route 可保留配置而暂不装配。未知、未使用或策略冲突会拒绝候选。当前生产 Provider 为 RabbitMQ，应用只验证 topology。配置字段、Binding
 示例、`delivery-limit` 换算和可靠性边界见[消息系统适配能力](../development/messaging-capability.md)。
 
 ## Reload 行为
 
-长期 Service 监听配置文件变化，并把文件与进程启动时继承的环境变量重新合并成候选配置。被环境变量覆盖的字段即使文件发生变化，也不会改变最终有效值。scheduler、消息 Provider/Binding 与模块对象图随完整 Application Generation 重建；Prepare 不触发任务或消息消费，Commit 才切换准入。reload 的底层机制见 [Kernel 运行与配置](../../internal/kernel/README.md)。
+长期 Service 监听配置文件变化，并将文件与进程继承的环境变量合并为候选快照。未变化的共享资源按配置节摘要复用，模块对象图和运行准入按候选代重建。候选校验或构造失败时继续使用旧代。切换成功后等待旧请求及任务排空。旧代清理失败时保留已提交的新代，readiness 下降并阻止下一次 reload。切换数据库或消息路由时，数据仍由各后端持有。reload 的底层机制见 [Kernel 运行与配置](../../internal/kernel/README.md)。

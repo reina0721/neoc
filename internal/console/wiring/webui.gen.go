@@ -13,7 +13,7 @@ import (
 	"github.com/reina0721/neoc/internal/webui"
 )
 
-// WebUIRegistrations 返回纳入 Console 的模块页面声明。
+// WebUIRegistrations 返回编译入 Console 的模块页面声明。
 func WebUIRegistrations() []webui.ModuleRegistration {
 	return []webui.ModuleRegistration{
 		{Binding: auth_webui.Binding(), Activation: webui.ActivationEnabled},

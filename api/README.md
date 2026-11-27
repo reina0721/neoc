@@ -22,7 +22,7 @@
 
 ## 运行期绑定
 
-同一个 operation ID 只能对应一个 method/path，每个 method/path 也只能注册一次。生成阶段报告冲突双方。候选代将实际注册的业务路由与 Blueprint 逐项核对，检查 ID、method、path、认证方式、policy、scope 与 action。缺失、多出或变更操作会拒绝此次发布，当前代继续服务。management 监听独立装配。
+同一个 operation ID 只能对应一个 method/path，每个 method/path 也只能注册一次。生成阶段报告冲突双方。OpenAPI 和 operation inventory 覆盖全部已编译模块。候选代按当前配置选集过滤操作，再校验实际注册路由的 ID、method、path、认证方式、policy、scope 与 action。缺失、多出或变更操作会拒绝发布，当前代继续服务。management 监听独立装配。
 
 `internal/transport/http` 是唯一 route binding owner：Huma 从模块无资源 registration 生成 schema/校验并绑定 chi route，transport 统一执行 operation gate、Huma 校验错误到项目 Problem 的转换和问题呈现。运行时路由、静态 OpenAPI、policy 与 observability inventory 消费同一 registration authority；不再存在自研 contract DSL、dispatcher、重复 kin-openapi validation 或手工 codec/renderer。新增业务模块不复制 Router、validator 或 method/path。
 

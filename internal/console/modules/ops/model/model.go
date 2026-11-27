@@ -39,28 +39,33 @@ type BuildInfo struct {
 
 // RuntimeSnapshot 是 composition 向 Ops module 提供的只读进程视图。
 type RuntimeSnapshot struct {
-	Started           bool                      `json:"started"`
-	Live              bool                      `json:"live"`
-	Ready             bool                      `json:"ready"`
-	ProcessState      string                    `json:"processState"`
-	GenerationState   string                    `json:"generationState"`
-	Generation        uint64                    `json:"generation"`
-	Phase             string                    `json:"phase"`
-	ConfiguredAddress string                    `json:"configuredAddress,omitempty"`
-	BoundAddress      string                    `json:"boundAddress,omitempty"`
-	ActiveRequests    int64                     `json:"activeRequests"`
-	ActiveConnections int64                     `json:"activeConnections"`
-	AuthReady         bool                      `json:"authReady"`
-	DatabaseReady     bool                      `json:"databaseReady"`
-	CleanupRequired   bool                      `json:"cleanupRequired"`
-	LastFailurePhase  string                    `json:"lastFailurePhase,omitempty"`
-	LastFailureOwner  string                    `json:"lastFailureOwner,omitempty"`
-	LastFailureType   string                    `json:"lastFailureType,omitempty"`
-	Telemetry         observability.Diagnostics `json:"telemetry"`
-	Scheduler         pkgschedule.Diagnostics   `json:"scheduler"`
-	SchedulerHealth   string                    `json:"schedulerHealth"`
-	Messaging         pkgmessaging.Diagnostics  `json:"messaging"`
-	MessagingHealth   string                    `json:"messagingHealth"`
+	Started             bool                      `json:"started"`
+	Live                bool                      `json:"live"`
+	Ready               bool                      `json:"ready"`
+	ProcessState        string                    `json:"processState"`
+	GenerationState     string                    `json:"generationState"`
+	Generation          uint64                    `json:"generation"`
+	RetiringGeneration  uint64                    `json:"retiringGeneration,omitempty"`
+	RetiringRequests    int64                     `json:"retiringRequests,omitempty"`
+	ConfigDigest        string                    `json:"configDigest"`
+	EnabledExtensions   []string                  `json:"enabledExtensions"`
+	LastRejectionReason string                    `json:"lastRejectionReason,omitempty"`
+	Phase               string                    `json:"phase"`
+	ConfiguredAddress   string                    `json:"configuredAddress,omitempty"`
+	BoundAddress        string                    `json:"boundAddress,omitempty"`
+	ActiveRequests      int64                     `json:"activeRequests"`
+	ActiveConnections   int64                     `json:"activeConnections"`
+	AuthReady           bool                      `json:"authReady"`
+	DatabaseReady       bool                      `json:"databaseReady"`
+	CleanupRequired     bool                      `json:"cleanupRequired"`
+	LastFailurePhase    string                    `json:"lastFailurePhase,omitempty"`
+	LastFailureOwner    string                    `json:"lastFailureOwner,omitempty"`
+	LastFailureType     string                    `json:"lastFailureType,omitempty"`
+	Telemetry           observability.Diagnostics `json:"telemetry"`
+	Scheduler           pkgschedule.Diagnostics   `json:"scheduler"`
+	SchedulerHealth     string                    `json:"schedulerHealth"`
+	Messaging           pkgmessaging.Diagnostics  `json:"messaging"`
+	MessagingHealth     string                    `json:"messagingHealth"`
 	// Process 是进程级运行状态（081）：标准库 runtime 采样，低敏。
 	Process ProcessSnapshot `json:"process"`
 	// Units 是 supervisor 监督单元摘要（participants + tasks，081）。

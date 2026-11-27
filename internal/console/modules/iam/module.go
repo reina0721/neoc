@@ -18,7 +18,8 @@ import (
 	"github.com/reina0721/neoc/pkg/idgen"
 )
 
-const moduleID module.ID = "iam"
+// ID 是 IAM 配置和运行贡献的归属。
+const ID module.ID = "iam"
 
 type Dependencies struct {
 	Database    repo.Access
@@ -77,7 +78,7 @@ func newModule(dependencies Dependencies) (Module, *service.Service, error) {
 	if dependencies.AlertNotifier != nil {
 		iamService.WithAlertReporter(dependencies.AlertNotifier)
 	}
-	contribution := module.Contribution{ID: moduleID}
+	contribution := module.Contribution{ID: ID}
 	if err := module.ValidateContributions(contribution); err != nil {
 		return Module{}, nil, err
 	}

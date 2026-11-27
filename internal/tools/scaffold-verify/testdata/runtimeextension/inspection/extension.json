@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "id": "inspection",
+  "defaultEnabled": true,
+  "dependsOn": ["iam"],
+  "scheduleTasks": ["inspection.inspect"],
+  "facets": {
+    "http": "binding/http",
+    "cli": {"binding": "binding/cli", "factory": "New"},
+    "runtime": {"binding": "binding/console", "factory": "NewRuntime"}
+  }
+}

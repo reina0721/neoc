@@ -61,39 +61,25 @@ func ValidateContributions(contributions ...Contribution) error {
 	return nil
 }
 
-// ScheduleBindings 校验并按 Task ID 返回全部模块的不可变任务声明副本。
-func ScheduleBindings(contributions ...Contribution) ([]pkgschedule.Binding, error) {
+// BackgroundBindings 校验模块贡献，并返回按 Task ID 排序的任务与不可变消息目录。
+func BackgroundBindings(contributions ...Contribution) ([]pkgschedule.Binding, pkgmessaging.Catalog, error) {
 	if err := ValidateContributions(contributions...); err != nil {
-		return nil, err
+		return nil, pkgmessaging.Catalog{}, err
 	}
-	total := 0
-	for _, contribution := range contributions {
-		total += len(contribution.Schedules)
-	}
-	bindings := make([]pkgschedule.Binding, 0, total)
-	for _, contribution := range contributions {
-		bindings = append(bindings, contribution.Schedules...)
-	}
-	sort.Slice(bindings, func(left, right int) bool {
-		return bindings[left].ID() < bindings[right].ID()
-	})
-	return bindings, nil
-}
-
-// MessageBindings 校验模块贡献并返回全局不可变消息 Catalog。
-func MessageBindings(contributions ...Contribution) (pkgmessaging.Catalog, error) {
-	if err := ValidateContributions(contributions...); err != nil {
-		return pkgmessaging.Catalog{}, err
-	}
+	var schedules []pkgschedule.Binding
 	messages := make([]pkgmessaging.Contribution, 0, len(contributions))
 	for _, contribution := range contributions {
+		schedules = append(schedules, contribution.Schedules...)
 		messages = append(messages, contribution.Messages)
 	}
 	catalog, err := pkgmessaging.BuildCatalog(messages...)
 	if err != nil {
-		return pkgmessaging.Catalog{}, fmt.Errorf("module message bindings: %w", err)
+		return nil, pkgmessaging.Catalog{}, fmt.Errorf("module message bindings: %w", err)
 	}
-	return catalog, nil
+	sort.Slice(schedules, func(left, right int) bool {
+		return schedules[left].ID() < schedules[right].ID()
+	})
+	return schedules, catalog, nil
 }
 
 func nilInterface(value any) bool {

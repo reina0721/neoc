@@ -82,6 +82,7 @@ type Diagnostics struct {
 	LastFailurePhase    string
 	LastFailureOwner    string
 	LastFailureType     string
+	LastRejectionReason string
 	Since               time.Time
 }
 
@@ -106,6 +107,8 @@ type Options[S any] struct {
 	Timeout         time.Duration
 	Provenance      func(S) []string
 	ChangedSections func(S, S) ([]string, error)
+	// RejectionReason 将本产品可公开的拒绝原因投影为低敏诊断；原始错误仅沿调用链返回。
+	RejectionReason func(error) string
 }
 
 // Coordinator 串行协调快照加载、候选发布、退役和停止。
@@ -326,7 +329,7 @@ func (c *Coordinator[S]) Reload(ctx context.Context) (Result, error) {
 		c.diagnostics.CleanupRequired = true
 		c.diagnostics.LastFailurePhase = "retire"
 		c.diagnostics.LastFailureOwner = coordinatorName
-		c.diagnostics.LastFailureType = fmt.Sprintf("%T", err)
+		c.diagnostics.LastFailureType = failureType(err)
 		c.diagnostics.Phase = "cleanup-debt"
 		c.diagnostics.Since = time.Now()
 		c.mu.Unlock()
@@ -408,7 +411,7 @@ func (c *Coordinator[S]) Stop(ctx context.Context) error {
 		c.diagnostics.CleanupRequired = true
 		c.diagnostics.LastFailurePhase = "shutdown"
 		c.diagnostics.LastFailureOwner = coordinatorName
-		c.diagnostics.LastFailureType = fmt.Sprintf("%T", joined)
+		c.diagnostics.LastFailureType = failureType(joined)
 		c.diagnostics.Phase = "shutdown-failed"
 	} else {
 		c.current = nil
@@ -485,7 +488,7 @@ func (c *Coordinator[S]) ForceStop(ctx context.Context) error {
 		c.diagnostics.CleanupRequired = true
 		c.diagnostics.LastFailurePhase = "force-stop"
 		c.diagnostics.LastFailureOwner = coordinatorName
-		c.diagnostics.LastFailureType = fmt.Sprintf("%T", joined)
+		c.diagnostics.LastFailureType = failureType(joined)
 		c.diagnostics.Phase = "force-stop-failed"
 	} else {
 		c.current = nil
@@ -704,14 +707,21 @@ func (c *Coordinator[S]) setPhase(phase string, changed []string) {
 }
 
 func (c *Coordinator[S]) reject(phase string, err error) {
+	reason := phase
+	if c.options.RejectionReason != nil {
+		if specific := c.options.RejectionReason(err); specific != "" {
+			reason = specific
+		}
+	}
 	c.mu.Lock()
 	c.diagnostics.State = LifecycleRunning
 	c.diagnostics.Ready = true
 	c.diagnostics.Phase = "rejected:" + phase
+	c.diagnostics.LastRejectionReason = reason
 	c.diagnostics.CandidateGeneration = 0
 	c.diagnostics.LastFailurePhase = phase
 	c.diagnostics.LastFailureOwner = coordinatorName
-	c.diagnostics.LastFailureType = fmt.Sprintf("%T", err)
+	c.diagnostics.LastFailureType = failureType(err)
 	c.diagnostics.Since = time.Now()
 	c.mu.Unlock()
 }
@@ -729,8 +739,20 @@ func (c *Coordinator[S]) failLocked(state State, phase string, err error) {
 	c.diagnostics.CandidateGeneration = 0
 	c.diagnostics.LastFailurePhase = phase
 	c.diagnostics.LastFailureOwner = coordinatorName
-	c.diagnostics.LastFailureType = fmt.Sprintf("%T", err)
+	c.diagnostics.LastFailureType = failureType(err)
 	c.diagnostics.Since = time.Now()
+}
+
+// failureType 在错误链合并后仍让运维区分排空超时、主动取消和其它故障。
+func failureType(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "context_deadline_exceeded"
+	case errors.Is(err, context.Canceled):
+		return "context_canceled"
+	default:
+		return fmt.Sprintf("%T", err)
+	}
 }
 
 func generationOperationError(phase string, generation uint64, err error) error {

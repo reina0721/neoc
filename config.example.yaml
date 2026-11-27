@@ -147,6 +147,11 @@ storage:
     usePathStyle: true
     publicBaseUrl: ""
 
+# 已编译的可选模块可在 Service 运行时切换。必备模块始终启用。
+extensions:
+  todo:
+    enabled: true
+
 todo:
   # 标题按 Unicode 字符数校验，不能只包含空白。
   titleMaxRunes: 120

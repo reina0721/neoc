@@ -619,6 +619,10 @@ func (p *provider) consume(current *session, consumerCtx context.Context, channe
 }
 
 func (p *provider) handleDelivery(ctx context.Context, consumer messagingapp.Consumer, delivery amqp.Delivery) {
+	if consumer.AwaitPublication != nil && !consumer.AwaitPublication(ctx) {
+		// 候选取消时由消费 channel 关闭并重新入队，避免未发布代确认或拒绝消息。
+		return
+	}
 	incoming, err := decodeDelivery(consumer.Route, delivery)
 	if err != nil {
 		p.dependencies.Logger.Warn("messaging delivery rejected",

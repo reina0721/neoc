@@ -1,8 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "defaultEnabled": true,
   "id": "migration",
   "facets": {
-    "configuration": true,
-    "cli": true
+    "configuration": {
+      "binding": "binding/config",
+      "factory": "Binding"
+    },
+    "cli": {
+      "binding": "binding/cli",
+      "factory": "New",
+      "requires": [
+        {
+          "parameter": "executor",
+          "port": "host.Migration"
+        }
+      ]
+    }
   }
 }

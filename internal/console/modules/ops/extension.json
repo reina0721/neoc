@@ -1,8 +1,19 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "defaultEnabled": true,
   "id": "ops",
+  "dependsOn": [
+    "auth"
+  ],
   "facets": {
-    "configuration": true,
-    "webui": true
+    "configuration": {
+      "binding": "binding/config",
+      "factory": "Binding"
+    },
+    "webui": true,
+    "runtime": {
+      "binding": "binding/console",
+      "factory": "NewRuntime"
+    }
   }
 }

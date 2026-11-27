@@ -27,7 +27,7 @@ HTTP 模块采用代码优先契约。普通业务模块在 `httpcontract` 声�
 
 各模块契约形态：**Todo** 是完整垂直切片参考。**IAM** 贡献本地账号、Session、RBAC 的 HTTP/WebUI/CLI/config/migration/permission 完成品。**Organization** 贡献组织目录 HTTP/WebUI/migration/permission，并通过自有 `AccountDirectory` port 读取账号可分配事实。**Navigation** 贡献菜单策略 HTTP/WebUI/migration/permission，通过自有 Catalog port 读取代码静态定义，不拥有 Route 或授权关系。**Ops** 的 management HTTP 是独立 management 监听，不参与公开 contract-gen。**Auth** 只提供横切认证来源、授权和审计。**Migration** 聚合各模块显式贡献的 Set Catalog，本身不拥有业务 SQL。新增业务模块按 [应用模块开发指南](../../../docs/development/application-module-development.md) 只创建真实需要的 binding。
 
-应用级 Permission Catalog、HTTP Module、WebUI Registration 和 Migration Set 分别类型化聚合；禁止把它们塞入万能 `Contribution`。Permission Catalog 只声明稳定 Key/owner/message ID，不存角色关系、不执行授权；Migration Catalog 不提供跨 set 事务。模块根的 `extension.json` 选择本模块的 binding。`wiring` 按入口生成类型化调用；负责运行或命令的模块在 `binding/console` 中接收产品借出的能力。
+Permission Catalog、HTTP Module、WebUI Registration 和 Migration Set 分别聚合。模块根的 `extension.json` 声明阶段工厂、端口和编译入口，`wiring` 生成有类型的调用。配置从已编译模块中选择可选模块的运行入口。静态权限、翻译和迁移契约随编译产物保留。运行工厂只接收声明所需的宿主能力或模块端口。
 
 新增业务能力先把真实存在的 Model、Repository、Service、Handler、Adapter、binding、配置、migration/运行单元与 contribution 完整收口到 `internal/console/modules/<name>`，不为对称制造空层。只服务该模块的第三方通常进入完整路径 `internal/console/modules/<name>/adapter/<technology>` 并完全封装技术影子；数据库 ORM 是明确例外，只能由模块 `repo` 在项目租约 callback 内使用，不能传播到业务核心或公共契约。不存在无 owner 的全局 `internal/console/modules/adapter`。
 

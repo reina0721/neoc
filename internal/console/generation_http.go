@@ -19,7 +19,7 @@ func (generation *applicationGeneration) prepareHTTP(
 	apiRoutes http.Handler,
 ) error {
 	f := generation.factory
-	manifestHandler, err := newWebUIManifestHandler(generation.blueprint.webuiCatalog, navigationPolicyProvider(generation.navigationModule.Service, generation.blueprint.webuiCatalog), generation.authModule.Service, applicationWebUIAvailability)
+	manifestHandler, err := newWebUIManifestHandler(generation.blueprint.webuiCatalog, generation.selected.moduleEnabled, navigationPolicyProvider(generation.navigationModule.Service, generation.blueprint.webuiCatalog), generation.authModule.Service, applicationWebUIAvailability)
 	if err != nil {
 		return err
 	}
@@ -46,7 +46,11 @@ func (generation *applicationGeneration) prepareHTTP(
 	if err != nil {
 		return err
 	}
-	generation.server, err = httpx.NewServer(&httpConfig, generation.route.TrackRequests(observedAPIRouter))
+	businessHandler, err := generation.route.DispatchRequests(observedAPIRouter)
+	if err != nil {
+		return err
+	}
+	generation.server, err = httpx.NewServer(&httpConfig, businessHandler)
 	if err != nil {
 		return err
 	}
@@ -61,7 +65,11 @@ func (generation *applicationGeneration) prepareHTTP(
 	if err != nil {
 		return err
 	}
-	generation.managementServer, err = httpx.NewServer(&generation.opsModule.Management, generation.opsModule.ManagementHTTP)
+	managementHandler, err := generation.managementRoute.DispatchRequests(generation.opsModule.ManagementHTTP)
+	if err != nil {
+		return err
+	}
+	generation.managementServer, err = httpx.NewServer(&generation.opsModule.Management, managementHandler)
 	if err != nil {
 		return err
 	}

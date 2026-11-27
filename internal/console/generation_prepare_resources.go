@@ -5,14 +5,8 @@ import (
 	"fmt"
 
 	kernelalerting "github.com/reina0721/neoc/internal/kernel/app/alerting"
-	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
-	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
-	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
 	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
-	rabbitmqapp "github.com/reina0721/neoc/internal/kernel/app/messaging/rabbitmq"
-	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
 	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
-	"github.com/reina0721/neoc/pkg/i18n"
 	"github.com/reina0721/neoc/pkg/logger"
 	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
@@ -37,85 +31,25 @@ func (generation *applicationGeneration) prepareSharedResources(ctx context.Cont
 	}
 	generation.recordResource("logger", reused)
 
-	databaseDigest, err := snapshot.SectionDigest("database")
+	generation.database, err = acquireConfiguredResource(ctx, generation, f.databasePool, f.resources.Database)
 	if err != nil {
 		return err
 	}
-	generation.database, reused, err = f.databasePool.acquire(ctx, databaseDigest, func(ctx context.Context) (databaseapp.Access, func(context.Context) error, error) {
-		definition, buildErr := databaseDefinition()
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		component, buildErr := startImmutableComponent(ctx, snapshot, f.logging, definition)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
-	if err != nil {
-		return err
-	}
-	generation.recordResource("database", reused)
 
-	cacheDigest, err := snapshot.SectionDigest("cache")
+	generation.cache, err = acquireConfiguredResource(ctx, generation, f.cachePool, f.resources.Cache)
 	if err != nil {
 		return err
 	}
-	generation.cache, reused, err = f.cachePool.acquire(ctx, cacheDigest, func(ctx context.Context) (cacheapp.Access, func(context.Context) error, error) {
-		definition, buildErr := cacheDefinition()
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		component, buildErr := startImmutableComponent(ctx, snapshot, f.logging, definition)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
-	if err != nil {
-		return err
-	}
-	generation.recordResource("cache", reused)
 
-	i18nDigest, err := snapshot.SectionDigest("i18n")
+	generation.i18n, err = acquireConfiguredResource(ctx, generation, f.i18nPool, f.resources.I18n)
 	if err != nil {
 		return err
 	}
-	generation.i18n, reused, err = f.i18nPool.acquire(ctx, i18nDigest, func(ctx context.Context) (i18n.Translator, func(context.Context) error, error) {
-		definition, buildErr := i18nDefinition(f.blueprint.messages)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		component, buildErr := startImmutableComponent(ctx, snapshot, f.logging, definition)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
-	if err != nil {
-		return err
-	}
-	generation.recordResource("i18n", reused)
 
-	storageDigest, err := snapshot.SectionDigest("storage")
+	generation.storage, err = acquireConfiguredResource(ctx, generation, f.storagePool, f.resources.Storage)
 	if err != nil {
 		return err
 	}
-	generation.storage, reused, err = f.storagePool.acquire(ctx, storageDigest, func(ctx context.Context) (storageapp.Access, func(context.Context) error, error) {
-		definition, buildErr := storageDefinition()
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		component, buildErr := startImmutableComponent(ctx, snapshot, f.logging, definition)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
-	if err != nil {
-		return err
-	}
-	generation.recordResource("storage", reused)
 
 	generation.metrics, reused, err = f.metricsPool.acquire(ctx, "process", func(ctx context.Context) (pkgobservability.Metrics, func(context.Context) error, error) {
 		definition, buildErr := kernelcomposition.ObservabilityMetricsDefinition()
@@ -157,28 +91,17 @@ func (generation *applicationGeneration) prepareSharedResources(ctx context.Cont
 func (generation *applicationGeneration) prepareExecutionAndMessaging(ctx context.Context) error {
 	f := generation.factory
 	snapshot := generation.snapshot
-	var reused bool
-	executionDigest, err := snapshot.SectionDigest("execution")
+	var err error
+	generation.execution, err = acquireConfiguredResource(ctx, generation, f.executionPool, f.resources.Execution)
 	if err != nil {
 		return err
 	}
-	generation.execution, reused, err = f.executionPool.acquire(ctx, executionDigest, func(ctx context.Context) (executionapp.Access, func(context.Context) error, error) {
-		component, buildErr := startImmutableExecution(ctx, snapshot, f.logging)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
-	if err != nil {
-		return err
-	}
-	generation.recordResource("execution", reused)
 
 	messagingDefinition, err := messagingapp.Definition(messagingapp.Dependencies{
 		Generation: generation.id, Logger: generation.logger.value(), Clock: f.clock,
 		Execution: generation.execution.value(), ExecutionHealth: generation.execution.value().Health,
 		Telemetry: generation.telemetry.output,
-		Factories: []messagingapp.Factory{rabbitmqapp.Factory()},
+		Factories: f.messagingFactories, InactiveRoutes: generation.selected.inactiveRoutes,
 	})
 	if err != nil {
 		return fmt.Errorf("define messaging app: %w", err)

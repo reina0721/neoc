@@ -1,6 +1,6 @@
 # Todo 应用模块
 
-Todo 是本仓库首个真实应用模块，也是一个纵向业务切片。HTTP 与 CLI 共享同一个 Service，数据通过 Kernel 提供的稳定 Database Access 持久化；默认配置使用 SQLite。
+Todo 是默认启用的纵向业务切片。HTTP 与 CLI 共享同一个 Service，数据通过 Kernel 提供的稳定 Database Access 持久化。默认配置使用 SQLite。
 
 ## 目录
 
@@ -25,7 +25,7 @@ todo/
 
 `httpcontract` 定义 Todo 的 HTTP DTO 与窄 `Operations` 接口。`handler` 实现这些操作，负责 DTO 映射、读取 `ActorAccess` 和呈现错误。`binding/http` 定义 Huma typed input/output、operation metadata 与无资源 registration。生成器通过产品目录消费静态声明，运行时组合根用同一声明绑定当代处理器。
 
-[Todo 清单](extension.json) 声明参与的入口，[产品工厂](binding/console/runtime.go) 接收当前代借出的能力。仅摘除清单可保留源码，也可整目录移除。运行正式生成命令后，Todo 的协议、权限、CLI、配置、迁移和翻译随之移出产品。
+[Todo 清单](extension.json) 声明编译入口，[运行工厂](binding/console/runtime.go) 接收当前代借出的能力。设置 `extensions.todo.enabled: false` 后，Service 提交不带 Todo HTTP 入口的代，Todo CLI 调用被明确拒绝。已保存数据及编译入产品的静态契约仍可供重新启用。派生产品可以移除清单或目录后重新生成，从编译产物摘除 Todo。
 
 ## 业务操作
 

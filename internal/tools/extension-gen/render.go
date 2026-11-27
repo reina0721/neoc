@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/projectlayout"
 )
 
@@ -20,21 +21,12 @@ type extensionRenderer struct {
 	modulePath  string
 	modulesRoot string
 	manifests   []extensionManifest
+	stages      map[phase]phasePlan
+	modules     []assembly.Module
 }
 
-// runtimeSlots 为显式依赖名指定当前候选代际的有类型来源。
-var runtimeSlots = map[string]string{
-	"snapshot":        "deps.Snapshot",
-	"database":        "deps.Database",
-	"clock":           "deps.Clock",
-	"idGenerator":     "deps.IDGenerator",
-	"execution":       "deps.Execution",
-	"translator":      "deps.Translator",
-	"authorizeAction": "deps.AuthorizeAction",
-}
-
-func renderAll(modulePath string, layout projectlayout.Layout, manifests []extensionManifest) ([]generatedOutput, error) {
-	renderer := extensionRenderer{modulePath, layout.Roots.Modules, manifests}
+func renderAll(modulePath string, layout projectlayout.Layout, manifests []extensionManifest, stages map[phase]phasePlan, modules []assembly.Module) ([]generatedOutput, error) {
+	renderer := extensionRenderer{modulePath: modulePath, modulesRoot: layout.Roots.Modules, manifests: manifests, stages: stages, modules: modules}
 	wiring := layout.GeneratedArtifacts.ConsoleWiring
 	files := []struct {
 		name        string
@@ -42,6 +34,7 @@ func renderAll(modulePath string, layout projectlayout.Layout, manifests []exten
 		render      func(*goSource)
 	}{
 		{path.Join(layout.GeneratedArtifacts.ConsoleHTTPCatalog, "registrations.gen.go"), "httpcatalog", renderer.http},
+		{path.Join(wiring, "catalog.gen.go"), "wiring", renderer.catalog},
 		{path.Join(wiring, "configuration.gen.go"), "wiring", renderer.configuration},
 		{path.Join(wiring, "permissions.gen.go"), "wiring", renderer.permissions},
 		{path.Join(wiring, "migrations.gen.go"), "wiring", renderer.migrations},
@@ -65,36 +58,73 @@ func renderAll(modulePath string, layout projectlayout.Layout, manifests []exten
 
 func (r extensionRenderer) http(s *goSource) {
 	s.addImport("humabinding", path.Join(r.modulePath, "internal/transport/http/humabinding"))
-	s.line("// Registrations 返回可脱离运行资源读取的 Console HTTP 声明。")
-	s.line("func Registrations() []humabinding.Registration {")
-	s.line("return []humabinding.Registration{")
+	s.line("// ModuleRegistration 保留静态 HTTP 声明的模块归属。")
+	s.line("type ModuleRegistration struct { Owner string; Registration humabinding.Registration }")
+	s.line("// OwnedRegistrations 返回不依赖运行资源的所有 HTTP 声明。")
+	s.line("func OwnedRegistrations() []ModuleRegistration {")
+	s.line("return []ModuleRegistration{")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.HTTP != "" {
 			name := r.moduleImport(s, manifest.ID, "http", manifest.Facets.HTTP)
-			s.line("%s.Registration(),", name)
+			s.line("{Owner: %q, Registration: %s.Registration()},", manifest.ID, name)
 		}
 	}
 	s.line("}")
+	s.line("}")
+	s.line("// Registrations 返回构建时 API 契约的编译全集。")
+	s.line("func Registrations() []humabinding.Registration { return SelectedRegistrations(nil) }")
+	s.line("// SelectedRegistrations 把已知模块归属投影为候选代的 HTTP 声明。")
+	s.line("func SelectedRegistrations(enabled func(string) bool) []humabinding.Registration {")
+	s.line("owned := OwnedRegistrations()")
+	s.line("registrations := make([]humabinding.Registration, 0, len(owned))")
+	s.line("for _, item := range owned { if enabled == nil || enabled(item.Owner) { registrations = append(registrations, item.Registration) } }")
+	s.line("return registrations")
+	s.line("}")
+}
+
+func (r extensionRenderer) catalog(s *goSource) {
+	s.addImport("assembly", path.Join(r.modulePath, "internal/assembly"))
+	s.line("// CompiledCatalog 冻结产品编译入的模块、依赖及后台绑定归属。")
+	s.line("func CompiledCatalog() (assembly.Catalog, error) {")
+	s.line("return assembly.NewCatalog([]assembly.Module{")
+	for _, module := range r.modules {
+		s.line("{ID: %q, Required: %t, DefaultEnabled: %t,", module.ID, module.Required, module.DefaultEnabled)
+		if len(module.DependsOn) > 0 {
+			s.line("DependsOn: []assembly.ID{")
+			for _, dependency := range module.DependsOn {
+				s.line("%q,", dependency)
+			}
+			s.line("},")
+		}
+		if len(module.ScheduleTasks) > 0 {
+			s.line("ScheduleTasks: []string{")
+			for _, task := range module.ScheduleTasks {
+				s.line("%q,", task)
+			}
+			s.line("},")
+		}
+		if len(module.MessageRoutes) > 0 {
+			s.line("MessageRoutes: []string{")
+			for _, route := range module.MessageRoutes {
+				s.line("%q,", route)
+			}
+			s.line("},")
+		}
+		s.line("},")
+	}
+	s.line("})")
 	s.line("}")
 }
 
 func (r extensionRenderer) configuration(s *goSource) {
 	s.addImport("config", path.Join(r.modulePath, "internal/kernel/config"))
-	s.line("// ConfigurationBindings 返回各模块声明的配置节和默认值。")
+	s.line("// ConfigurationBindings 返回所有已编译模块的配置契约，即使部署时停用。")
 	s.line("func ConfigurationBindings(developmentGrants []string) []config.Binding {")
-	s.line("return []config.Binding{")
-	for _, manifest := range r.ordered([]string{"auth", "iam", "migration"}, []string{"ops"}) {
-		if !manifest.Facets.Configuration {
-			continue
-		}
-		name := r.moduleImport(s, manifest.ID, "config", "binding/config")
-		if manifest.ID == "auth" {
-			s.line("%s.Binding(developmentGrants...),", name)
-		} else {
-			s.line("%s.Binding(),", name)
-		}
-	}
+	s.line("return configurationBindings(ConfigurationInputs{DevelopmentGrants: developmentGrants})")
 	s.line("}")
+	s.line("func configurationBindings(host ConfigurationInputs) []config.Binding {")
+	r.renderStage(s, configurationPhase, "bindings", "config.Binding")
+	s.line("return bindings")
 	s.line("}")
 }
 
@@ -109,7 +139,7 @@ func (r extensionRenderer) permissions(s *goSource) {
 		name := r.moduleImport(s, manifest.ID, "permission", "binding/permission")
 		s.line("{Owner: %q, Definitions: %s.Definitions(),", manifest.ID, name)
 		if manifest.Facets.DevelopmentGrants {
-			s.line("DevelopmentGrants: %s.DevelopmentGrants(),", r.factoryImport(s, manifest.ID))
+			s.line("DevelopmentGrants: %s.DevelopmentGrants(),", r.moduleImport(s, manifest.ID, "extension", "binding/console"))
 		}
 		s.line("},")
 	}
@@ -135,7 +165,7 @@ func (r extensionRenderer) migrations(s *goSource) {
 
 func (r extensionRenderer) webui(s *goSource) {
 	s.addImport("webui", path.Join(r.modulePath, "internal/webui"))
-	s.line("// WebUIRegistrations 返回纳入 Console 的模块页面声明。")
+	s.line("// WebUIRegistrations 返回编译入 Console 的模块页面声明。")
 	s.line("func WebUIRegistrations() []webui.ModuleRegistration {")
 	s.line("return []webui.ModuleRegistration{")
 	for _, manifest := range r.manifests {
@@ -165,97 +195,111 @@ func (r extensionRenderer) i18n(s *goSource) {
 
 func (r extensionRenderer) cli(s *goSource) {
 	s.addImport("kernelcli", path.Join(r.modulePath, "internal/kernel/cli"))
-	s.addImport("extensionapi", path.Join(r.modulePath, "internal/console/extensionapi"))
-	migrationCLI := r.moduleImport(s, "migration", "cli", "binding/cli")
-	iamCLI := r.moduleImport(s, "iam", "cli", "binding/cli")
-	s.line("// CLICommands 将所选模块的命令绑定到组合根提供的窄执行端口。")
-	s.line("func CLICommands(open extensionapi.OpenInvocation, migration %s.Executor, iam %s.Executor) ([]kernelcli.Contract, error) {", migrationCLI, iamCLI)
-	s.line("var commands []kernelcli.Contract")
-	for _, manifest := range r.ordered(nil, []string{"migration", "iam"}) {
-		if !manifest.Facets.CLI {
-			continue
-		}
-		s.addImport("fmt", "fmt")
-		s.line("{")
-		switch manifest.ID {
-		case "iam", "migration":
-			// 现有必备命令由组合根执行，扩展命令通过调用期的 OpenInvocation。
-			name := r.moduleImport(s, manifest.ID, "cli", "binding/cli")
-			s.line("command, err := %s.New(%s)", name, manifest.ID)
-		default:
-			name := r.factoryImport(s, manifest.ID)
-			s.line("command, err := %s.NewCLI(open)", name)
-		}
-		s.line("if err != nil { return nil, fmt.Errorf(%q, err) }", "compose "+manifest.ID+" CLI contract: %w")
-		s.line("commands = append(commands, command)")
-		s.line("}")
-	}
+	s.line("// CLICommands 绑定编译全集的命令，业务调用由宿主按所属模块检查启用状态。")
+	s.line("func CLICommands(host CLIInputs) ([]kernelcli.Contract, error) {")
+	r.renderStage(s, cliPhase, "commands", "kernelcli.Contract")
 	s.line("return commands, nil")
 	s.line("}")
 }
 
 func (r extensionRenderer) runtime(s *goSource) {
+	s.addImport("assembly", path.Join(r.modulePath, "internal/assembly"))
 	s.addImport("extensionapi", path.Join(r.modulePath, "internal/console/extensionapi"))
-	s.line("// RuntimeExtensions 按声明构造候选代中的可选运行贡献。")
-	s.line("func RuntimeExtensions(deps RuntimeDependencies) ([]extensionapi.Runtime, error) {")
-	s.line("var extensions []extensionapi.Runtime")
-	for _, manifest := range r.manifests {
-		if manifest.Facets.Runtime == nil {
-			continue
-		}
-		s.addImport("fmt", "fmt")
-		name := r.factoryImport(s, manifest.ID)
-		var arguments []string
-		for _, slot := range manifest.Facets.Runtime {
-			arguments = append(arguments, runtimeSlots[slot])
-		}
-		s.line("{")
-		s.line("extension, err := %s.NewRuntime(%s)", name, strings.Join(arguments, ", "))
-		s.line("if err != nil { return nil, fmt.Errorf(%q, err) }", "compose "+manifest.ID+" runtime extension: %w")
-		s.line("if extension.Contribution.ID != %q { return nil, fmt.Errorf(%q, extension.Contribution.ID) }", manifest.ID, "runtime extension "+manifest.ID+" returned contribution %q")
-		if manifest.Facets.HTTP != "" && !rootBindsHTTP(manifest.ID) {
-			s.line("if extension.HTTP == nil { return nil, fmt.Errorf(%q) }", "runtime extension "+manifest.ID+" declares HTTP without a runtime registration")
-		} else {
-			s.line("if extension.HTTP != nil { return nil, fmt.Errorf(%q) }", "runtime extension "+manifest.ID+" returned an undeclared runtime HTTP registration")
-		}
-		s.line("extensions = append(extensions, extension)")
-		s.line("}")
-	}
+	s.line("// RuntimeExtensions 仅构造候选代中已启用的模块贡献及 HTTP 接线。")
+	s.line("func RuntimeExtensions(selection assembly.Selection, host RuntimeDependencies) ([]extensionapi.Runtime, error) {")
+	r.renderStage(s, runtimePhase, "extensions", "extensionapi.Runtime")
 	s.line("return extensions, nil")
 	s.line("}")
 }
 
+func (r extensionRenderer) renderStage(s *goSource, stage phase, result, resultType string) {
+	plan := r.stages[stage]
+	s.line("var %s []%s", result, resultType)
+	for _, node := range plan.nodes {
+		if node.used {
+			s.line("var %s %s.%s", node.resultName(), r.stageImport(s, stage, node), node.factory.resultType)
+		}
+	}
+	for _, node := range plan.nodes {
+		name := r.stageImport(s, stage, node)
+		factory := node.factory
+		id := node.manifest.ID
+		if stage == runtimePhase {
+			s.line("if selection.Enabled(%q) {", id)
+		} else {
+			s.line("{")
+		}
+		arguments := renderArguments(plan, node)
+		if stage == configurationPhase {
+			s.line("bound := %s.%s(%s)", name, factory.Factory, arguments)
+		} else {
+			s.addImport("fmt", "fmt")
+			for _, use := range factory.arguments {
+				if use.ForModule {
+					s.line("if %s == nil { return nil, fmt.Errorf(%q) }", use.Port, "extension "+id+" "+string(stage)+" requires callable host port "+use.Port)
+				}
+			}
+			s.line("bound, err := %s.%s(%s)", name, factory.Factory, arguments)
+			s.line("if err != nil { return nil, fmt.Errorf(%q, err) }", "compose "+id+" "+string(stage)+" binding: %w")
+		}
+		if node.used {
+			s.line("%s = bound", node.resultName())
+		}
+		value := "bound"
+		switch stage {
+		case configurationPhase:
+			if factory.resultType != "" {
+				value = "bound.Binding"
+			}
+		case cliPhase:
+			if factory.resultType != "" {
+				value = "bound.Command"
+			}
+			if !slices.ContainsFunc(r.modules, func(module assembly.Module) bool {
+				return string(module.ID) == id && module.Required
+			}) {
+				s.line("if host.Guard == nil { return nil, fmt.Errorf(%q) }", "optional extension "+id+" CLI activation guard is required")
+				value = fmt.Sprintf("host.Guard(%q, %s)", id, value)
+			}
+		case runtimePhase:
+			s.line("if bound.Contribution.ID != %q { return nil, fmt.Errorf(%q, bound.Contribution.ID) }", id, "runtime extension "+id+" returned contribution %q")
+			if node.manifest.Facets.HTTP != "" {
+				s.line("if bound.HTTP == nil { return nil, fmt.Errorf(%q) }", "runtime extension "+id+" declares HTTP without a runtime registration")
+			} else {
+				s.line("if bound.HTTP != nil { return nil, fmt.Errorf(%q) }", "runtime extension "+id+" returned an undeclared runtime HTTP registration")
+			}
+			value = "extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP}"
+		}
+		s.line("%s = append(%s, %s)", result, result, value)
+		s.line("}")
+	}
+}
+
+func renderArguments(plan phasePlan, node *phaseNode) string {
+	arguments := make([]string, 0, len(node.factory.arguments))
+	for _, dependency := range node.factory.arguments {
+		expression := dependency.Port
+		if port, crossModule := strings.CutPrefix(dependency.Port, "port."); crossModule {
+			provider := plan.providers[port]
+			expression = provider.node.resultName() + "." + provider.field
+		}
+		if dependency.ForModule {
+			expression += fmt.Sprintf("(%q)", node.manifest.ID)
+		}
+		if dependency.expand {
+			expression += "..."
+		}
+		arguments = append(arguments, expression)
+	}
+	return strings.Join(arguments, ", ")
+}
+
+func (r extensionRenderer) stageImport(s *goSource, stage phase, node *phaseNode) string {
+	return r.moduleImport(s, node.manifest.ID, string(stage), node.factory.Binding)
+}
+
 func (r extensionRenderer) moduleImport(s *goSource, id, facet, relative string) string {
 	return s.addImport(strings.ReplaceAll(id, "-", "_")+"_"+facet, path.Join(r.modulePath, r.modulesRoot, id, relative))
-}
-
-func (r extensionRenderer) factoryImport(s *goSource, id string) string {
-	return r.moduleImport(s, id, "extension", "binding/console")
-}
-
-// ordered 保留既有入口的显式顺序，其余扩展沿目录名顺序追加，不影响产品选择。
-func (r extensionRenderer) ordered(first, last []string) []extensionManifest {
-	byID := make(map[string]extensionManifest, len(r.manifests))
-	for _, manifest := range r.manifests {
-		byID[manifest.ID] = manifest
-	}
-	ordered := make([]extensionManifest, 0, len(r.manifests))
-	for _, id := range first {
-		if manifest, exists := byID[id]; exists {
-			ordered = append(ordered, manifest)
-		}
-	}
-	for _, manifest := range r.manifests {
-		if !slices.Contains(first, manifest.ID) && !slices.Contains(last, manifest.ID) {
-			ordered = append(ordered, manifest)
-		}
-	}
-	for _, id := range last {
-		if manifest, exists := byID[id]; exists {
-			ordered = append(ordered, manifest)
-		}
-	}
-	return ordered
 }
 
 type goSource struct {

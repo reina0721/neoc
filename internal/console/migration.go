@@ -9,22 +9,24 @@ import (
 	migrationconfig "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
 	"github.com/reina0721/neoc/internal/console/wiring"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
-	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	pkgdatabase "github.com/reina0721/neoc/pkg/database"
 	"github.com/reina0721/neoc/pkg/logger"
 )
 
-type migrationExecutor struct{ application *Application }
+type migrationExecutor struct {
+	scope   commandScope
+	logging logger.Logger
+}
 
 func (e migrationExecutor) MigrationStatus(ctx context.Context) (migration.Status, error) {
-	return e.application.executeMigration(ctx, "db.migrate.status", func(ctx context.Context, service *migration.Service) (migration.Status, error) {
+	return e.executeMigration(ctx, "db.migrate.status", func(ctx context.Context, service *migration.Service) (migration.Status, error) {
 		return service.Status(ctx)
 	})
 }
 
 func (e migrationExecutor) MigrationUp(ctx context.Context) (migration.Status, error) {
-	return e.application.executeMigration(ctx, "db.migrate.up", func(ctx context.Context, service *migration.Service) (migration.Status, error) {
+	return e.executeMigration(ctx, "db.migrate.up", func(ctx context.Context, service *migration.Service) (migration.Status, error) {
 		return service.Up(ctx)
 	})
 }
@@ -50,7 +52,7 @@ func applicationMigrationService(snapshot config.Snapshot, databaseConfig pkgdat
 	return module.Service, nil
 }
 
-func (a *Application) executeMigration(
+func (e migrationExecutor) executeMigration(
 	ctx context.Context,
 	operationName string,
 	operation func(context.Context, *migration.Service) (migration.Status, error),
@@ -64,26 +66,14 @@ func (a *Application) executeMigration(
 	if operation == nil {
 		return migration.Status{}, fmt.Errorf("migration application operation is nil")
 	}
-	logging := a.config.Logging.Logger()
+	logging := e.logging
 	logMigrationStarted(logging, operationName)
-	bindings, err := kernelcomposition.ConfigurationBindings(a.blueprint.configurationBindings()...)
+	command, err := e.scope.load()
 	if err != nil {
-		logMigrationFailed(logging, operationName, "compose-config", err)
-		return migration.Status{}, fmt.Errorf("compose migration configuration bindings: %w", err)
+		logMigrationFailed(logging, operationName, "prepare-config", err)
+		return migration.Status{}, fmt.Errorf("prepare migration configuration: %w", err)
 	}
-	loader := config.New(
-		config.FileSource(a.config.ConfigPath),
-		config.EnvSource(a.config.EnvironmentPrefix),
-	)
-	snapshot, err := loader.Load(ctx)
-	if err != nil {
-		logMigrationFailed(logging, operationName, "load-config", err)
-		return migration.Status{}, fmt.Errorf("load migration configuration: %w", err)
-	}
-	if err := config.ValidateCandidate(snapshot, bindings...); err != nil {
-		logMigrationFailed(logging, operationName, "validate-config", err)
-		return migration.Status{}, fmt.Errorf("validate migration configuration: %w", err)
-	}
+	snapshot := command.snapshot
 	databaseConfig, err := databaseapp.Decode(snapshot)
 	if err != nil {
 		logMigrationFailed(logging, operationName, "decode-database", err)

@@ -21,11 +21,20 @@ func NewHub() *Hub { return &Hub{} }
 
 // Commit 先关闭旧代准入再开放候选，确保同 Consumer ID 在单进程内不跨代重叠。
 func (h *Hub) Commit(ctx context.Context, candidate Control) error {
+	return h.CommitWith(ctx, candidate, nil)
+}
+
+// CommitWith 暂停旧消费者并准备候选订阅。发布回调成功后才开放候选消息。
+// 回调不访问消息 Hub，失败时恢复旧代并取消候选订阅。
+func (h *Hub) CommitWith(ctx context.Context, candidate Control, publish func() error) error {
 	if ctx == nil {
 		return fmt.Errorf("messaging hub commit context is nil")
 	}
 	if candidate == nil {
 		return fmt.Errorf("messaging hub candidate is nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -39,17 +48,50 @@ func (h *Hub) Commit(ctx context.Context, candidate Control) error {
 			return joined
 		}
 	}
-	if err := candidate.Activate(ctx); err != nil {
-		joined := fmt.Errorf("activate candidate messaging generation: %w", err)
-		if previous != nil {
-			if restoreErr := previous.Activate(context.WithoutCancel(ctx)); restoreErr != nil {
-				joined = errors.Join(joined, fmt.Errorf("restore previous messaging generation: %w", restoreErr))
-			}
+	accept, err := candidate.PrepareConsumers(ctx)
+	if err != nil {
+		return h.rollback(ctx, previous, candidate, fmt.Errorf("prepare candidate messaging consumers: %w", err))
+	}
+	if accept == nil {
+		return h.rollback(ctx, previous, candidate, fmt.Errorf("candidate messaging admission has no publish operation"))
+	}
+	if err := ctx.Err(); err != nil {
+		return h.rollback(ctx, previous, candidate, err)
+	}
+	if publish != nil {
+		if err := publish(); err != nil {
+			return h.rollback(ctx, previous, candidate, err)
 		}
-		return joined
 	}
 	h.current = candidate
+	accept()
 	return nil
+}
+
+func (h *Hub) rollback(ctx context.Context, previous, candidate Control, cause error) error {
+	cleanup := context.WithoutCancel(ctx)
+	if err := candidate.Deactivate(cleanup); err != nil {
+		cause = errors.Join(cause, fmt.Errorf("deactivate unpublished messaging generation: %w", err))
+	}
+	if previous != nil {
+		if err := previous.Activate(cleanup); err != nil {
+			cause = errors.Join(cause, fmt.Errorf("restore previous messaging generation: %w", err))
+		}
+	}
+	return cause
+}
+
+// Restore 重试失败发布的消息恢复，仅重开仍是当前代的准入。
+func (h *Hub) Restore(ctx context.Context, previous Control) error {
+	if ctx == nil || previous == nil {
+		return fmt.Errorf("messaging restore context or previous generation is nil")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.current != previous {
+		return fmt.Errorf("previous messaging generation is no longer current")
+	}
+	return previous.Activate(ctx)
 }
 
 // Retire 只撤销仍为当前候选的消息准入。
@@ -66,7 +108,9 @@ func (h *Hub) Retire(ctx context.Context, candidate Control) error {
 		return nil
 	}
 	err := candidate.Deactivate(ctx)
-	h.current = nil
+	if err == nil {
+		h.current = nil
+	}
 	return err
 }
 
@@ -100,6 +144,8 @@ func (h *Hub) Stop(ctx context.Context) error {
 		return nil
 	}
 	err := h.current.Deactivate(ctx)
-	h.current = nil
+	if err == nil {
+		h.current = nil
+	}
 	return err
 }

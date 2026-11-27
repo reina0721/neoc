@@ -2,7 +2,6 @@ package composition
 
 import (
 	"bytes"
-	"github.com/reina0721/neoc/pkg/idgen"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 	"github.com/reina0721/neoc/internal/kernel/config"
 	pkgcli "github.com/reina0721/neoc/pkg/cli"
 	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/health"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 func TestKernelNewDoesNotComposeCapabilities(t *testing.T) {
@@ -53,6 +54,49 @@ func TestComposeBuildsServiceCapabilitiesWithoutCLI(t *testing.T) {
 	}
 	if got := capabilities.Clock.Now(); !got.Equal(instant) {
 		t.Fatalf("Clock.Now() = %v, want %v", got, instant)
+	}
+}
+
+func TestComposeInvocationValidatesAllSectionsAndStartsOnlyCommandResources(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		messageFile   string
+		wantRejection bool
+	}{
+		{name: "valid missing file remains unopened", messageFile: "missing.zh-CN.yaml"},
+		{name: "invalid unstarted section is rejected", messageFile: "invalid.zh-CN.toml", wantRejection: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			directory := t.TempDir()
+			runtime := newTestRuntime(t, config.MapSource("command", map[string]any{
+				"database": map[string]any{"dsn": filepath.ToSlash(filepath.Join(directory, "command.db"))},
+				"i18n":     map[string]any{"messageFiles": []any{filepath.ToSlash(filepath.Join(directory, test.messageFile))}},
+			}))
+			capabilities, coordinator, err := ComposeInvocation(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := coordinator.Prepare(t.Context()); test.wantRejection {
+				if err == nil || !strings.Contains(err.Error(), "i18n") {
+					t.Fatalf("Prepare() rejected unstarted i18n section with error %v", err)
+				}
+				return
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if err := coordinator.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := capabilities.Database.Ping(t.Context()); err != nil {
+				t.Error(err)
+			}
+			if result, err := capabilities.Execution.Health(); err != nil || result.Status != health.StatusPass {
+				t.Errorf("execution health = %+v, %v", result, err)
+			}
+			if err := coordinator.Stop(t.Context()); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }
 

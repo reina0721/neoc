@@ -11,13 +11,34 @@ import (
 	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
-// Registrations 返回可脱离运行资源读取的 Console HTTP 声明。
-func Registrations() []humabinding.Registration {
-	return []humabinding.Registration{
-		auth_http.Registration(),
-		iam_http.Registration(),
-		navigation_http.Registration(),
-		organization_http.Registration(),
-		todo_http.Registration(),
+// ModuleRegistration 保留静态 HTTP 声明的模块归属。
+type ModuleRegistration struct {
+	Owner        string
+	Registration humabinding.Registration
+}
+
+// OwnedRegistrations 返回不依赖运行资源的所有 HTTP 声明。
+func OwnedRegistrations() []ModuleRegistration {
+	return []ModuleRegistration{
+		{Owner: "auth", Registration: auth_http.Registration()},
+		{Owner: "iam", Registration: iam_http.Registration()},
+		{Owner: "navigation", Registration: navigation_http.Registration()},
+		{Owner: "organization", Registration: organization_http.Registration()},
+		{Owner: "todo", Registration: todo_http.Registration()},
 	}
+}
+
+// Registrations 返回构建时 API 契约的编译全集。
+func Registrations() []humabinding.Registration { return SelectedRegistrations(nil) }
+
+// SelectedRegistrations 把已知模块归属投影为候选代的 HTTP 声明。
+func SelectedRegistrations(enabled func(string) bool) []humabinding.Registration {
+	owned := OwnedRegistrations()
+	registrations := make([]humabinding.Registration, 0, len(owned))
+	for _, item := range owned {
+		if enabled == nil || enabled(item.Owner) {
+			registrations = append(registrations, item.Registration)
+		}
+	}
+	return registrations
 }

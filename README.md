@@ -11,10 +11,10 @@ Neo-C 处于**开发阶段**，尚未正式发布。本仓库维护单一 Go mod
 - `origin/main` 是共享开发基线，不等于正式 release；只有后续经明确确认产生的首个正式 tag/release 才冻结首发 migration、API 和配置兼容基线。
 - 开发期间以单一当前基线维护模块归属、schema、命名和装配方式。演进记录由 Git 保存，主题文档描述当前设计和用法。
 - “首发前可重整 baseline”不授权删除本地数据库、配置或其他用户数据。任何重建都必须先只读确认目标、说明损失与恢复方式，并获得当次明确授权。
-- Todo 是当前默认保留、可完整删除的学习型业务垂直切片，不是 Kernel 或任何其它业务模块的底座依赖。是否移除 Todo 属于产品范围决策，不能由 migration 或实现便利性暗中决定。
+- Todo 是默认启用的学习型业务切片。部署时可用配置关闭，派生产品也可在源码层摘除。关闭运行入口会保留已有数据与编译入产品的迁移契约。
 - 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、项目身份和交付状态见[项目范围与当前状态](docs/repository-scope.md)。
 
-每项业务的实现与选择清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。添加模块的 `extension.json` 后，在仓库根运行 `go generate ./internal/transport/http/api`，同时更新产品接线与 HTTP 契约。可选业务可以只移除清单，也可以整目录摘除。接入示例见[应用模块开发指南](docs/development/application-module-development.md#产品扩展目录)。
+每项业务的实现与清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。增删编译入产品的模块后，在仓库根运行 `go generate ./internal/transport/http/api` 更新 Go 接线与 HTTP 契约。已编译的可选模块可通过 `extensions.<id>.enabled` 在运行中切换。候选配置校验失败时，当前服务继续使用上一次成功提交的选集。见[配置说明](docs/configuration/README.md#扩展启用)。
 
 ## 五分钟本地启动
 
@@ -63,7 +63,7 @@ Invoke-RestMethod http://127.0.0.1:9090/readyz
 
 ## 架构摘要
 
-应用入口 `cmd/app` 只负责进程 I/O、基线日志和信号处理；`internal/console` 显式装配 Bootstrap CLI、migration one-shot 与长期 Service。长期 Service 使用 Application Generation 管理配置快照、资源复用、listener、定时任务与消息 Consumer 准入交接、ready 状态和优雅停止。
+应用入口 `cmd/app` 负责进程 I/O、基线日志和信号处理。`internal/console` 装配 Bootstrap CLI、migration one-shot 与长期 Service。Service 用 Application Generation 提交同一配置快照解析的扩展选集，协调资源复用、HTTP listener、调度和消息准入。
 
 配置严格按 owner 注册，未知配置节会在资源副作用前失败；`config init`、`db migrate` 和长期 Service 必须识别同一套应用配置节，避免“生成的配置自己不能启动”的漂移。
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"sync"
 
 	opsmodel "github.com/reina0721/neoc/internal/console/modules/ops/model"
 	"github.com/reina0721/neoc/internal/console/wiring"
@@ -150,7 +151,14 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	commands, err := wiring.CLICommands(a.openInvocation, migrationExecutor{application: a}, iamExecutor{application: a})
+	// 每次命令执行独占一个惰性配置候选，帮助和 config init 只读取编译目录。
+	scope := commandScope{load: sync.OnceValues(func() (commandConfiguration, error) {
+		return a.prepareCommandConfiguration(ctx)
+	})}
+	commands, err := wiring.CLICommands(wiring.CLIInputs{
+		Guard: scope.guard, OpenFor: scope.openInvocationFor, Migration: migrationExecutor{scope: scope, logging: a.config.Logging.Logger()},
+		IAM: iamExecutor{application: a, scope: scope},
+	})
 	if err != nil {
 		return err
 	}

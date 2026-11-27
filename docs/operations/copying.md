@@ -29,7 +29,7 @@ go build ./...
 
 ### 在源码副本中摘除 Todo
 
-在派生产品的源码副本中移除 `internal/console/modules/todo/extension.json` 即可保留 Todo 源码并停止选用它。若要连同业务代码、资源与迁移文件一起摘除，移除 `internal/console/modules/todo/`。两种操作都要重新生成接线。必备模块的选择和发布顺序由 Console 维护。
+只需关闭部署中的 Todo 时，设置 [`extensions.todo.enabled`](../configuration/README.md#扩展启用)。派生产品可移除 `internal/console/modules/todo/extension.json` 保留未编译的源码，也可移除整个 `internal/console/modules/todo/`。源码裁剪后重新生成接线，并从部署配置中移除对应扩展、配置节和权限引用。必备模块由 Console 产品策略维护。
 
 在副本中重新生成 HTTP 契约、编译并用新配置验证。仅含 Go 后端的副本使用相同命令。
 

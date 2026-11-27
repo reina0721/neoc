@@ -107,6 +107,21 @@ func TestHandleDeliveryLogsRejectedDecodeBoundary(t *testing.T) {
 	}
 }
 
+func TestHandleDeliveryDoesNotSettleUnpublishedDelivery(t *testing.T) {
+	acknowledger := &recordingAcknowledger{}
+	current := &provider{}
+	current.handleDelivery(t.Context(), messagingapp.Consumer{
+		AwaitPublication: func(context.Context) bool { return false },
+		Handle: func(context.Context, messagingapp.Incoming) messagingapp.Disposition {
+			t.Fatal("unpublished delivery invoked handler")
+			return 0
+		},
+	}, amqp.Delivery{Acknowledger: acknowledger})
+	if acknowledger.operation != "" {
+		t.Fatalf("unpublished malformed message was settled as %q", acknowledger.operation)
+	}
+}
+
 func TestHandleDeliveryKeepsAcknowledgementAmbiguityInDiagnostics(t *testing.T) {
 	contract := testContract(t)
 	acknowledger := &recordingAcknowledger{err: errors.New("channel closed")}

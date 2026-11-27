@@ -30,7 +30,7 @@ type translator struct {
 
 // Definition 返回使用启动期消息目录的 I18n 组件声明。
 func Definition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
+	source, err := configurationSource()
 	if err != nil {
 		return app.Definition[pkgi18n.Translator]{}, err
 	}
@@ -42,6 +42,19 @@ func Definition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], er
 		app.Leased(newTranslator),
 		app.KernelInstanceSwap,
 	)
+}
+
+// Configuration 返回 I18n 的配置契约供只读校验和生成默认配置使用。
+func Configuration() (config.Binding, error) {
+	source, err := configurationSource()
+	if err != nil {
+		return config.Binding{}, err
+	}
+	return source.Binding(ID), nil
+}
+
+func configurationSource() (app.ConfiguredSource[Config], error) {
+	return app.Configured(ConfigPath, decode, defaults{})
 }
 
 func newTranslator(delegate app.Lease[pkgi18n.Translator]) (pkgi18n.Translator, error) {

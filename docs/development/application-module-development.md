@@ -48,7 +48,7 @@ Provider 边界见[业务模块接入消息系统适配能力](./messaging-capab
 
 ## 2. 必答能力评估
 
-每个新增模块的研究报告必须填写以下评估。字段必须出现；不适用时写明原因。即使结论为“不需要新能力”，也必须列出现有能力复用证据，不能用未提及表示已经检查。
+开始实现前，根据实际用例完成以下评估。记录现有能力的复用证据以及新增依赖的选择理由。
 
 | 维度 | 必答问题 | 交付结果 |
 | --- | --- | --- |
@@ -153,23 +153,26 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 ### 产品扩展目录
 
-每个模块的实现与选择清单都在 `internal/console/modules/<业务ID>/`。直属目录中存在 `extension.json` 即参与生成，清单 ID 必须等于目录名。移除可选模块的清单可保留源码，完整摘除只需移走一个目录。必备模块缺少清单或现有清单无效时，生成器报错。模块需要把产品依赖交给业务时，将工厂放在自己的 `binding/console`。
+每个模块的实现和 `extension.json` 都在 `internal/console/modules/<业务ID>/`。清单的 ID 等于目录名，使用 `schemaVersion: 2`。清单是否存在决定模块是否编译入产品。必备模块由 [Console 产品策略](../../internal/console/productpolicy/policy.go) 指定，缺失时生成失败。可选模块生效状态由 `extensions.<id>.enabled` 决定，省略会采用清单的默认值。关闭运行入口会保留配置、权限、翻译和迁移契约。
 
 例如，一个只发布权限的模块可以提供 `binding/permission.Definitions()`，并声明：
 
 ```json
-{"schemaVersion": 1, "id": "reports", "facets": {"permissions": true}}
+{"schemaVersion": 2, "id": "reports", "facets": {"permissions": true}}
 ```
 
 | 清单字段 | 接入契约 |
 | --- | --- |
-| `http` | 静态协议包的相对路径，取 `binding/http` 或 `binding/http/contract`，提供无资源的 `Registration()`。可选 HTTP 扩展的运行工厂还须交付业务 HTTP registration。 |
-| `configuration`、`permissions`、`migrations`、`webui`、`i18n` | 值为 `true` 时，分别从业务的对应 binding 读取 `Binding()`、`Definitions()`、`Set()`、`Binding()`、`Messages()`。未声明的入口不生成接线。 |
-| `developmentGrants` | 明确需要开发模式授权的扩展声明该项，并由 `binding/console` 提供 `DevelopmentGrants()`。Blueprint 核对权限定义和开发授权的所属模块，引用其他模块的权限会在应用构造时失败。 |
-| `cli` | 可选业务在 `binding/console` 提供 `NewCLI(extensionapi.OpenInvocation)`。构造命令时只绑定工厂，执行时才打开单次调用。 |
-| `runtime` | 数组按工厂形参顺序列出所需能力。可用值为 `snapshot`、`database`、`clock`、`idGenerator`、`execution`、`translator`、`authorizeAction`。生成器以普通 Go 调用执行 `NewRuntime(...)`，编译器检查形参，组合根校验返回的业务 ID。空数组表示零参数工厂，省略表示没有运行工厂。 |
+| `defaultEnabled`、`dependsOn` | 顶层必填的布尔启用默认值，以及按需声明的模块依赖。当前候选启用模块时，声明的依赖也必须启用。 |
+| `scheduleTasks`、`messageRoutes` | 顶层声明 Task ID 和消息 Route ID 归属。运行工厂交付相应任务或消息绑定，宿主在开启准入前核对归属。 |
+| `facets.http` | 静态协议路径为 `binding/http` 或 `binding/http/contract`，提供无资源的 `Registration()`。运行工厂同时交付有处理器的 registration。 |
+| `facets.permissions`、`migrations`、`webui`、`i18n` | 值为 `true` 时，从对应 binding 读取 `Definitions()`、`Set()`、`Binding()`、`Messages()`。 |
+| `facets.developmentGrants` | 由 `binding/console` 提供 `DevelopmentGrants()`。Blueprint 校验授权归属。 |
+| `facets.configuration`、`cli`、`runtime` | 按需声明 `binding` 与 `factory`。生成器读取 Go 形参，匹配所在阶段的宿主字段，输出确定顺序的普通 Go 调用。名称不同或依赖其他模块端口时，用 `requires` 显式写参数和 `host.<字段>` 或 `port.<端口>`。模块用 `provides` 声明结果字段可提供的窄端口。命令与运行阶段的跨模块端口会自动添加启用依赖，配置阶段的端口只参与编译期元数据装配。 |
 
-在根目录执行 `go generate ./internal/transport/http/api`。这个入口先从目录生成 Go 接线，再生成 OpenAPI 和 operation inventory；旧生成物仍引用已删除的模块时也可使用。提交同一变更中的清单、业务实现与生成物。检查命令为 `go run ./internal/tools/extension-gen --check`。源码摘除在隔离副本中验证；应用运行、配置重载和数据库迁移均不扫描这些目录。新增需要特殊依赖顺序的必备能力时，由 Console 负责跨模块构造、错误处理和资源交接。
+从 [Todo](../../internal/console/modules/todo/extension.json) 查看配置、CLI 与运行工厂的完整接线，从 [Inspection 验收模块](../../internal/tools/scaffold-verify/testdata/runtimeextension/inspection/extension.json) 查看带任务的新增模块。需要在关闭时停止的后台工作接入 Scheduler 或 Messaging，由宿主协调准入和排空。
+
+修改清单、静态 HTTP 契约或工厂签名后，在根目录执行 `go generate ./internal/transport/http/api` 更新 Go 接线、OpenAPI 和 operation inventory。检查命令为 `go run ./internal/tools/extension-gen --check`。运行时使用已编译目录。
 
 ### 4.1 统一 binding 契约清单
 
@@ -227,7 +230,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 | 配置化且新旧实例可安全并存 | `app.ManagedConfigured` | 稳定 Lease facade，`KernelInstanceSwap` |
 | 配置变化不能安全热换 | `app.ManagedConfigured` | 稳定 Lease facade，`RestartRequired` |
 | 明确替换同一既有稳定 target | `app.ManagedConfiguredReplacement` | 复用 target 输出，`KernelInstanceSwap` |
-| 影响当前同步 HTTP 模块对象图 | Application Generation | 完整重建 Router/Server，对新连接提交并排空旧代 |
+| 影响当前同步 HTTP 模块对象图 | Application Generation | 构建候选 Router/Server。发布后新请求进入当前代，已经进入旧处理器的请求继续持有旧代资源 |
 
 分别回答以下问题，不能因为某个 API 已存在就机械套用：
 
@@ -306,34 +309,7 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 
 模块在 `binding/i18n` 使用 `go:embed` 携带语言文件，提供 `Messages() i18n.Source`，并在产品清单中设置 `"i18n": true`。启动时 Blueprint 校验并冻结所选模块的语言目录，Kernel 与各代共用同一目录。Handler 使用注入的 `pkg/i18n.Translator`；消息 ID 由所属模块定义，例如 `todo.error.todo_not_found`。业务翻译随二进制交付。部署者需要覆盖文案时，通过 `i18n.messageFiles` 指定外部文件。
 
-## 9. 研究报告最小输出
-
-新增模块的 `research/Rxxx-<semantic-name>/report.md` 至少包含：
-
-```text
-## 用例与外部副作用
-## 现有 Capability 复用清单
-## 新 Capability 与第三方边界
-## 技术候选、维护与安全核验
-## 资源、运行和配置 owner
-## 生命周期与 Reload 分类
-## 当前契约适配性
-## 承载架构适配性与收益
-## 错误、一致性和诊断
-## composition、Host、入口和迁移影响
-## 保留、升级、替换、自研、退役或架构重构结论
-## 未知、PoC 与重新确认条件
-```
-
-允许合并标题，但所有语义必须可检索。结论必须是以下之一：
-
-- 现有能力足够，可以形成模块实施计划；
-- 需要模块专属 Adapter/Participant，当前公共契约足够；
-- 需要新的底层 Capability，先形成独立接入设计；
-- 当前契约无法表达需求，停止计划并升级研究或 ADR；
-- 证据不足，研究门禁未通过。
-
-## 10. 验证与完成标准
+## 9. 验证与完成标准
 
 模块最低验证按实际入口和资源选择，不为目录完整制造无关测试：
 

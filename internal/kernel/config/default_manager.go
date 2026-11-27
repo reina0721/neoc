@@ -93,6 +93,21 @@ func validateBindings(requireDefaults bool, copied ...Binding) error {
 	return nil
 }
 
+// SectionValidationError 携带编译期配置归属，供诊断标出失败位置而不暴露部署值。
+type SectionValidationError struct {
+	Owner string
+	Path  string
+	cause error
+}
+
+// Error 将配置归属与原始错误组合为调用方诊断。
+func (err *SectionValidationError) Error() string {
+	return fmt.Sprintf("validate config section %s at %s: %v", err.Owner, err.Path, err.cause)
+}
+
+// Unwrap 保留具体配置校验错误。
+func (err *SectionValidationError) Unwrap() error { return err.cause }
+
 // ValidateCandidate 对完整候选执行未知 section 门禁和每个 owner 的严格校验。
 func ValidateCandidate(snapshot Snapshot, bindings ...Binding) error {
 	knownRoots := make(map[string]struct{}, len(bindings))
@@ -106,7 +121,7 @@ func ValidateCandidate(snapshot Snapshot, bindings ...Binding) error {
 			return fmt.Errorf("config section %s validator is nil", binding.CapabilityID)
 		}
 		if err := binding.Validate(snapshot); err != nil {
-			return fmt.Errorf("validate config section %s at %s: %w", binding.CapabilityID, binding.ConfigPath, err)
+			return &SectionValidationError{Owner: binding.CapabilityID, Path: binding.ConfigPath, cause: err}
 		}
 	}
 	for root := range snapshot.Data() {

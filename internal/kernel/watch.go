@@ -33,50 +33,12 @@ func (c *Coordinator) watch(ctx context.Context, onReloadError func(error), read
 		return fmt.Errorf("kernel has no file config source")
 	}
 
-	watchCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	changes := make(chan struct{}, 1)
-	notifyChange := func() {
-		select {
-		case changes <- struct{}{}:
-		default:
-		}
-	}
-	notifyReady := func() {
-		notifyChange()
-		if ready != nil {
-			close(ready)
-			ready = nil
-		}
-	}
-	watchDone := make(chan error, 1)
-	go func() {
-		watchDone <- config.WatchFiles(watchCtx, paths, c.runtime.options.Debounce, config.WatchCallbacks{
-			OnReady:  notifyReady,
-			OnChange: notifyChange,
-		})
-	}()
-
-	for {
-		select {
-		case <-ctx.Done():
-			cancel()
-			if err := <-watchDone; err != nil {
-				return err
-			}
-			return nil
-		case err := <-watchDone:
-			if err == nil {
-				return fmt.Errorf("kernel config watcher stopped unexpectedly")
-			}
+	return config.WatchReload(ctx, paths, c.runtime.options.Debounce, config.ReloadWatchCallbacks{
+		Ready: ready,
+		Reload: func(ctx context.Context) error {
+			_, err := c.Reload(ctx)
 			return err
-		case <-changes:
-			if _, err := c.Reload(ctx); err != nil {
-				if ctx.Err() != nil {
-					continue
-				}
-				onReloadError(err)
-			}
-		}
-	}
+		},
+		OnReloadError: onReloadError,
+	})
 }

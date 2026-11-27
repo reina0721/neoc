@@ -24,7 +24,7 @@ func TestManifestReadsNavigationPolicyOnEveryRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := 0
-	handler, err := newWebUIManifestHandler(catalog, func(context.Context) (webuicontract.NavigationPolicySnapshot, error) {
+	handler, err := newWebUIManifestHandler(catalog, func(string) bool { return true }, func(context.Context) (webuicontract.NavigationPolicySnapshot, error) {
 		calls++
 		if calls == 1 {
 			return enabled, nil

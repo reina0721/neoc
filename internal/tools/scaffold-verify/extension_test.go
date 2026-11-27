@@ -45,8 +45,17 @@ func TestDirectoryAddsPermissionOnlyExtension(t *testing.T) {
 	runCommand(t, directory, environment, "go", "build", "-o", application, "./cmd/app")
 	runCommand(t, deployment, environment, application, "config", "init")
 	configPath := filepath.Join(deployment, "config.yaml")
-	if bytes.Contains(readTestFile(t, configPath), []byte("reports")) {
-		t.Fatal("权限扩展进入了默认配置或开发匿名授权")
+	var defaults struct {
+		Extensions map[string]struct{ Enabled bool } `yaml:"extensions"`
+		Auth       struct {
+			AnonymousScopes []string `yaml:"anonymousScopes"`
+		} `yaml:"auth"`
+	}
+	if err := yaml.Unmarshal(readTestFile(t, configPath), &defaults); err != nil {
+		t.Fatal(err)
+	}
+	if !defaults.Extensions["reports"].Enabled || slices.Contains(defaults.Auth.AnonymousScopes, "reports:inspect") {
+		t.Fatal("权限扩展应有自己的启用开关，开发匿名用户不能因此获得新权限")
 	}
 	if help := runCommand(t, deployment, environment, application, "--help"); bytes.Contains(help, []byte("reports")) {
 		t.Fatal("权限扩展出现在 CLI 帮助")

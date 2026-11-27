@@ -4,36 +4,41 @@ package wiring
 
 import (
 	"fmt"
-	"github.com/reina0721/neoc/internal/console/extensionapi"
 	iam_cli "github.com/reina0721/neoc/internal/console/modules/iam/binding/cli"
 	migration_cli "github.com/reina0721/neoc/internal/console/modules/migration/binding/cli"
-	todo_extension "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
+	todo_cli "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
 	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
 )
 
-// CLICommands 将所选模块的命令绑定到组合根提供的窄执行端口。
-func CLICommands(open extensionapi.OpenInvocation, migration migration_cli.Executor, iam iam_cli.Executor) ([]kernelcli.Contract, error) {
+// CLICommands 绑定编译全集的命令，业务调用由宿主按所属模块检查启用状态。
+func CLICommands(host CLIInputs) ([]kernelcli.Contract, error) {
 	var commands []kernelcli.Contract
 	{
-		command, err := todo_extension.NewCLI(open)
+		bound, err := iam_cli.New(host.IAM)
 		if err != nil {
-			return nil, fmt.Errorf("compose todo CLI contract: %w", err)
+			return nil, fmt.Errorf("compose iam cli binding: %w", err)
 		}
-		commands = append(commands, command)
+		commands = append(commands, bound)
 	}
 	{
-		command, err := migration_cli.New(migration)
+		bound, err := migration_cli.New(host.Migration)
 		if err != nil {
-			return nil, fmt.Errorf("compose migration CLI contract: %w", err)
+			return nil, fmt.Errorf("compose migration cli binding: %w", err)
 		}
-		commands = append(commands, command)
+		commands = append(commands, bound)
 	}
 	{
-		command, err := iam_cli.New(iam)
-		if err != nil {
-			return nil, fmt.Errorf("compose iam CLI contract: %w", err)
+		if host.OpenFor == nil {
+			return nil, fmt.Errorf("extension todo cli requires callable host port host.OpenFor")
 		}
-		commands = append(commands, command)
+		bound, err := todo_cli.NewCLI(host.OpenFor("todo"))
+		if err != nil {
+			return nil, fmt.Errorf("compose todo cli binding: %w", err)
+		}
+		if host.Guard == nil {
+			return nil, fmt.Errorf("optional extension todo CLI activation guard is required")
+		}
+		commands = append(commands, host.Guard("todo", bound))
 	}
 	return commands, nil
 }

@@ -233,6 +233,7 @@ http:
 	process.configPath = configPath
 	process.environmentPrefix = environmentPrefix
 	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- process.run(ctx, nil) }()
 
@@ -240,7 +241,16 @@ http:
 	defer ticker.Stop()
 	timeout := time.NewTimer(5 * time.Second)
 	defer timeout.Stop()
-	httpClient := &http.Client{Timeout: 250 * time.Millisecond}
+	// 每次探测使用独立连接，取消服务前读完响应并释放客户端连接。
+	httpClient := &http.Client{
+		Transport: &http.Transport{DisableKeepAlives: true},
+		Timeout:   250 * time.Millisecond,
+	}
+	defer httpClient.CloseIdleConnections()
+	finishResponse := func(response *http.Response) error {
+		_, err := io.Copy(io.Discard, response.Body)
+		return errors.Join(err, response.Body.Close())
+	}
 	for {
 		select {
 		case err := <-done:
@@ -265,15 +275,14 @@ http:
 					Code   string `json:"code"`
 					Detail string `json:"detail"`
 				}
-				decodeErr := json.NewDecoder(missingTypeResponse.Body).Decode(&missingTypePayload)
-				missingTypeResponse.Body.Close()
-				if missingTypeResponse.StatusCode != http.StatusUnsupportedMediaType || decodeErr != nil ||
+				responseErr := errors.Join(json.NewDecoder(missingTypeResponse.Body).Decode(&missingTypePayload), finishResponse(missingTypeResponse))
+				if missingTypeResponse.StatusCode != http.StatusUnsupportedMediaType || responseErr != nil ||
 					missingTypePayload.Status != missingTypeResponse.StatusCode ||
 					missingTypePayload.Code != "unsupported_media_type" ||
 					missingTypePayload.Type != "urn:"+applicationName+":problem:unsupported_media_type" {
 					cancel()
 					<-done
-					t.Fatalf("missing Content-Type response = %d %#v, decodeErr=%v", missingTypeResponse.StatusCode, missingTypePayload, decodeErr)
+					t.Fatalf("missing Content-Type response = %d %#v, error=%v", missingTypeResponse.StatusCode, missingTypePayload, responseErr)
 				}
 				if missingTypeResponse.Header.Get("X-Request-ID") == "" ||
 					missingTypeResponse.Header.Get("X-Content-Type-Options") != "nosniff" {
@@ -291,7 +300,9 @@ http:
 				if requestErr != nil {
 					continue
 				}
-				response.Body.Close()
+				if err := finishResponse(response); err != nil {
+					t.Fatalf("read Todo create response: %v", err)
+				}
 				if response.StatusCode != http.StatusCreated {
 					cancel()
 					<-done
@@ -303,12 +314,15 @@ http:
 					<-done
 					t.Fatalf("GET(not registered) error = %v", requestErr)
 				}
-				notFound.Body.Close()
+				if err := finishResponse(notFound); err != nil {
+					t.Fatalf("read not-found response: %v", err)
+				}
 				if notFound.StatusCode != http.StatusNotFound {
 					cancel()
 					<-done
 					t.Fatalf("not registered status = %d, want %d", notFound.StatusCode, http.StatusNotFound)
 				}
+				httpClient.CloseIdleConnections()
 				cancel()
 				select {
 				case err := <-done:

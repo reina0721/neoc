@@ -47,6 +47,69 @@ func WatchFiles(ctx context.Context, paths []string, debounce time.Duration, cal
 	return watchFiles(ctx, paths, debounce, callbacks, newWatchBackend)
 }
 
+// ReloadWatchCallbacks 描述配置监听宿主串行执行的重载与错误通知。
+type ReloadWatchCallbacks struct {
+	Ready         chan<- struct{}
+	Reload        func(context.Context) error
+	OnReloadError func(error)
+}
+
+// WatchReload 合并文件通知并串行重载。Ready 可省略，其余回调由宿主提供。
+func WatchReload(ctx context.Context, paths []string, debounce time.Duration, callbacks ReloadWatchCallbacks) error {
+	return watchReload(ctx, paths, debounce, callbacks, newWatchBackend)
+}
+
+func watchReload(ctx context.Context, paths []string, debounce time.Duration, callbacks ReloadWatchCallbacks, create watchFactory) error {
+	if ctx == nil {
+		return fmt.Errorf("config reload watch context is nil")
+	}
+	if callbacks.Reload == nil || callbacks.OnReloadError == nil {
+		return fmt.Errorf("config reload watch callbacks are required")
+	}
+	watchCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	changes := make(chan struct{}, 1)
+	notify := func() {
+		select {
+		case changes <- struct{}{}:
+		default:
+		}
+	}
+	watchDone := make(chan error, 1)
+	go func() {
+		watchDone <- watchFiles(watchCtx, paths, debounce, WatchCallbacks{
+			OnReady: func() {
+				notify()
+				if callbacks.Ready != nil {
+					close(callbacks.Ready)
+				}
+			},
+			OnChange: notify,
+		}, create)
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			cancel()
+			return <-watchDone
+		case err := <-watchDone:
+			// 取消时上下文和正常退出结果可以同时就绪。有错误的退出仍由调用方处理。
+			if err == nil && ctx.Err() == nil {
+				return fmt.Errorf("config watcher stopped unexpectedly")
+			}
+			return err
+		case <-changes:
+			if ctx.Err() != nil {
+				continue
+			}
+			if err := callbacks.Reload(ctx); err != nil && ctx.Err() == nil {
+				callbacks.OnReloadError(err)
+			}
+		}
+	}
+}
+
 func watchFiles(ctx context.Context, paths []string, debounce time.Duration, callbacks WatchCallbacks, create watchFactory) (resultErr error) {
 	if ctx == nil {
 		return fmt.Errorf("config watch context is nil")

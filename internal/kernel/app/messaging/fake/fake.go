@@ -79,6 +79,9 @@ func (f *Factory) Deliver(
 	if !exists {
 		return 0, fmt.Errorf("fake messaging consumer %q is unknown", consumerID)
 	}
+	if consumer.AwaitPublication != nil && !consumer.AwaitPublication(ctx) {
+		return messagingapp.DispositionDeferUncounted, nil
+	}
 	return consumer.Handle(ctx, messagingapp.Incoming{
 		Message: message, DeliveryCount: deliveryCount, Redelivered: deliveryCount > 0,
 	}), nil

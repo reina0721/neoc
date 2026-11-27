@@ -5,39 +5,74 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/token"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
+	"strings"
+
+	"github.com/reina0721/neoc/internal/assembly"
+	"github.com/reina0721/neoc/internal/console/productpolicy"
 )
 
 const (
 	manifestName    = "extension.json"
-	manifestVersion = 1
+	manifestVersion = 2
 )
 
-var extensionID = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
-
-// 必备性约束的是 Console 产品范围，贡献内容由各扩展自己的清单声明。
-var requiredExtensions = [...]string{"auth", "iam", "migration", "navigation", "openapi", "ops", "organization", "settings"}
-
 type extensionManifest struct {
-	SchemaVersion int             `json:"schemaVersion"`
-	ID            string          `json:"id"`
-	Facets        extensionFacets `json:"facets"`
+	SchemaVersion  int             `json:"schemaVersion"`
+	ID             string          `json:"id"`
+	DefaultEnabled *bool           `json:"defaultEnabled"`
+	DependsOn      []string        `json:"dependsOn"`
+	ScheduleTasks  []string        `json:"scheduleTasks"`
+	MessageRoutes  []string        `json:"messageRoutes"`
+	Facets         extensionFacets `json:"facets"`
 }
 
 type extensionFacets struct {
-	HTTP              string   `json:"http"`
-	Configuration     bool     `json:"configuration"`
-	Permissions       bool     `json:"permissions"`
-	Migrations        bool     `json:"migrations"`
-	WebUI             bool     `json:"webui"`
-	DevelopmentGrants bool     `json:"developmentGrants"`
-	I18n              bool     `json:"i18n"`
-	CLI               bool     `json:"cli"`
-	Runtime           []string `json:"runtime"`
+	HTTP              string        `json:"http"`
+	Configuration     *phaseFactory `json:"configuration"`
+	Permissions       bool          `json:"permissions"`
+	Migrations        bool          `json:"migrations"`
+	WebUI             bool          `json:"webui"`
+	DevelopmentGrants bool          `json:"developmentGrants"`
+	I18n              bool          `json:"i18n"`
+	CLI               *phaseFactory `json:"cli"`
+	Runtime           *phaseFactory `json:"runtime"`
+}
+
+type phaseFactory struct {
+	Binding  string            `json:"binding"`
+	Factory  string            `json:"factory"`
+	Requires []portReference   `json:"requires"`
+	Provides map[string]string `json:"provides"`
+
+	arguments  []portReference
+	resultType string
+}
+
+type portReference struct {
+	Parameter string `json:"parameter"`
+	Port      string `json:"port"`
+	ForModule bool   `json:"forModule"`
+
+	expand bool
+}
+
+func (manifest extensionManifest) factory(stage phase) *phaseFactory {
+	switch stage {
+	case configurationPhase:
+		return manifest.Facets.Configuration
+	case cliPhase:
+		return manifest.Facets.CLI
+	case runtimePhase:
+		return manifest.Facets.Runtime
+	default:
+		panic("unknown assembly phase")
+	}
 }
 
 func readManifests(root string) ([]extensionManifest, error) {
@@ -46,18 +81,17 @@ func readManifests(root string) ([]extensionManifest, error) {
 		return nil, fmt.Errorf("read Console modules directory: %w", err)
 	}
 	manifests := make([]extensionManifest, 0, len(directories))
-	seen := make(map[string]struct{}, len(directories))
-	for _, dir := range directories {
-		if dir.Type()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("Console module entry %q must not be a symbolic link", dir.Name())
+	seen := make(map[string]bool, len(directories))
+	for _, directory := range directories {
+		if directory.Type()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("Console module entry %q must not be a symbolic link", directory.Name())
 		}
-		if !dir.IsDir() {
+		if !directory.IsDir() {
 			continue
 		}
-		manifestPath := filepath.Join(root, dir.Name(), manifestName)
+		manifestPath := filepath.Join(root, directory.Name(), manifestName)
 		file, err := os.Lstat(manifestPath)
 		if errors.Is(err, fs.ErrNotExist) {
-			// 仅保留源码的可选模块不参与装配。必备模块仍通过清单存在性校验。
 			continue
 		}
 		if err != nil {
@@ -70,22 +104,22 @@ func readManifests(root string) ([]extensionManifest, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read console extension manifest %q: %w", manifestPath, err)
 		}
-		manifest, err := parseManifest(dir.Name(), content)
+		manifest, err := parseManifest(directory.Name(), content)
 		if err != nil {
 			return nil, fmt.Errorf("console extension manifest %q: %w", manifestPath, err)
 		}
-		seen[manifest.ID] = struct{}{}
+		seen[manifest.ID] = true
 		manifests = append(manifests, manifest)
 	}
-	for _, id := range requiredExtensions {
-		if _, present := seen[id]; !present {
+	for _, id := range productpolicy.Required() {
+		if !seen[id] {
 			return nil, fmt.Errorf("missing required Console extension %q", id)
 		}
 	}
 	return manifests, nil
 }
 
-func parseManifest(dir string, content []byte) (extensionManifest, error) {
+func parseManifest(directory string, content []byte) (extensionManifest, error) {
 	var manifest extensionManifest
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	decoder.DisallowUnknownFields()
@@ -94,13 +128,22 @@ func parseManifest(dir string, content []byte) (extensionManifest, error) {
 	}
 	var trailing json.RawMessage
 	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err != nil {
+			return extensionManifest{}, fmt.Errorf("extension manifest must contain a single JSON object: %w", err)
+		}
 		return extensionManifest{}, fmt.Errorf("extension manifest must contain a single JSON object")
+	}
+	if err := validateUniqueFields(json.NewDecoder(bytes.NewReader(content))); err != nil {
+		return extensionManifest{}, fmt.Errorf("decode extension manifest: %w", err)
 	}
 	if manifest.SchemaVersion != manifestVersion {
 		return extensionManifest{}, fmt.Errorf("unsupported extension manifest version %d", manifest.SchemaVersion)
 	}
-	if !extensionID.MatchString(manifest.ID) || manifest.ID != dir {
-		return extensionManifest{}, fmt.Errorf("extension id %q must be a valid name matching its directory %q", manifest.ID, dir)
+	if !assembly.ValidID(assembly.ID(manifest.ID)) || manifest.ID != directory {
+		return extensionManifest{}, fmt.Errorf("extension id %q must be a valid name matching its directory %q", manifest.ID, directory)
+	}
+	if manifest.DefaultEnabled == nil {
+		return extensionManifest{}, fmt.Errorf("extension %q must declare boolean defaultEnabled", manifest.ID)
 	}
 	facets := manifest.Facets
 	switch facets.HTTP {
@@ -108,39 +151,99 @@ func parseManifest(dir string, content []byte) (extensionManifest, error) {
 	default:
 		return extensionManifest{}, fmt.Errorf("unsupported HTTP declaration path %q", facets.HTTP)
 	}
-	if rootBindsHTTP(manifest.ID) {
-		if facets.HTTP == "" {
-			return extensionManifest{}, fmt.Errorf("extension %q must declare the HTTP contract bound by Console", manifest.ID)
-		}
-	} else if facets.HTTP != "" && facets.Runtime == nil {
+	if facets.HTTP != "" && facets.Runtime == nil {
 		return extensionManifest{}, fmt.Errorf("extension %q declares HTTP and must provide a runtime factory", manifest.ID)
 	}
-	if facets.HTTP == "" && !facets.Configuration && !facets.Permissions && !facets.Migrations && !facets.WebUI &&
-		!facets.DevelopmentGrants && !facets.I18n && !facets.CLI && facets.Runtime == nil {
+	if facets.HTTP == "" && facets.Configuration == nil && !facets.Permissions && !facets.Migrations && !facets.WebUI &&
+		!facets.DevelopmentGrants && !facets.I18n && facets.CLI == nil && facets.Runtime == nil {
 		return extensionManifest{}, fmt.Errorf("extension %q must declare at least one facet", manifest.ID)
 	}
 	if facets.DevelopmentGrants && !facets.Permissions {
 		return extensionManifest{}, fmt.Errorf("extension %q must own permissions before granting them in development", manifest.ID)
 	}
-	seen := make(map[string]struct{}, len(facets.Runtime))
-	for _, slot := range facets.Runtime {
-		if _, supported := runtimeSlots[slot]; !supported {
-			return extensionManifest{}, fmt.Errorf("unknown runtime dependency %q", slot)
+	if (len(manifest.ScheduleTasks) > 0 || len(manifest.MessageRoutes) > 0) && facets.Runtime == nil {
+		return extensionManifest{}, fmt.Errorf("extension %q declares background ownership without a runtime factory", manifest.ID)
+	}
+	for _, stage := range phases {
+		if factory := manifest.factory(stage); factory != nil {
+			if err := validateFactory(manifest.ID, stage, factory); err != nil {
+				return extensionManifest{}, err
+			}
 		}
-		if _, duplicate := seen[slot]; duplicate {
-			return extensionManifest{}, fmt.Errorf("duplicate runtime dependency %q", slot)
-		}
-		seen[slot] = struct{}{}
 	}
 	return manifest, nil
 }
 
-// rootBindsHTTP 标记需要根装配跨模块依赖的现有 HTTP 入口。
-func rootBindsHTTP(id string) bool {
-	switch id {
-	case "auth", "iam", "navigation", "organization":
-		return true
-	default:
-		return false
+// validateUniqueFields 补齐 encoding/json 对重复对象键的默认覆盖行为。
+// 调用前清单已经按目标结构严格解码，此处只核对对象键的唯一性。
+func validateUniqueFields(decoder *json.Decoder) error {
+	start, err := decoder.Token()
+	if err != nil {
+		return err
 	}
+	switch start {
+	case json.Delim('{'):
+		seen := make(map[string]bool)
+		for decoder.More() {
+			key, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			normalized := strings.ToLower(key.(string))
+			if seen[normalized] {
+				return fmt.Errorf("duplicate manifest field %q", key)
+			}
+			seen[normalized] = true
+			if err := validateUniqueFields(decoder); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		for decoder.More() {
+			if err := validateUniqueFields(decoder); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	_, err = decoder.Token()
+	return err
+}
+
+func validateFactory(id string, stage phase, factory *phaseFactory) error {
+	switch factory.Binding {
+	case "binding/config", "binding/cli", "binding/console":
+	default:
+		return fmt.Errorf("extension %q phase %s has invalid binding %q", id, stage, factory.Binding)
+	}
+	if !exportedIdentifier(factory.Factory) {
+		return fmt.Errorf("extension %q phase %s has invalid factory %q", id, stage, factory.Factory)
+	}
+	for _, port := range providedPorts(factory) {
+		field := factory.Provides[port]
+		if !assembly.ValidID(assembly.ID(port)) || !exportedIdentifier(field) {
+			return fmt.Errorf("extension %q phase %s provides invalid port %q from field %q", id, stage, port, field)
+		}
+	}
+	seen := make(map[string]bool, len(factory.Requires))
+	for _, use := range factory.Requires {
+		kind, name, found := strings.Cut(use.Port, ".")
+		valid := found && ((kind == "host" && exportedIdentifier(name)) || (kind == "port" && assembly.ValidID(assembly.ID(name))))
+		if !token.IsIdentifier(use.Parameter) || !valid || (use.ForModule && kind != "host") {
+			return fmt.Errorf("extension %q phase %s requires invalid port reference %q", id, stage, use.Port)
+		}
+		if use.ForModule && stage == configurationPhase {
+			return fmt.Errorf("extension %q phase %s port %q: forModule requires an error-returning factory stage", id, stage, use.Port)
+		}
+		if seen[use.Parameter] {
+			return fmt.Errorf("extension %q phase %s repeats a port binding for parameter %q", id, stage, use.Parameter)
+		}
+		seen[use.Parameter] = true
+	}
+	return nil
+}
+
+func exportedIdentifier(value string) bool {
+	return token.IsIdentifier(value) && ast.IsExported(value)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"sync"
 	"sync/atomic"
 )
@@ -24,11 +25,14 @@ type ListenerHub struct {
 
 // PreparedRoute 是已完成物理 bind、但尚未获得生产连接 admission 的候选 route。
 type PreparedRoute struct {
-	hub        *ListenerHub
-	entry      *listenerEntry
-	route      *generationListener
-	configured string
-	requests   atomic.Int64
+	hub              *ListenerHub
+	entry            *listenerEntry
+	route            *generationListener
+	configured       string
+	requests         atomic.Int64
+	handler          http.Handler // 由 entry.mu 保护。
+	drainingRequests bool
+	requestsDrained  chan struct{}
 
 	committed bool
 	aborted   bool
@@ -40,15 +44,16 @@ type listenerEntry struct {
 	physical   net.Listener
 	pending    *PreparedRoute // 由 Hub 的 mu 保护。
 
-	dispatchMu sync.Mutex
-	mu         sync.Mutex
-	active     *generationListener
-	retiring   *generationListener
-	activate   chan struct{}
-	stop       chan struct{}
-	done       chan struct{}
-	stopOnce   sync.Once
-	err        error
+	dispatchMu   sync.Mutex
+	mu           sync.Mutex
+	active       *generationListener
+	requestRoute *PreparedRoute
+	retiring     *generationListener
+	activate     chan struct{}
+	stop         chan struct{}
+	done         chan struct{}
+	stopOnce     sync.Once
+	err          error
 }
 
 type generationListener struct {
@@ -125,7 +130,9 @@ func (h *ListenerHub) Prepare(ctx context.Context, address string) (*PreparedRou
 	}
 	route := newGenerationListener(entry.physical.Addr(), h.capacity)
 	entry.mu.Unlock()
-	candidate := &PreparedRoute{hub: h, entry: entry, route: route, configured: address}
+	candidate := &PreparedRoute{
+		hub: h, entry: entry, route: route, configured: address, requestsDrained: make(chan struct{}),
+	}
 	entry.pending = candidate
 	return candidate, nil
 }
@@ -251,6 +258,10 @@ func (h *ListenerHub) publishLocked(next, previous *PreparedRoute) {
 	next.entry.dispatchMu.Lock()
 	next.entry.mu.Lock()
 	current := next.entry.active
+	if next.entry.requestRoute != nil {
+		next.entry.requestRoute.drainRequestsLocked()
+	}
+	next.entry.requestRoute = next
 	next.entry.active = next.route
 	next.entry.retiring = current
 	next.entry.mu.Unlock()
@@ -375,6 +386,10 @@ func (h *ListenerHub) Stop(ctx context.Context) error {
 			retiring := entry.retiring
 			entry.active = nil
 			entry.retiring = nil
+			if entry.requestRoute != nil {
+				entry.requestRoute.drainRequestsLocked()
+				entry.requestRoute = nil
+			}
 			entry.mu.Unlock()
 			if active != nil {
 				_ = active.Close()
@@ -417,6 +432,10 @@ func (e *listenerEntry) startAccepting() {
 func (e *listenerEntry) retirePhysical(route *generationListener) {
 	e.dispatchMu.Lock()
 	e.mu.Lock()
+	if e.requestRoute != nil {
+		e.requestRoute.drainRequestsLocked()
+		e.requestRoute = nil
+	}
 	e.active = nil
 	e.retiring = route
 	e.mu.Unlock()

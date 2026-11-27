@@ -17,13 +17,13 @@ pkg/<name>
 - `internal/kernel/composition` 手工选择 Definition、建立有序 Plan，并用 typed `Replace` 指明替换目标；所有检查成功后才一次性安装。
 - one-shot Coordinator 是对应 Loader 的唯一调用者；Service `reload.Coordinator` 是长期 watcher 的唯一 Loader 调用者。Kernel 只执行冻结计划，完整代际由 application composition root 显式构造。
 
-当前显式清单固定为 Kernel 内置 Logger、可选配置化 Logger replacement、Clock、ID Generator、Validator、Database、Cache、I18n、Storage、Observability、Execution、Schedule 和 Messaging。修改清单只发生在 composition，不使用 `init` 自动注册。
+Database、Cache、I18n、Storage 和 Execution 在 composition 中选择构造声明，各组件从同一个配置源提供严格校验和默认值。一次性业务命令只安装 Logger、Clock、ID Generator、Database 和 Execution，协调器仍校验包含所有组件的完整配置。长期 Service 的候选代按同一声明构造资源，使用组件配置节摘要复用未变化的资源。
 
 ## 两类输出
 
 Clock、ID Generator、Validator 使用 `app.Value` 输出普通项目接口。一次性命令将产品入口选定的时钟与 ID 生成器注册为直接输出，使用方接收 `Capabilities.Clock` 和 `Capabilities.IDGenerator`。声明示例见 [Kernel App 组件开发](app/README.md#fixed-direct-示例)。
 
-它们没有配置、Defaults、CLI、生命周期或换代，因此也没有 `Access.Use`。需要这些能力的后续底层组件通过 `Binding/Input` 声明依赖；业务模块消费者只接收普通接口或由 composition 注入后的窄契约，不查询 Kernel。
+它们没有配置、Defaults、CLI、生命周期或换代，因此也没有 `Access.Use`。后续组件可以用 `Binding/Input` 声明同一 Plan 内的依赖。Execution 接收作用域选定的只读 Logger。Service 复用的 Execution 始终持有进程稳定 Logger facade，由提交阶段切换委托目标。业务模块只接收普通接口或由 composition 注入的窄契约。
 
 Database 使用 `ManagedConfigured + Leased + KernelInstanceSwap`，输出稳定 Access：
 

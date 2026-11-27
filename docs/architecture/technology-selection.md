@@ -57,18 +57,18 @@ Application Generation 管理需要候选事务的运行态。静态代码声明
 
 后续仍必须以真实配置变化和可用性收益逐项证明热重载价值。当前边界是：
 
-- permission、WebUI、operation policy 和 HTTP contract definitions 已进入启动期 immutable `applicationBlueprint`，所有 Generation 与 CLI 共享；
+- `applicationBlueprint` 保存编译模块目录、权限定义、WebUI 与完整 HTTP 契约。有效操作、路由和后台准入使用当代选集。
 - 只有能定义候选构造、准入、排空、回滚和资源所有权的能力进入动态平面；
 - 不适合并存或热换的能力明确 `RestartRequired`，不为“无感”叠加兼容状态机；
 - runtime Service/Handler 当前仍依赖当代 config/resource 与跨模块 port，暂留 Generation；没有稳定 handle 证据前不引入 proxy、Fx 或反射 DI。
 
-该目标已经形成 owner/reload 矩阵，最小 `applicationBlueprint` 切片已通过 identity 和多 section reload 测试；Generation 仍拥有 runtime module、资源、participant、compatibility 与 route handoff，不允许一次性重写 Kernel。
+基础设施的配置校验、默认值和构造来自同一组件声明。CLI 安装一次性命令实际使用的资源，Generation 按组件配置节摘要复用资源，并拥有候选运行模块与准入交接。
 
 ### Console 业务接线的构建期选择
 
-仓内产品已经知道哪些能力可以借给业务，目录接线需要解决的是如何让同一个业务选择到达离线契约、CLI 和当前代。构建工具只读取受控目录中的清单，使用标准库生成普通 Go 调用，再用编译器检查形参。生成器独立于生成物，删除业务源码后仍可启动。质量检查逐字比较产物，因为 Go 将生成与编译分开。[Go 代码生成说明](https://go.dev/blog/generate)
+构建工具从模块清单和 Go 工厂签名计算配置、CLI 与运行阶段的端口次序，生成由 Go 编译器检查的普通调用。生成器独立于生成物，仍可在源码裁剪后运行。部署配置只选择当前二进制已编译的模块，应用代负责发布、排空和失败恢复。质量检查逐字比较生成产物。[Go 代码生成说明](https://go.dev/blog/generate)
 
-Fx 管理运行期依赖图和应用生命周期，Console 的候选发布仍需要自身的消息补偿、调度准入和资源租约。当前已知依赖可以在构建期表达，引入第二个运行期生命周期所有者没有可验证收益。Wire 上游已停止维护。未来若出现目录工厂无法表达的真实依赖，用对应消费场景重新评估。[Fx 生命周期](https://uber-go.github.io/fx/lifecycle.html) · [Wire 上游状态](https://github.com/google/wire)
+当前用生成的 Go 调用表达模块依赖，沿用 Kernel Plan 和 Application Generation 治理资源。Fx 的运行期依赖图无法替代 Console 自身的消息补偿和准入交接。Wire 上游已停止维护。出现构建目录无法表达的实际依赖时，再据具体用例评估。[Fx 生命周期](https://uber-go.github.io/fx/lifecycle.html) · [Wire 上游状态](https://github.com/google/wire)
 
 Go 的 `internal` 边界隔离产品实现。Console 以模块目录共同交付清单、端口和业务资源，便于按模块添加或裁剪。借鉴 Kratos 的用例端口归属、go-zero 的生成路由与手写逻辑分工，以及 Encore 按业务聚合操作与迁移的做法。Worker 独立消费公开包，产品目录调整只涉及内部导入。[Go 模块布局](https://go.dev/doc/modules/layout) · [Kratos 项目布局](https://go-kratos.dev/docs/intro/layout/) · [go-zero 项目结构](https://go-zero.dev/concepts/project-structure/) · [Encore 应用结构](https://encore.dev/docs/app-structure)
 

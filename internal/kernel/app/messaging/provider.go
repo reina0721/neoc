@@ -89,7 +89,9 @@ func (d Disposition) String() string {
 type Consumer struct {
 	Binding pkgmessaging.ConsumerBinding
 	Route   Route
-	Handle  func(context.Context, Incoming) Disposition
+	// AwaitPublication 等待当代获准处理，在此之前不得解码或处置消息。
+	AwaitPublication func(context.Context) bool
+	Handle           func(context.Context, Incoming) Disposition
 }
 
 // PublishResult 是 Provider 确认接管后的低敏证明。

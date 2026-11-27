@@ -42,11 +42,12 @@ func TestApplicationOwnedConfigurationBindingsAreCompleteAndOrdered(t *testing.T
 		capabilityID string
 		configPath   string
 	}{
-		{capabilityID: "module.auth", configPath: "auth"},
 		{capabilityID: "module.iam", configPath: "iam"},
+		{capabilityID: "module.auth", configPath: "auth"},
 		{capabilityID: "module.migration", configPath: "migration"},
-		{capabilityID: "module.todo", configPath: "todo"},
 		{capabilityID: "module.ops.management", configPath: "management"},
+		{capabilityID: "module.todo", configPath: "todo"},
+		{capabilityID: "extensions", configPath: "extensions"},
 		{capabilityID: "observability.telemetry", configPath: "observability"},
 		{capabilityID: "application.alerting", configPath: "alerting"},
 		{capabilityID: "application.webui.hosting", configPath: "webui"},

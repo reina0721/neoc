@@ -11,7 +11,6 @@ import (
 
 	"github.com/reina0721/neoc/internal/kernel/app"
 	"github.com/reina0721/neoc/internal/kernel/config"
-	"github.com/reina0721/neoc/internal/kernel/logging"
 	pkgexecution "github.com/reina0721/neoc/pkg/execution"
 	"github.com/reina0721/neoc/pkg/health"
 	pkglogger "github.com/reina0721/neoc/pkg/logger"
@@ -86,21 +85,15 @@ type access struct {
 }
 
 // Definition 返回无安装副作用的 Execution 组件声明。
-func Definition(logger app.Input[logging.Target]) (app.Definition[Access], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
+func Definition(logger pkglogger.Logger) (app.Definition[Access], error) {
+	if logger == nil {
+		return app.Definition[Access]{}, fmt.Errorf("execution logger is nil")
+	}
+	source, err := configurationSource()
 	if err != nil {
 		return app.Definition[Access]{}, err
 	}
-	dependencies, err := app.DependencySet(func(values app.Values) (componentDeps, error) {
-		target, err := app.Resolve(values, logger)
-		if err != nil {
-			return componentDeps{}, err
-		}
-		return componentDeps{logger: target.Logger()}, nil
-	}, logger)
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
+	dependencies := app.FixedDependencies(componentDeps{logger: logger})
 	return app.ManagedConfigured(ID, source, dependencies, build, app.Leased(newAccess),
 		app.KernelInstanceSwap, app.WithReady(ready))
 }
@@ -113,9 +106,16 @@ func newAccess(delegate app.Lease[*resource]) (Access, error) {
 }
 
 // Configuration 返回 execution 组件的配置节契约。
-func Configuration() config.Binding {
-	return config.Binding{CapabilityID: string(ID), ConfigPath: ConfigPath, Contract: defaults{},
-		Validate: func(snapshot config.Snapshot) error { _, err := decode(snapshot); return err }}
+func Configuration() (config.Binding, error) {
+	source, err := configurationSource()
+	if err != nil {
+		return config.Binding{}, err
+	}
+	return source.Binding(ID), nil
+}
+
+func configurationSource() (app.ConfiguredSource[Config], error) {
+	return app.Configured(ConfigPath, decode, defaults{})
 }
 
 // Health 只表达当前 backend 是否启用并已装配，不虚构外部依赖恢复状态。

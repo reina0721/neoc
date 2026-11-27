@@ -9,9 +9,13 @@ import (
 	"time"
 
 	"github.com/reina0721/neoc/internal/console/modules/auth"
+	authconfig "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
 	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/modules/ops"
+	opsconfig "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
 	httpbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/http"
 	opsmodel "github.com/reina0721/neoc/internal/console/modules/ops/model"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
@@ -59,12 +63,18 @@ func (s *opsRuntimeSource) Snapshot(ctx context.Context) (opsmodel.RuntimeSnapsh
 	}
 	generationDiagnostics := coordinator.Diagnostics()
 	processDiagnostics := process.Snapshot()
+	enabled := make([]string, len(generationDiagnostics.EnabledExtensions))
+	for i, id := range generationDiagnostics.EnabledExtensions {
+		enabled[i] = string(id)
+	}
 	result := opsmodel.RuntimeSnapshot{
 		Started:      generationDiagnostics.CurrentGeneration != 0,
 		Live:         processDiagnostics.State != supervisor.StateFailed && processDiagnostics.State != supervisor.StateStopped,
 		Ready:        generationDiagnostics.Ready && processDiagnostics.Ready,
 		ProcessState: string(processDiagnostics.State), GenerationState: string(generationDiagnostics.State),
-		Generation: generationDiagnostics.CurrentGeneration, Phase: generationDiagnostics.Phase,
+		Generation: generationDiagnostics.CurrentGeneration, RetiringGeneration: generationDiagnostics.RetiringGeneration,
+		RetiringRequests: generationDiagnostics.RetiringRequests, Phase: generationDiagnostics.Phase,
+		ConfigDigest: generationDiagnostics.ConfigDigest, EnabledExtensions: enabled, LastRejectionReason: generationDiagnostics.LastRejectionReason,
 		ConfiguredAddress: generationDiagnostics.ConfiguredAddress, BoundAddress: generationDiagnostics.BoundAddress,
 		ActiveRequests: generationDiagnostics.ActiveRequests, ActiveConnections: generationDiagnostics.ActiveConnections,
 		CleanupRequired:  generationDiagnostics.CleanupRequired,
@@ -151,3 +161,22 @@ func (s generationOpsSource) Readiness(ctx context.Context) (bool, bool, error) 
 }
 
 var _ httpbinding.Access = opsAccessAdapter{}
+
+func (generation *applicationGeneration) prepareOps(ctx context.Context, authConfig authconfig.Config) (ops.Module, error) {
+	f := generation.factory
+	snapshot := generation.snapshot
+	opsConfig, err := opsconfig.Decode(snapshot)
+	if err != nil {
+		return ops.Module{}, err
+	}
+	if authConfig.Mode == authconfig.ModeDevelopmentAnonymous && !opsconfig.ManagementIsLoopback(opsConfig.Management.Addr) {
+		return ops.Module{}, fmt.Errorf("development anonymous auth requires loopback management HTTP")
+	}
+	result, err := ops.New(ctx, ops.Dependencies{
+		Runtime: generationOpsSource{process: f.opsRuntime, generation: generation}, Build: f.build, Config: opsConfig,
+		Logger:        generation.logger.value(),
+		Observability: pkgobservability.Capabilities{Metrics: generation.metrics.value(), Telemetry: generation.telemetry.output},
+		Access:        opsAccessAdapter{auth: generation.authModule}, Operations: generation.selected.operationCopy(),
+	})
+	return result, err
+}

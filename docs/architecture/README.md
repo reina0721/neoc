@@ -1,6 +1,6 @@
 # 架构说明
 
-本目录是当前架构阅读入口。项目采用显式 composition root，把启动期 immutable `applicationBlueprint`、底层能力、Application Generation、业务模块和进程生命周期连接成单轨运行模型；构建期只发现受控产品目录中的声明。运行期通过普通 Go 调用装配。
+本目录是当前架构阅读入口。构建工具从受控产品目录编译模块清单、阶段依赖和普通 Go 工厂调用。启动期 `applicationBlueprint` 冻结编译目录和静态契约。Console 根据同一份配置快照选择当前代的模块并注入有类型的宿主能力。
 
 ## 阅读主线
 
@@ -20,7 +20,7 @@
 | 宿主 | `pkg/supervisor` 负责进程就绪、任务取消和有界退出，最小 Worker 仅需标准库与该包。 |
 | 可选组件 | `components/reload` 管理候选发布与退役，`components/httpserver` 持有监听入口及流量统计，`components/scheduler` 管理定时触发、执行准入、取消与终结。产品可分别选择。 |
 | 业务 | `internal/console/modules/<业务>` 拥有用例和规则。Organization 由用例划定事务边界，SQL 仓储实现操作，账号查询通过独立依赖提供。 |
-| 产品 | `internal/console` 显式选择能力与业务。离线协议工具与应用共用 `httpcatalog`，其他产品接线由 `wiring` 按清单生成，当代处理器与资源由 Console 绑定。 |
+| 产品 | `internal/console` 选择底层能力并管理发布。生成的 `httpcatalog` 提供全部已编译协议和按选集过滤的协议，`wiring` 按阶段将宿主与模块端口交给工厂。 |
 
 [独立 Worker](../../internal/tools/scaffold-verify/testdata/worker/worker.go) 展示最小接入，[换代验收](../../internal/tools/scaffold-verify/testdata/worker/reload_test.go) 展示按需添加组件。[单机调度 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 将同一 Scheduler 交给 Supervisor；Console 通过 Kernel 适配器和 Generation 承担跨组件发布顺序。分布式任务可显式选择 `pkg/coordination/redislease`，由创建 Redis 客户端的一方关闭连接池。
 
@@ -31,18 +31,18 @@
 | 层次 | 消费场景和保证 | 所有者与替换边界 |
 | --- | --- | --- |
 | 工程运行底座 | 最小 Worker 与 Console 共用进程就绪、取消和有界停止。定时 Worker 与 Console 还共用调度运行时。 | 调用方选择组件。时钟与 ID 生成器是构造参数，Kernel 的 Logger 替换使用同一 Plan 的类型化绑定，调度由显式选择的宿主管理。 |
-| Console 产品装配 | 一份模块声明分别供离线协议、启动配置、一次性 CLI 和长期服务使用。只有实际发布的入口需要运行工厂。 | Blueprint 持有代码声明和内嵌语言目录。单次命令持有各自的资源，Generation 持有当代租约和处理器，扩展只借用所需能力。 |
+| Console 产品装配 | 配置生成、离线协议和迁移读取已编译目录。一次性命令读取当前配置判断是否可执行。Service 只构造选中的运行工厂。 | Blueprint 持有静态权限和语言目录。单次命令持有短期资源，Generation 持有当代租约、有效操作目录和处理器。 |
 
-目录顺序可以决定无依赖声明的稳定输出。身份到组织的账号查询端口，以及 HTTP、消息和调度之间的准入与退役顺序由 Console 明确编排。调用期的 `context.Context` 负责取消、截止时间和请求元数据。仓外 Worker 的编译依赖检查、Console 的新增与摘除测试、候选代失败后的旧监听和旧租约测试分别验证这些边界。
+生成器校验阶段依赖和端口归属，Go 编译器校验调用类型。HTTP、消息和调度之间的准入与退役由 Console 明确编排。调用期的 `context.Context` 负责取消、截止时间和请求元数据。仓外 Worker 编译、Console 扩展接入和候选代回滚测试分别验证这些边界。
 
 ## 当前运行结构
 
 - `cmd/app` 只负责进程 I/O、基线日志、参数分支和信号入口。
 - `internal/console` 是 Console 产品的 composition root，显式装配 Bootstrap CLI、migration one-shot 与长期 Service。
-- `Application.New` 一次构造并校验 `applicationBlueprint`，冻结权限目录、开发默认授权、语言资源、WebUI 与 HTTP 操作策略；长期 Service 的所有 Generation 与 one-shot CLI 都只引用该 Blueprint。
+- `Application.New` 构造 `applicationBlueprint`，持有编译模块目录、权限、开发默认授权、语言资源、WebUI 与完整 HTTP 契约。Service 和业务 CLI 根据候选配置解析选集和有效操作策略。
 - 长期 Service 的 [Prepare](../../internal/console/generation.go) 从配置快照准备候选资源、模块和监听。[Commit](../../internal/console/generation_publish.go) 协调发布与准入，[Abort、Retire 和 Stop](../../internal/console/generation_retire.go) 处理候选失败、旧代排空与资源释放。
 - 进程入口统一选择时钟与 ID 生成器。业务 CLI、IAM、Organization、Todo 和 HTTP 中间件通过各自的构造参数取得所需能力。重载沿用同一实例，数据库等动态资源仍按代际租约管理。
-- `internal/console/modules/<id>/extension.json` 声明本模块参与的入口。模块业务拥有自己的用例与持久化，`binding/console` 将需要产品能力的工厂接入 CLI 或当前代。
+- `internal/console/modules/<id>/extension.json` 声明编译入口、阶段工厂、默认启用状态及依赖。配置的 `extensions.<id>.enabled` 选择候选代的可选模块。
 - `pkg/<name>` 只暴露项目自有能力契约；第三方具体类型留在 Adapter 或 Kernel App 实现内。
 
 ## 关键边界
@@ -51,17 +51,17 @@
 | --- | --- |
 | 进程入口 | `cmd/app` 不装配业务对象；所有模式进入 `internal/console.Application`。 |
 | 配置 owner | `internal/console/configuration.go` 集中应用配置节，Kernel composition 补齐底层配置节；未知配置在资源副作用前失败。 |
-| 产品选择 | `internal/console/modules/<业务ID>/extension.json` 声明该业务参与的入口。生成器按类型生成静态协议与产品接线，组合根在调用或换代时注入工厂需要的能力。 |
-| HTTP 契约 | `httpcatalog.Registrations` 向离线生成器提供与应用蓝图同源的无资源声明，`internal/transport/http` 绑定运行路由。 |
+| 产品选择 | 构建阶段校验依赖和工厂参数，生成 Go 调用。运行阶段解析配置，校验必备模块和依赖项，对候选代调用已启用的工厂。 |
+| HTTP 契约 | `httpcatalog.Registrations` 提供已编译模块的无资源声明供离线生成。运行路由、有效授权策略和 WebUI 入口按候选代选集装配。 |
 | 模块贡献 | `module.Contribution` 只输出 Participant、Schedule Binding 和 Message Contribution；composition 校验后集中安装。 |
 | 技术与承载架构 | 先按[技术选型与架构复核基线](technology-selection.md)比较成熟候选和实际收益；现有 Kernel/Generation 形态不是不可调整前提。 |
 | 底层能力 | 只有跨业务复用且由进程统一选择、并且确有进程级生命周期治理收益的资源进入 `pkg -> internal/kernel/app -> internal/kernel/composition`。 |
 
 ## 生命周期治理
 
-Console 在 `applicationBlueprint` 上构造换代工厂，用 `reload.Coordinator` 管理当代资源和退役，用 `httpserver.ListenerHub` 管理 HTTP 监听。候选 Generation 从同一配置快照构造 Logger、Database、Cache、I18n、Storage、Execution、Scheduler、Messaging、IAM、Organization、Navigation、Todo、Auth、Ops、HTTP route 和 management route，并引用启动期 Blueprint；Prepare 失败时 current 不变，Commit 后旧代排空并释放资源，清理失败进入 cleanup debt 并撤销 readiness。Navigation 每次 Manifest 请求读取当前数据库策略并投影 Blueprint 的静态 Catalog，不创建 watcher、cache 或独立生命周期资源。
+Console 用 `reload.Coordinator` 管理候选发布和旧代退役。候选根据已验证的配置快照取得基础设施租约，构造启用模块并准备业务与管理监听。发布时协调两组监听、调度与消息准入。候选被拒后恢复旧代准入，旧代清理失败则保留已提交的新代并撤销 readiness。Navigation 每次生成 Manifest 时读取数据库策略，在编译目录上投影当前启用的入口。
 
-IAM 密码重置与 Todo 命令共用一次调用的配置准备、数据库兼容性检查和资源清理。IAM 单独核对权限目录，Todo 按本地调用者授权。`db migrate up` 单独执行，可以在空数据库上初始化。
+IAM 密码重置与 Todo 命令共用一次调用的完整配置校验、数据库兼容检查和资源清理。仅 Logger、Database 和 Execution 随调用启动。运行期关闭模块保留编译入产品的迁移契约和数据。`db migrate up` 独立执行 SQL，可在空数据库上初始化。
 
 ## 架构文档维护
 

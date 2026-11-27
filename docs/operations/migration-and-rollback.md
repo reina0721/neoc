@@ -19,7 +19,7 @@
 dirty/incompatible 等需要人工动作的完成态为 Warn，最终失败为 Error。CLI 的 JSON 结果仍只写 stdout；运行日志写入
 配置 logger 或入口基线 stderr，不得与机器可解析输出混在一起。
 
-CLI 输出 `sets[]`，每项包含 `moduleId`、`setName` 和版本及兼容状态。默认产品包含 Auth、IAM、Organization、Navigation 和 Todo，应用要求每个已选 set 精确兼容。源码裁剪后，新库只登记保留模块的 set。
+CLI 输出 `sets[]`，每项包含 `moduleId`、`setName` 和版本及兼容状态。默认产品包含 Auth、IAM、Organization、Navigation 和 Todo，应用要求当前二进制包含的 set 精确兼容。运行期关闭 Todo 仍检查其迁移 set，并保留已有数据。源码裁剪后，新库只登记编译保留的 set。
 
 产品级预检独立于 Todo 的选择。若检测到已退休的 `schema_migrations`、`webui_users` 或 `webui_sessions`，`status/up` 会在创建 runner 或执行 SQL 前返回 `pre_release_baseline_reset_required`。项目不会自动删除、改写或迁移本地数据；先停止操作，确认是否保留数据并制定显式方案。
 

@@ -440,6 +440,70 @@ func buildTestResource(t *testing.T, factory Factory, executor pkgexecution.Oper
 	return buildTestResourceWithLogger(t, factory, logger.Noop(), executor)
 }
 
+func TestPreparedConsumersWaitForPublicationOrCancellation(t *testing.T) {
+	factory := &testFactory{}
+	resource := buildTestResource(t, factory, pkgexecution.NewExecutor(pkgexecution.NewMemoryStore()))
+	catalog, message := testCatalog(t, func(context.Context, pkgmessaging.Message) error { return nil })
+	if err := resource.freeze(catalog); err != nil {
+		t.Fatal(err)
+	}
+	if err := resource.openPublisher(); err != nil {
+		t.Fatal(err)
+	}
+	publish, err := resource.prepareConsumers(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumer := factory.provider.consumer(t)
+	probe, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if consumer.AwaitPublication(probe) || resource.consumers[0].active.Load() {
+		t.Fatal("prepared candidate admitted a delivery")
+	}
+	if err := resource.deactivate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	publish()
+	if consumer.AwaitPublication(t.Context()) {
+		t.Fatal("canceled candidate admitted a delivery")
+	}
+
+	publish, err = resource.prepareConsumers(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish()
+	readyCtx, stopWait := context.WithTimeout(t.Context(), time.Second)
+	defer stopWait()
+	if !consumer.AwaitPublication(readyCtx) {
+		t.Fatal("published candidate did not admit a delivery")
+	}
+	if got := consumer.Handle(readyCtx, Incoming{Message: message}); got != DispositionAck {
+		t.Fatalf("published delivery disposition = %v", got)
+	}
+}
+
+func TestFreezeRejectsBindinglessRoutesExceptDisabledModuleDeclarations(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		inactive []string
+		wantErr  bool
+	}{
+		{name: "disabled known route", inactive: []string{"orders.events"}},
+		{name: "unbound configured route", inactive: []string{"another.events"}, wantErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			factory := &testFactory{}
+			resource := buildTestResource(t, factory, pkgexecution.NewExecutor(pkgexecution.NewMemoryStore()))
+			resource.dependencies.InactiveRoutes = test.inactive
+			err := resource.freeze(pkgmessaging.Catalog{})
+			if (err != nil) != test.wantErr {
+				t.Fatalf("freeze() error = %v, want error %t", err, test.wantErr)
+			}
+		})
+	}
+}
+
 func buildTestResourceWithLogger(t *testing.T, factory Factory, logging logger.Logger, executor pkgexecution.OperationExecutor) *resource {
 	t.Helper()
 	current, err := build(context.Background(), testConfig(), Dependencies{

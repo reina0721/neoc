@@ -1,11 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "defaultEnabled": true,
   "id": "auth",
+  "dependsOn": [
+    "iam"
+  ],
   "facets": {
     "http": "binding/http/contract",
-    "configuration": true,
+    "configuration": {
+      "binding": "binding/config",
+      "factory": "Binding"
+    },
     "permissions": true,
     "migrations": true,
-    "webui": true
+    "webui": true,
+    "runtime": {
+      "binding": "binding/console",
+      "factory": "NewRuntime"
+    }
   }
 }

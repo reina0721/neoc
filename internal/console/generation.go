@@ -10,6 +10,7 @@ import (
 
 	"github.com/reina0721/neoc/components/httpserver"
 	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	"github.com/reina0721/neoc/internal/console/modules/auth"
 	authconfig "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
@@ -22,7 +23,9 @@ import (
 	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
 	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
+	i18napp "github.com/reina0721/neoc/internal/kernel/app/i18n"
 	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	rabbitmqapp "github.com/reina0721/neoc/internal/kernel/app/messaging/rabbitmq"
 	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
 	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
 	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
@@ -40,17 +43,19 @@ import (
 )
 
 type applicationGenerationFactory struct {
-	logging           *kernellogging.Manager
-	clock             clock.Clock
-	idGenerator       idgen.Generator
-	blueprint         *applicationBlueprint
-	hub               *httpserver.ListenerHub
-	managementHub     *httpserver.ListenerHub
-	scheduleHub       *scheduleapp.Hub
-	messagingHub      *messagingapp.Hub
-	opsRuntime        *opsRuntimeSource
-	applicationName   string
-	runtimeExtensions func(wiring.RuntimeDependencies) ([]extensionapi.Runtime, error)
+	logging            *kernellogging.Manager
+	clock              clock.Clock
+	idGenerator        idgen.Generator
+	blueprint          *applicationBlueprint
+	hub                *httpserver.ListenerHub
+	managementHub      *httpserver.ListenerHub
+	scheduleHub        *scheduleapp.Hub
+	messagingHub       *messagingapp.Hub
+	messagingFactories []messagingapp.Factory
+	opsRuntime         *opsRuntimeSource
+	applicationName    string
+	runtimeExtensions  func(assembly.Selection, wiring.RuntimeDependencies) ([]extensionapi.Runtime, error)
+	resources          kernelcomposition.ResourceDefinitions
 
 	loggerPool    *resourcePool[logger.Logger]
 	databasePool  *resourcePool[databaseapp.Access]
@@ -77,6 +82,7 @@ type applicationGeneration struct {
 	blueprint *applicationBlueprint
 	id        uint64
 	snapshot  config.Snapshot
+	selected  generationSelection
 
 	logger    *resourceHandle[logger.Logger]
 	database  *resourceHandle[databaseapp.Access]
@@ -145,6 +151,10 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 			return nil, err
 		}
 	}
+	resources, err := kernelcomposition.DefineResources(logging.Logger(), blueprint.messages)
+	if err != nil {
+		return nil, fmt.Errorf("define generation resources: %w", err)
+	}
 	hub, err := httpserver.NewListenerHub(0)
 	if err != nil {
 		return nil, err
@@ -156,16 +166,18 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 	factory := &applicationGenerationFactory{
 		logging: logging, clock: currentClock, idGenerator: ids, blueprint: blueprint, hub: hub, managementHub: managementHub,
 		scheduleHub: scheduleapp.NewHub(), messagingHub: messagingapp.NewHub(), applicationName: applicationName,
-		runtimeExtensions: wiring.RuntimeExtensions,
-		build:             opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
-		loggerPool:        newResourcePool[logger.Logger]("logger"),
-		databasePool:      newResourcePool[databaseapp.Access]("database"),
-		cachePool:         newResourcePool[cacheapp.Access]("cache"),
-		i18nPool:          newResourcePool[i18n.Translator]("i18n"),
-		storagePool:       newResourcePool[storageapp.Access]("storage"),
-		executionPool:     newResourcePool[executionapp.Access]("execution"),
-		metricsPool:       newResourcePool[pkgobservability.Metrics]("observability.metrics"),
-		failures:          make(chan error, 8),
+		messagingFactories: []messagingapp.Factory{rabbitmqapp.Factory()},
+		runtimeExtensions:  wiring.RuntimeExtensions,
+		resources:          resources,
+		build:              opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
+		loggerPool:         newResourcePool[logger.Logger]("logger"),
+		databasePool:       newResourcePool[databaseapp.Access](string(databaseapp.ID)),
+		cachePool:          newResourcePool[cacheapp.Access](string(cacheapp.ID)),
+		i18nPool:           newResourcePool[i18n.Translator](string(i18napp.ID)),
+		storagePool:        newResourcePool[storageapp.Access](string(storageapp.ID)),
+		executionPool:      newResourcePool[executionapp.Access](string(executionapp.ID)),
+		metricsPool:        newResourcePool[pkgobservability.Metrics]("observability.metrics"),
+		failures:           make(chan error, 8),
 	}
 	factory.opsRuntime = &opsRuntimeSource{}
 	return factory, nil
@@ -184,6 +196,11 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	// 返回已构造的候选以便换代协调器在失败时调用 Abort，统一清理部分成功的资源。
 
+	selected, err := f.blueprint.selectExtensions(snapshot)
+	if err != nil {
+		return generation, fmt.Errorf("resolve generation extensions: %w", err)
+	}
+	generation.selected = selected
 	webUIHostConfig, err := webuihost.Decode(snapshot)
 	if err != nil {
 		return generation, err
@@ -217,7 +234,7 @@ func (f *applicationGenerationFactory) Prepare(
 	if err := generation.prepareExecutionAndMessaging(ctx); err != nil {
 		return generation, err
 	}
-	apiRoutes, err := generation.prepareModuleRoutesAndTasks(ctx, authConfig, identity, databaseAccess)
+	apiRoutes, err := generation.bindExtensions(ctx, authConfig, identity, databaseAccess)
 	if err != nil {
 		return generation, err
 	}

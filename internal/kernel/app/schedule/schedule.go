@@ -8,6 +8,7 @@ import (
 
 	"github.com/reina0721/neoc/components/scheduler"
 	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/health"
 	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
@@ -26,8 +27,18 @@ type Access interface {
 type access struct{ delegate app.Lease[*scheduler.Runtime] }
 
 // Definition 构造由 Application Generation 持有的 Scheduler Component 声明。
-func Definition(dependencies scheduler.Dependencies) (app.Definition[Access], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
+func Definition(dependencies scheduler.Dependencies, inactiveTasks []string) (app.Definition[Access], error) {
+	source, err := app.Configured(ConfigPath, func(snapshot config.Snapshot) (scheduler.Config, error) {
+		value, err := decode(snapshot)
+		if err != nil {
+			return scheduler.Config{}, err
+		}
+		// 配置文件保留停用业务的覆盖项，当前候选只绑定已启用的任务。
+		for _, id := range inactiveTasks {
+			delete(value.Tasks, id)
+		}
+		return value, nil
+	}, defaults{})
 	if err != nil {
 		return app.Definition[Access]{}, err
 	}

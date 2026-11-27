@@ -2,6 +2,7 @@ package module
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -48,20 +49,20 @@ func TestValidateContributionsRejectsOwnershipConflicts(t *testing.T) {
 	}
 }
 
-func TestScheduleBindingsReturnsStableOrder(t *testing.T) {
-	bindings, err := ScheduleBindings(
-		Contribution{ID: "billing", Schedules: []pkgschedule.Binding{testSchedule(t, "billing.reconcile")}},
+func TestBackgroundBindingsReturnsSchedulesInStableOrder(t *testing.T) {
+	bindings, _, err := BackgroundBindings(
 		Contribution{ID: "todo", Schedules: []pkgschedule.Binding{testSchedule(t, "todo.cleanup")}},
+		Contribution{ID: "billing", Schedules: []pkgschedule.Binding{testSchedule(t, "billing.reconcile")}},
 	)
 	if err != nil {
-		t.Fatalf("ScheduleBindings() error = %v", err)
+		t.Fatalf("BackgroundBindings() error = %v", err)
 	}
 	if len(bindings) != 2 || bindings[0].ID() != "billing.reconcile" || bindings[1].ID() != "todo.cleanup" {
-		t.Fatalf("ScheduleBindings() = %#v", bindings)
+		t.Fatalf("BackgroundBindings() = %#v", bindings)
 	}
 }
 
-func TestMessageBindingsAggregatesModuleContributions(t *testing.T) {
+func TestBackgroundBindingsAggregatesModuleContributions(t *testing.T) {
 	contract, err := pkgmessaging.DefineContract(pkgmessaging.ContractSpec{
 		ID: "orders.created", Version: 1, ContentType: "application/json",
 		MaxPayloadBytes: 1024, Fingerprint: "sha256:orders-created-v1",
@@ -76,19 +77,21 @@ func TestMessageBindingsAggregatesModuleContributions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := MessageBindings(Contribution{
-		ID:       "orders",
-		Messages: pkgmessaging.Contribute([]pkgmessaging.Contract{contract}, []pkgmessaging.ProducerBinding{producer}, nil),
+	schedules, catalog, err := BackgroundBindings(Contribution{
+		ID:        "orders",
+		Schedules: []pkgschedule.Binding{testSchedule(t, "orders.reconcile")},
+		Messages:  pkgmessaging.Contribute([]pkgmessaging.Contract{contract}, []pkgmessaging.ProducerBinding{producer}, nil),
 	})
 	if err != nil {
-		t.Fatalf("MessageBindings() error = %v", err)
+		t.Fatalf("BackgroundBindings() error = %v", err)
 	}
-	if len(catalog.Contracts()) != 1 || len(catalog.Producers()) != 1 {
-		t.Fatalf("MessageBindings() = %+v", catalog)
+	if len(schedules) != 1 || schedules[0].ID() != "orders.reconcile" ||
+		len(catalog.Contracts()) != 1 || len(catalog.Producers()) != 1 {
+		t.Fatalf("BackgroundBindings() schedules = %+v, catalog = %+v", schedules, catalog)
 	}
 }
 
-func TestMessageBindingsRejectsCrossModuleProducerConflict(t *testing.T) {
+func TestBackgroundBindingsPreservesCrossModuleProducerConflict(t *testing.T) {
 	contract, err := pkgmessaging.DefineContract(pkgmessaging.ContractSpec{
 		ID: "orders.created", Version: 1, ContentType: "application/json",
 		MaxPayloadBytes: 1024, Fingerprint: "sha256:orders-created-v1",
@@ -104,11 +107,11 @@ func TestMessageBindingsRejectsCrossModuleProducerConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := pkgmessaging.Contribute([]pkgmessaging.Contract{contract}, []pkgmessaging.ProducerBinding{producer}, nil)
-	if _, err := MessageBindings(
+	if _, _, err := BackgroundBindings(
 		Contribution{ID: "orders", Messages: messages},
 		Contribution{ID: "billing", Messages: messages},
-	); err == nil {
-		t.Fatal("MessageBindings() error = nil")
+	); !errors.Is(err, pkgmessaging.ErrDuplicateBinding) {
+		t.Fatalf("BackgroundBindings() error = %v, expected duplicate binding", err)
 	}
 }
 
