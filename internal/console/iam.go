@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/module/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/module/iam"
-	"github.com/rin721/go-scaffold-template/internal/module/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/module/iam/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
 

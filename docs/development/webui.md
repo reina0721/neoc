@@ -8,7 +8,7 @@ IAM 用户/角色页与 Organization 部门/岗位/分配页、Navigation 菜单
 
 ## 适用语境与当前门禁范围
 
-新增或修改模块页面、Route、Navigation、WebUI Binding、locale、SDK requirement、宿主公共交互、全局样式、Session/CSRF、availability/access 状态或生成 registry 时，都必须使用本指南。任务是否写出“WebUI 模块”不是判定条件；只要浏览器可见行为、模块资源加载或宿主/模块边界发生变化，就已经命中。仓库布局以 `.scaffold/layout.json` 为唯一构建期声明；不要在工具中复制 `webui`、`internal/module` 或生成输出路径。
+新增或修改模块页面、Route、Navigation、WebUI Binding、locale、SDK requirement、宿主公共交互、全局样式、Session/CSRF、availability/access 状态或生成 registry 时，都必须使用本指南。任务是否写出“WebUI 模块”不是判定条件；只要浏览器可见行为、模块资源加载或宿主/模块边界发生变化，就已经命中。仓库布局以 `.scaffold/layout.json` 为唯一构建期声明；不要在工具中复制 `webui`、`internal/console/modules` 或生成输出路径。
 
 当前门禁覆盖必须按实际实现理解：
 
@@ -20,7 +20,7 @@ IAM 用户/角色页与 Organization 部门/岗位/分配页、Navigation 菜单
 | 强制 i18n | `pnpm lint:i18n`、Go locale 校验、前端测试 | 所有实际存在的 WebUI 模块页面源码和已注册 locale | 未执行 E2E、视觉或外部服务验收 |
 | 运行时 access/availability/资源隔离 | Vitest 与 Playwright E2E | 测试包含的状态、页面和请求 | 未执行 E2E、未查看截图或未覆盖的新页面已经验收 |
 
-因此，新增 `internal/module/<name>/binding/webui/web` 时，三个 Node 扫描脚本会自动发现该目录并纳入检查；仍必须提供一个故意违规会失败的反向 fixture 或等价证据，再运行完整检查。命令通过只证明静态检查覆盖了当前目录，不替代运行时、E2E 或视觉验收。
+因此，新增 `internal/console/modules/<name>/binding/webui/web` 时，三个 Node 扫描脚本会自动发现该目录并纳入检查；仍必须提供一个故意违规会失败的反向 fixture 或等价证据，再运行完整检查。命令通过只证明静态检查覆盖了当前目录，不替代运行时、E2E 或视觉验收。
 
 ## 运行与生成
 
@@ -57,7 +57,7 @@ WebUI 构建产物由托管前构建脚本统一装配，`config.yaml` 的 `webu
 - `logger.environment: production` 时缺产物快速失败；镜像构建期由 Dockerfile 的 `webui-build` stage 装配 `webui/dist`，distroless runtime 不含 node，运行期不执行脚本。
 - 托管目录/脚本默认值与布局清单的一致性由 `project-layout --check-webui` 质量门禁守护；生产 Service 不运行期读取 `.scaffold/layout.json`。
 - 静态托管只服务 GET/HEAD；`/api`、`/management` 前缀未命中保持 JSON 404/405，不回退 HTML；`/assets/*`（Vite hash 资源）使用不可变缓存头，`index.html` 与其余文件 `no-cache`；`AcceptJSON` 门禁只作用于 API 分组。
-- 模式 B 下业务 listener 挂载受保护 management facade：`/management/{startupz,livez,readyz,build,diagnostics,metrics,metrics-summary}`（GET）复用 management listener 同一 handler（`generation.opsModule.ManagementHTTP`，含 `middleware.Management` 预算与 Authenticate/Authorize/metricsAccess 语义），供托管 WebUI 的 Ops 页面（运行状态/能力清单）同源读取真实数据；`/metrics-summary` 是 090 typed 指标投影（key/value/unit/asOf，产品 UI 消费，不再解析 Prometheus 文本）。未知子路径经 chi NotFound 保持 JSON 404，非 GET 保持 JSON 405。路径清单由 `internal/module/ops/binding/http.ManagementRoutePaths()` 单一导出，composition 与模块注册共用，禁止复制字面量。
+- 模式 B 下业务 listener 挂载受保护 management facade：`/management/{startupz,livez,readyz,build,diagnostics,metrics,metrics-summary}`（GET）复用 management listener 同一 handler（`generation.opsModule.ManagementHTTP`，含 `middleware.Management` 预算与 Authenticate/Authorize/metricsAccess 语义），供托管 WebUI 的 Ops 页面（运行状态/能力清单）同源读取真实数据；`/metrics-summary` 是 090 typed 指标投影（key/value/unit/asOf，产品 UI 消费，不再解析 Prometheus 文本）。未知子路径经 chi NotFound 保持 JSON 404，非 GET 保持 JSON 405。路径清单由 `internal/console/modules/ops/binding/http.ManagementRoutePaths()` 单一导出，composition 与模块注册共用，禁止复制字面量。
 
 ## 数据源环境声明与 mock 数据源
 
@@ -67,7 +67,7 @@ WebUI 通过 `VITE_WEBUI_DATA_SOURCE`（`server-hosted` 默认 / `separated` / `
   - 宿主 mock（manifest/session/logout）在 `webui/src/mock/host.ts`；mock manifest 由 Go catalog 投影生成（`webuiMockManifest`，`catalogRevision` 与 `webuiRevision` 一致，宿主版本门禁天然通过）。
   - 模块 mock 数据**模块自有**：每个声明 Entry 的模块在 `binding/webui/web/mock.ts` 提供 `WebUIMockRoute[]`（复用模块 `api.ts` 类型），Binding 契约 `MockSource` 声明（Entry⇒必需），生成器输出 `webuiMockRegistry`；模块经 `@webui/sdk/mock`（SDK 能力 `mock`）使用路由类型。禁止在宿主集中维护业务模块的 mock 数据。
   - 宿主 shell 全局渲染“模拟环境 / Mock environment”徽标（`webui/src/components/shell/MockBadge.tsx`，host locale 双语），所有 mock 数据不冒充真实服务状态。
-- **真实声明（默认/separated）**：传输层行为与现状一致（mock 绝不在未声明时启用）；Ops 数据层用 `resolveManagementSource()`（`internal/module/ops/binding/webui/web/environment.ts`）叠加可达性探测，全部不可达时显示“数据源不可达”双语横幅并保留重试，不伪造数字。
+- **真实声明（默认/separated）**：传输层行为与现状一致（mock 绝不在未声明时启用）；Ops 数据层用 `resolveManagementSource()`（`internal/console/modules/ops/binding/webui/web/environment.ts`）叠加可达性探测，全部不可达时显示“数据源不可达”双语横幅并保留重试，不伪造数字。
 - 托管产物必须以默认或显式 `server-hosted` 构建；`webui/scripts/build-webui.mjs` 拒绝 `mock` 声明（mock 演示构建用普通 `pnpm build` + `.env.local`），防止演示产物进入托管/发布链。
 
 `webui/` 是独立 React/Vite 宿主，开发服务器使用 HTTPS，并将 `/api/v1` 与 `/management` 代理到 Go 服务。开发 host、port 和两个 proxy target 由 `webui/.env.example` 对应的环境变量声明，Vite 与 Playwright 使用同一个 parser。生成 registry 的唯一来源是 `internal/console` 的 WebUI Catalog；不要直接编辑 `src/generated/webui-registry.ts`。
@@ -335,7 +335,7 @@ webui 契约 `Navigation.ParentID` 原生支持多级菜单，宿主 `SidebarMen
 
 - 分类父节点必须引用同模块已实现路由作为落地页（不新建页面），并满足 `validateBindings` 的同模块 ParentID、无环、图标目录与 Order 约束；父节点顺序必须在子项之前。
 - 父节点落地页不可加载（access 拒绝或 availability 不可用）时，Manifest 会连带隐藏整棵子树（既有门禁语义）。新增分类父节点时应选择同组内普遍可访问的已实现路由作为落地页。
-- 新增分类父节点必须同步三处：模块 locale（组标题 en-US/zh-CN，满足强制 i18n）、`internal/module/navigation/binding/webui/web/mock.ts`（菜单管理页 mock 数据）、重新生成 `webui/src/generated/webui-registry.ts`（mock manifest `menu` 树）；`pnpm generate:check` 守护一致性。
+- 新增分类父节点必须同步三处：模块 locale（组标题 en-US/zh-CN，满足强制 i18n）、`internal/console/modules/navigation/binding/webui/web/mock.ts`（菜单管理页 mock 数据）、重新生成 `webui/src/generated/webui-registry.ts`（mock manifest `menu` 树）；`pnpm generate:check` 守护一致性。
 
 后端错误码只能映射到稳定的 message ID，不能直接映射到中文/英文展示文本。正确形态是：
 

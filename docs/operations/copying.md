@@ -20,13 +20,13 @@ tar -xf go-scaffold-template.tar -C <target-directory>
 2. 按 manifest 的 owner 范围做受控替换；不要对历史证据或第三方文本执行盲目全局替换。
 3. 迁移 `go.mod` 与全部当前 Go import，并同步 architecture/boundary tests 中的 module identity。
 4. 同步 `cmd/app`、Dockerfile、GoReleaser、CI、README、`.gitignore` 与配置示例的运行身份。
-5. 选择保留 Todo 或完整移除 Todo。新业务模块必须位于 `internal/module/<name>`；`internal/console` 只提取最小 capability 并装配模块。
+5. 选择保留 Todo 或完整移除 Todo。新业务模块必须位于 `internal/console/modules/<name>`；`internal/console` 只提取最小 capability 并装配模块。
 6. 初始化新的 Git 仓库且不继承 source remote；提交 identity migration 后，为目标项目配置自己的 remote，再制作需要绑定 source commit 的本地 RC。GoReleaser 不得依赖源仓库 remote，也不得靠硬编码 source owner/name 推断目标身份。
 7. 禁止 `replace`、`go.work` 或相对路径连接 source checkout；运行 manifest 中的全部验证，并扫描 source module、应用名、环境前缀和配置名残留。
 
 ### 在源码副本中摘除 Todo
 
-在派生产品的源码副本中移除 `internal/console/extensions/todo/` 并重新生成，Console 即停止发布 Todo 的所有入口。完整源码裁剪还包括 `internal/module/todo/`。必备业务的产品约束和运行顺序由 Console 维护。
+在派生产品的源码副本中移除 `internal/console/modules/todo/extension.json` 即可保留 Todo 源码并停止选用它。若要连同业务代码、资源与迁移文件一起摘除，移除 `internal/console/modules/todo/`。两种操作都要重新生成接线。必备模块的选择和发布顺序由 Console 维护。
 
 在副本中重新生成 HTTP 契约、编译并用新配置验证。仅含 Go 后端的副本使用相同命令。
 
@@ -35,4 +35,4 @@ go generate ./internal/transport/http/api
 go build ./...
 ```
 
-仓库的 `go test ./internal/tools/scaffold-verify -run '^TestTodoSourceRemoval$' -count=1` 会在独立临时副本执行这一裁剪，用新 SQLite 库验证 CLI、权限、迁移、API 和其余模块的真实 HTTP 请求。现有配置和示例配置属于完整产品，复制者应对照裁剪后 `config init` 的输出调整配置；已部署数据的处置需要单独决定。完整 Console 的产品级测试和示例文档也应按新产品范围调整。
+仓库的 `go test ./internal/tools/scaffold-verify -run '^TestTodoSourceRemoval$' -count=1` 分别在临时副本验证这两种裁剪，用新 SQLite 库验证 CLI、权限、迁移、API 和其余模块的真实 HTTP 请求。现有配置和示例配置属于完整产品，复制者应对照裁剪后 `config init` 的输出调整配置；已部署数据的处置需要单独决定。完整 Console 的产品级测试和示例文档也应按新产品范围调整。

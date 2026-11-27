@@ -31,7 +31,7 @@
 
 - [架构说明](../architecture/README.md)：理解 Kernel、Application Generation、composition 和模块边界。
 - [pkg 封装规范与能力清单](../../pkg/README.md)：确认当前可复用的底层能力和第三方封装边界。
-- [应用模块边界](../../internal/module/README.md)：确认 `internal/module` 的职责、Contribution 和允许依赖。
+- [应用模块边界](../../internal/console/modules/README.md)：确认 `internal/console/modules` 的职责、Contribution 和允许依赖。
 - [交付与运维](../operations/README.md)：确认构建、迁移、发布、复制和运行期运维要求。
 
 ## 权威边界

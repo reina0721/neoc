@@ -3,8 +3,9 @@ package console
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/catalog"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
+	"github.com/rin721/go-scaffold-template/internal/console/httpcatalog"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
@@ -25,11 +26,11 @@ type applicationBlueprint struct {
 }
 
 func newApplicationBlueprint() (*applicationBlueprint, error) {
-	definitions, err := httptransport.BuildHumaOperationCatalog(catalog.HTTPRegistrations()...)
+	definitions, err := httptransport.BuildHumaOperationCatalog(httpcatalog.Registrations()...)
 	if err != nil {
 		return nil, fmt.Errorf("compose application HTTP catalog: %w", err)
 	}
-	permissions, grants, err := applicationPermissions(generatedPermissions())
+	permissions, grants, err := applicationPermissions(wiring.Permissions())
 	if err != nil {
 		return nil, fmt.Errorf("compose application permission catalog: %w", err)
 	}
@@ -41,7 +42,7 @@ func newApplicationBlueprint() (*applicationBlueprint, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compose application WebUI catalog: %w", err)
 	}
-	messages, err := pkgi18n.BuildCatalog(generatedI18nSources()...)
+	messages, err := pkgi18n.BuildCatalog(wiring.I18nSources()...)
 	if err != nil {
 		return nil, fmt.Errorf("compose application message catalog: %w", err)
 	}

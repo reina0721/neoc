@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
 	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
 )
 

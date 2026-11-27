@@ -2,19 +2,13 @@
 package idgen
 
 import (
-	"fmt"
-
 	"github.com/rin721/go-scaffold-template/internal/kernel/app"
 	pkgidgen "github.com/rin721/go-scaffold-template/pkg/idgen"
 )
 
 const ID app.ID = "idgen"
 
-// UUID 返回当前进程选择的 UUID Generator 组件。
-func UUID() app.Definition[pkgidgen.Generator] {
-	definition, err := app.Value(ID, pkgidgen.UUID())
-	if err != nil {
-		panic(fmt.Sprintf("define UUID generator: %v", err))
-	}
-	return definition
+// Definition 将调用方选定的 ID 生成器声明为无生命周期的直接输出。
+func Definition(generator pkgidgen.Generator) (app.Definition[pkgidgen.Generator], error) {
+	return app.Value(ID, generator)
 }

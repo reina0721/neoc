@@ -28,11 +28,11 @@ func main() {
 }
 
 func generate(root string, layout projectlayout.Layout, check bool) error {
-	extensions, err := layout.RepositoryPath(root, layout.Roots.ConsoleExtensions)
+	modules, err := layout.RepositoryPath(root, layout.Roots.Modules)
 	if err != nil {
-		return fmt.Errorf("resolve console extensions path: %w", err)
+		return fmt.Errorf("resolve Console modules path: %w", err)
 	}
-	manifests, err := readManifests(extensions)
+	manifests, err := readManifests(modules)
 	if err != nil {
 		return err
 	}
@@ -40,11 +40,11 @@ func generate(root string, layout projectlayout.Layout, check bool) error {
 	if err != nil {
 		return err
 	}
-	outputs, err := renderAll(module, layout.Roots.Modules, layout.Roots.ConsoleExtensions, manifests)
+	outputs, err := renderAll(module, layout, manifests)
 	if err != nil {
 		return err
 	}
-	return updateOutputs(filepath.Dir(extensions), outputs, check)
+	return updateOutputs(root, outputs, check)
 }
 
 func readModulePath(root string) (string, error) {
@@ -64,7 +64,7 @@ func readModulePath(root string) (string, error) {
 func updateOutputs(dir string, outputs []generatedOutput, check bool) error {
 	var mismatches error
 	for _, output := range outputs {
-		name := filepath.Join(dir, output.name)
+		name := filepath.Join(dir, filepath.FromSlash(output.name))
 		current, err := os.ReadFile(name)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("read generated extension file %q: %w", name, err)

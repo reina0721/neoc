@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	iamrepo "github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	iamrepo "github.com/rin721/go-scaffold-template/internal/module/iam/repo"
 	"github.com/rin721/go-scaffold-template/pkg/database"
 )
 

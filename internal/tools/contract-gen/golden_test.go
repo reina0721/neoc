@@ -17,6 +17,8 @@ func TestGeneratorDependencyClosureExcludesRuntime(t *testing.T) {
 	const project = "github.com/rin721/go-scaffold-template/"
 	for _, dependency := range strings.Fields(string(output)) {
 		if dependency == project+"internal/console" ||
+			strings.HasPrefix(dependency, project+"internal/console/wiring") ||
+			strings.HasPrefix(dependency, project+"internal/console/extensionapi") ||
 			strings.HasPrefix(dependency, project+"internal/kernel") ||
 			strings.HasPrefix(dependency, project+"pkg/database") ||
 			strings.HasPrefix(dependency, project+"components/") ||
@@ -25,12 +27,16 @@ func TestGeneratorDependencyClosureExcludesRuntime(t *testing.T) {
 			t.Errorf("静态协议生成器引入运行期包 %s", dependency)
 			continue
 		}
-		if modulePath, ok := strings.CutPrefix(dependency, project+"internal/module/"); ok {
-			_, modulePath, _ = strings.Cut(modulePath, "/")
-			role, _, _ := strings.Cut(modulePath, "/")
+		if modulePath, ok := strings.CutPrefix(dependency, project+"internal/console/modules/"); ok {
+			_, subpackage, _ := strings.Cut(modulePath, "/")
+			role, _, _ := strings.Cut(subpackage, "/")
 			switch role {
-			case "repo", "service", "handler", "adapter":
+			case "", "repo", "service", "handler", "adapter":
 				t.Errorf("静态协议生成器引入业务运行期包 %s", dependency)
+			case "binding":
+				if subpackage == "binding/console" || strings.HasPrefix(subpackage, "binding/console/") {
+					t.Errorf("静态协议生成器引入模块装配工厂 %s", dependency)
+				}
 			}
 		}
 	}

@@ -5,17 +5,17 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/rin721/go-scaffold-template/internal/module/auth"
-	authconfig "github.com/rin721/go-scaffold-template/internal/module/auth/binding/config"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
-	authrepo "github.com/rin721/go-scaffold-template/internal/module/auth/repo"
-	authservice "github.com/rin721/go-scaffold-template/internal/module/auth/service"
-	"github.com/rin721/go-scaffold-template/internal/module/iam"
-	"github.com/rin721/go-scaffold-template/internal/module/iam/authorization"
-	iamconfig "github.com/rin721/go-scaffold-template/internal/module/iam/binding/config"
-	"github.com/rin721/go-scaffold-template/internal/module/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/module/iam/service"
-	organizationservice "github.com/rin721/go-scaffold-template/internal/module/organization/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
+	authconfig "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/config"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	authrepo "github.com/rin721/go-scaffold-template/internal/console/modules/auth/repo"
+	authservice "github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/authorization"
+	iamconfig "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/config"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
+	organizationservice "github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
 	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
 	"github.com/rin721/go-scaffold-template/internal/transport/http"
 	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
@@ -52,6 +52,7 @@ type identityAccessInput struct {
 	Database       repo.Access
 	Logger         logger.Logger
 	Clock          clock.Clock
+	IDGenerator    idgen.Generator
 	IAMConfig      iamconfig.Config
 	AuthConfig     authconfig.Config
 	Permissions    permissioncatalog.Catalog
@@ -87,7 +88,7 @@ func composeIdentityAccess(ctx context.Context, input identityAccessInput) (iden
 	}
 	iamModule, err := iam.NewHTTP(iam.HTTPDependencies{
 		Dependencies: iam.Dependencies{
-			Database: input.Database, Clock: input.Clock, IDGenerator: idgen.UUID(),
+			Database: input.Database, Clock: input.Clock, IDGenerator: input.IDGenerator,
 			Config: input.IAMConfig, Permissions: input.Permissions, AlertNotifier: input.AlertNotifier,
 		},
 		AllowedOrigins: input.AllowedOrigins,

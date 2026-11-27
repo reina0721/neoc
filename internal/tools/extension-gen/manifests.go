@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -41,19 +43,23 @@ type extensionFacets struct {
 func readManifests(root string) ([]extensionManifest, error) {
 	directories, err := os.ReadDir(root)
 	if err != nil {
-		return nil, fmt.Errorf("read console extension directory: %w", err)
+		return nil, fmt.Errorf("read Console modules directory: %w", err)
 	}
 	manifests := make([]extensionManifest, 0, len(directories))
 	seen := make(map[string]struct{}, len(directories))
 	for _, dir := range directories {
 		if dir.Type()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("console extension entry %q must not be a symbolic link", dir.Name())
+			return nil, fmt.Errorf("Console module entry %q must not be a symbolic link", dir.Name())
 		}
 		if !dir.IsDir() {
 			continue
 		}
 		manifestPath := filepath.Join(root, dir.Name(), manifestName)
 		file, err := os.Lstat(manifestPath)
+		if errors.Is(err, fs.ErrNotExist) {
+			// 仅保留源码的可选模块不参与装配。必备模块仍通过清单存在性校验。
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("stat console extension manifest %q: %w", manifestPath, err)
 		}

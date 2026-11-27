@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"io"
 	"net"
 	"net/http"
@@ -110,7 +111,7 @@ func TestScheduleFailureUsesExistingGenerationFailureChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System(), idgen.UUID())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -296,7 +297,7 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System(), idgen.UUID())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -372,7 +373,7 @@ func TestApplicationGenerationReusesUnchangedTypedResources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System(), idgen.UUID())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -580,7 +581,7 @@ func TestServiceRuntimeReloadsInSameProcessAndStopsGracefully(t *testing.T) {
 	}
 	application, err := New(Config{
 		Name: "go-scaffold-template", Description: "runtime acceptance",
-		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_RELOAD_ACCEPTANCE_", Logging: manager, Clock: clock.System(),
+		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_RELOAD_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -634,7 +635,7 @@ func TestServiceRuntimeSeparatesBusinessAndManagementSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	application, err := New(Config{Name: "go-scaffold-template", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_OPS_ACCEPTANCE_", Logging: manager, Clock: clock.System()})
+	application, err := New(Config{Name: "go-scaffold-template", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_OPS_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -725,7 +726,7 @@ func newGenerationTestCoordinator(t *testing.T, configPath string) (*consoleGene
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System(), idgen.UUID())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}

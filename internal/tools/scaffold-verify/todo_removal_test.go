@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,20 +22,39 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/cli"
 )
 
-// TestTodoSourceRemoval 从当前源码制作隔离副本，摘除 Todo 业务及其产品扩展目录。
-// 用正式 CLI、生成器和 HTTP 入口验证余下应用的完整装配。
+// TestTodoSourceRemoval 分别摘除 Todo 的选入清单和完整源码，验证余下产品都能生成并运行。
 func TestTodoSourceRemoval(t *testing.T) {
 	if testing.Short() {
 		t.Skip("需要重新构建并启动隔离的应用副本")
 	}
+	const todoModule = "internal/console/modules/todo"
+	t.Run("manifest-only", func(t *testing.T) {
+		verifyTodoRemoval(t, todoModule+"/extension.json")
+	})
+	t.Run("module-directory", func(t *testing.T) {
+		verifyTodoRemoval(t, todoModule)
+	})
+}
+
+func verifyTodoRemoval(t *testing.T, omitted string) {
+	t.Helper()
 	directory := t.TempDir()
-	copyProductSource(t, directory, "internal/module/todo", "internal/console/extensions/todo")
+	copyProductSource(t, directory, omitted)
+	if path.Base(omitted) == "extension.json" {
+		moduleSource := filepath.Join(directory, filepath.FromSlash(path.Dir(omitted)), "module.go")
+		if _, err := os.Stat(moduleSource); err != nil {
+			t.Fatalf("取消选入的隔离副本必须保留 Todo 业务源码：%v", err)
+		}
+	}
 	environment := withoutAppEnvironment(os.Environ())
 	goEnvironment := append(append([]string(nil), environment...), "GOWORK=off")
 
 	const openAPI = "api/openapi.yaml"
 	const inventory = "internal/transport/http/api/operation_inventory.gen.go"
 	runCommand(t, directory, goEnvironment, "go", "generate", "./internal/transport/http/api")
+	runCommand(t, directory, goEnvironment, "go", "run", "./internal/tools/extension-gen", "--check")
+	dependencies := runCommand(t, directory, goEnvironment, "go", "list", "-deps", "./cmd/app")
+	assertNoTodo(t, "Console 编译依赖", dependencies)
 	verifyTodoMessages(t, directory, goEnvironment, "^TestOmittedTodoMessages$")
 	for _, artifact := range []string{openAPI, inventory} {
 		content := readTestFile(t, filepath.Join(directory, filepath.FromSlash(artifact)))
@@ -148,11 +168,17 @@ func copyProductSource(t *testing.T, directory string, omitted ...string) {
 			if err != nil {
 				return err
 			}
-			destination := filepath.Join(directory, filepath.FromSlash(name))
-			if entry.IsDir() {
-				if slices.Contains(omitted, name) {
+			if entry.IsDir() && entry.Name() == ".data" {
+				return fs.SkipDir
+			}
+			if slices.Contains(omitted, name) {
+				if entry.IsDir() {
 					return fs.SkipDir
 				}
+				return nil
+			}
+			destination := filepath.Join(directory, filepath.FromSlash(name))
+			if entry.IsDir() {
 				return os.MkdirAll(destination, 0o755)
 			}
 			if !entry.Type().IsRegular() {

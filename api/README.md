@@ -11,7 +11,7 @@
    go generate ./internal/transport/http/api
    ```
 
-   该入口先运行 `extension-gen`，将产品目录中声明的 HTTP binding 写成 `catalog.HTTPRegistrations()` 的静态接线。随后 `contract-gen` 读取这些无资源声明，生成以下产物：
+   该入口先运行 `extension-gen`，将产品目录中声明的 HTTP binding 写成 `httpcatalog.Registrations()` 的静态接线。随后 `contract-gen` 读取这些无资源声明，生成以下产物：
 
    - `api/openapi.yaml` —— 公开契约产物；
    - `internal/transport/http/api/operation_inventory.gen.go` —— operation identity 与 policy inventory。

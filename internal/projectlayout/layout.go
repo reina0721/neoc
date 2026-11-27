@@ -27,11 +27,10 @@ type Layout struct {
 
 // Roots 描述仓库级目录。
 type Roots struct {
-	WebUI             string `json:"webui"`
-	Modules           string `json:"modules"`
-	ConsoleExtensions string `json:"consoleExtensions"`
-	Tools             string `json:"tools"`
-	Release           string `json:"release"`
+	WebUI   string `json:"webui"`
+	Modules string `json:"modules"`
+	Tools   string `json:"tools"`
+	Release string `json:"release"`
 }
 
 // WebUILayout 描述 WebUI 与业务模块 WebUI 的关系。
@@ -48,6 +47,10 @@ type WebUILayout struct {
 type GeneratedArtifacts struct {
 	OpenAPI            string `json:"openapi"`
 	OperationInventory string `json:"operationInventory"`
+	// ConsoleWiring 是各模块类型化接线生成文件的目录。
+	ConsoleWiring string `json:"consoleWiring"`
+	// ConsoleHTTPCatalog 是独立 HTTP 声明生成文件的目录。
+	ConsoleHTTPCatalog string `json:"consoleHttpCatalog"`
 }
 
 // Load 从指定仓库根读取并严格校验 layout manifest。
@@ -130,19 +133,23 @@ func (l Layout) Validate(repositoryRoot string) error {
 	}
 	for name, value := range map[string]string{
 		"roots.webui": l.Roots.WebUI, "roots.modules": l.Roots.Modules,
-		"roots.consoleExtensions": l.Roots.ConsoleExtensions,
-		"roots.tools":             l.Roots.Tools, "roots.release": l.Roots.Release,
+		"roots.tools": l.Roots.Tools, "roots.release": l.Roots.Release,
 		"webui.moduleFacet": l.WebUI.ModuleFacet, "webui.source": l.WebUI.Source,
 		"webui.platformStyles": l.WebUI.PlatformStyles, "webui.registryOutput": l.WebUI.RegistryOutput,
 		"webui.specOutput":                      l.WebUI.SpecOutput,
 		"generatedArtifacts.openapi":            l.GeneratedArtifacts.OpenAPI,
 		"generatedArtifacts.operationInventory": l.GeneratedArtifacts.OperationInventory,
+		"generatedArtifacts.consoleWiring":      l.GeneratedArtifacts.ConsoleWiring,
+		"generatedArtifacts.consoleHttpCatalog": l.GeneratedArtifacts.ConsoleHTTPCatalog,
 	} {
 		if _, err := cleanRelativePath(name, value); err != nil {
 			return err
 		}
 	}
-	roots := []string{l.Roots.WebUI, l.Roots.Modules, l.Roots.ConsoleExtensions, l.Roots.Tools, l.Roots.Release}
+	roots := []string{
+		l.Roots.WebUI, l.Roots.Modules, l.Roots.Tools, l.Roots.Release,
+		l.GeneratedArtifacts.ConsoleWiring, l.GeneratedArtifacts.ConsoleHTTPCatalog,
+	}
 	for i, root := range roots {
 		for _, other := range roots[i+1:] {
 			if sameOrNested(root, other) {
@@ -198,7 +205,7 @@ func (l Layout) RepositoryPath(repositoryRoot, relative string) (string, error) 
 	return filepath.Join(root, filepath.FromSlash(cleaned)), nil
 }
 
-// ModuleWebRoot returns the owned WebUI facet for a module.
+// ModuleWebRoot 返回 Console 模块自有的 WebUI 源码目录。
 func (l Layout) ModuleWebRoot(repositoryRoot, moduleID string) (string, error) {
 	if strings.TrimSpace(moduleID) == "" || strings.ContainsAny(moduleID, `/\\`) || moduleID == "." || moduleID == ".." {
 		return "", fmt.Errorf("module id %q is invalid for project layout", moduleID)

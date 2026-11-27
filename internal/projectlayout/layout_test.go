@@ -10,10 +10,13 @@ import (
 
 func testLayout() Layout {
 	return Layout{
-		SchemaVersion:      1,
-		Roots:              Roots{WebUI: "webui", Modules: "internal/module", ConsoleExtensions: "internal/console/extensions", Tools: ".tools/bin", Release: "dist"},
-		WebUI:              WebUILayout{ModuleFacet: "binding/webui/web", Source: "webui/src", PlatformStyles: "webui/src/styles.css", RegistryOutput: "webui/src/generated/webui-registry.ts", SpecOutput: "webui/src/generated/openapi-spec.ts"},
-		GeneratedArtifacts: GeneratedArtifacts{OpenAPI: "api/openapi.yaml", OperationInventory: "internal/transport/http/api/operation_inventory.gen.go"},
+		SchemaVersion: 1,
+		Roots:         Roots{WebUI: "webui", Modules: "internal/console/modules", Tools: ".tools/bin", Release: "dist"},
+		WebUI:         WebUILayout{ModuleFacet: "binding/webui/web", Source: "webui/src", PlatformStyles: "webui/src/styles.css", RegistryOutput: "webui/src/generated/webui-registry.ts", SpecOutput: "webui/src/generated/openapi-spec.ts"},
+		GeneratedArtifacts: GeneratedArtifacts{
+			OpenAPI: "api/openapi.yaml", OperationInventory: "internal/transport/http/api/operation_inventory.gen.go",
+			ConsoleWiring: "internal/console/wiring", ConsoleHTTPCatalog: "internal/console/httpcatalog",
+		},
 	}
 }
 
@@ -23,13 +26,13 @@ func TestLoadRejectsUnknownFieldsAndUnsafePaths(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "webui", "src"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "internal", "module"), 0o755); err != nil {
+	valid := testLayout()
+	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(valid.Roots.Modules)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "webui", "src", "styles.css"), []byte(""), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	valid := testLayout()
 	encoded, err := json.Marshal(valid)
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +62,11 @@ func TestLoadRejectsUnknownFieldsAndUnsafePaths(t *testing.T) {
 	}
 	if _, err := Load(root, manifest); err == nil {
 		t.Fatal("Load(unsafe) error = nil")
+	}
+	overlapping := valid
+	overlapping.GeneratedArtifacts.ConsoleWiring = valid.Roots.Modules + "/wiring"
+	if err := overlapping.Validate(root); err == nil {
+		t.Fatal("生成目录不能位于模块发现目录中")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,31 +54,88 @@ func TestReadManifestsRejectsMissingRequiredExtension(t *testing.T) {
 		writeTestManifest(t, root, id, requiredTestFacets(id))
 	}
 	if _, err := readManifests(root); err == nil || !strings.Contains(err.Error(), "missing required Console extension \"auth\"") {
-		t.Fatalf("readManifests() = %v, want missing auth", err)
+		t.Fatalf("缺少必备模块目录时未拒绝生成：%v", err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "auth"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readManifests(root); err == nil || !strings.Contains(err.Error(), "missing required Console extension \"auth\"") {
+		t.Fatalf("只有必备模块目录而缺少清单时未拒绝生成：%v", err)
+	}
+}
+
+func TestReadManifestsSkipsTodoWithoutManifest(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range requiredExtensions {
+		writeTestManifest(t, root, id, requiredTestFacets(id))
+	}
+	writeTestManifest(t, root, "todo", `{"permissions":true}`)
+	todoSource := filepath.Join(root, "todo", "module.go")
+	if err := os.WriteFile(todoSource, []byte("package todo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	isTodo := func(manifest extensionManifest) bool { return manifest.ID == "todo" }
+	manifests, err := readManifests(root)
+	if err != nil || !slices.ContainsFunc(manifests, isTodo) {
+		t.Fatalf("读取 Todo 清单：%v，%v", manifests, err)
+	}
+	if err := os.Remove(filepath.Join(root, "todo", manifestName)); err != nil {
+		t.Fatal(err)
+	}
+	manifests, err = readManifests(root)
+	if err != nil || slices.ContainsFunc(manifests, isTodo) {
+		t.Fatalf("清单移除后仍装配 Todo：%v，%v", manifests, err)
+	}
+	if _, err := os.Stat(todoSource); err != nil {
+		t.Fatalf("读取清单改变了 Todo 源码：%v", err)
+	}
+}
+
+func TestReadManifestsRejectsInvalidOptionalManifest(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range requiredExtensions {
+		writeTestManifest(t, root, id, requiredTestFacets(id))
+	}
+	manifestPath := filepath.Join(root, "todo", manifestName)
+	if err := os.MkdirAll(manifestPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readManifests(root); err == nil || !strings.Contains(err.Error(), "must be a regular file") {
+		t.Fatalf("非普通文件的可选模块清单未拒绝生成：%v", err)
+	}
+	if err := os.Remove(manifestPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifestPath, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readManifests(root); err == nil || !strings.Contains(err.Error(), "decode extension manifest") {
+		t.Fatalf("无效的可选模块清单未拒绝生成：%v", err)
 	}
 }
 
 func TestGenerateDetectsMissingAndStaleFilesAndRebuildsFromManifests(t *testing.T) {
 	root := t.TempDir()
 	const modulePath = "example.com/test-console"
-	layout := projectlayout.Layout{Roots: projectlayout.Roots{
-		Modules:           "internal/module",
-		ConsoleExtensions: "internal/console/extensions",
-	}}
+	layout := projectlayout.Layout{
+		Roots: projectlayout.Roots{Modules: "product/modules"},
+		GeneratedArtifacts: projectlayout.GeneratedArtifacts{
+			ConsoleWiring: "generated/wiring", ConsoleHTTPCatalog: "generated/httpcatalog",
+		},
+	}
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module "+modulePath+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	extensions := filepath.Join(root, filepath.FromSlash(layout.Roots.ConsoleExtensions))
+	modules := filepath.Join(root, filepath.FromSlash(layout.Roots.Modules))
 	for _, id := range requiredExtensions {
-		writeTestManifest(t, extensions, id, requiredTestFacets(id))
+		writeTestManifest(t, modules, id, requiredTestFacets(id))
 	}
-	writeTestManifest(t, extensions, "zero", `{"runtime":[]}`)
-	writeTestManifest(t, extensions, "ordered", `{"runtime":["clock","snapshot"]}`)
-	writeTestManifest(t, extensions, "http-runtime", `{"http":"binding/http","runtime":[]}`)
+	writeTestManifest(t, modules, "zero", `{"runtime":[]}`)
+	writeTestManifest(t, modules, "ordered", `{"runtime":["clock","snapshot"],"cli":true}`)
+	writeTestManifest(t, modules, "http-runtime", `{"http":"binding/http","runtime":[]}`)
 
-	const runtimeOutput = "internal/console/extension_runtime.gen.go"
-	name := filepath.Join(root, filepath.FromSlash(runtimeOutput))
-	if err := generate(root, layout, true); err == nil || !strings.Contains(err.Error(), "extension_runtime.gen.go") {
+	name := filepath.Join(root, filepath.FromSlash(layout.GeneratedArtifacts.ConsoleWiring), "runtime.gen.go")
+	if err := generate(root, layout, true); err == nil || !strings.Contains(err.Error(), "runtime.gen.go") || !strings.Contains(err.Error(), "registrations.gen.go") {
 		t.Fatalf("check missing outputs = %v", err)
 	}
 	if _, err := os.Stat(name); !os.IsNotExist(err) {
@@ -92,9 +150,10 @@ func TestGenerateDetectsMissingAndStaleFilesAndRebuildsFromManifests(t *testing.
 	}
 	code := string(original)
 	for _, expected := range []string{
+		"package wiring",
 		"ordered_extension.NewRuntime(deps.Clock, deps.Snapshot)",
 		"zero_extension.NewRuntime()",
-		`"example.com/test-console/internal/console/extensions/ordered"`,
+		`"example.com/test-console/product/modules/ordered/binding/console"`,
 		"runtime extension http-runtime declares HTTP without a runtime registration",
 		"runtime extension zero returned an undeclared runtime HTTP registration",
 	} {
@@ -105,12 +164,29 @@ func TestGenerateDetectsMissingAndStaleFilesAndRebuildsFromManifests(t *testing.
 	if strings.Index(code, "ordered_extension.NewRuntime") >= strings.Index(code, "zero_extension.NewRuntime") {
 		t.Fatalf("generated runtime is not ordered by extension id:\n%s", code)
 	}
+	httpPath := filepath.Join(root, filepath.FromSlash(layout.GeneratedArtifacts.ConsoleHTTPCatalog), "registrations.gen.go")
+	http, err := os.ReadFile(httpPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(http), `"example.com/test-console/product/modules/http-runtime/binding/http"`) ||
+		strings.Contains(string(http), "/binding/console") {
+		t.Fatalf("HTTP 声明必须独立于运行工厂：\n%s", http)
+	}
+	cliPath := filepath.Join(root, filepath.FromSlash(layout.GeneratedArtifacts.ConsoleWiring), "cli.gen.go")
+	cli, err := os.ReadFile(cliPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cli), "ordered_extension.NewCLI(open)") || strings.Contains(string(cli), "*Application") {
+		t.Fatalf("生成的 CLI 必须通过窄调用端口装配：\n%s", cli)
+	}
 
-	stale := []byte("package console\n")
+	stale := []byte("package wiring\n")
 	if err := os.WriteFile(name, stale, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := generate(root, layout, true); err == nil || !strings.Contains(err.Error(), "extension_runtime.gen.go") {
+	if err := generate(root, layout, true); err == nil || !strings.Contains(err.Error(), "runtime.gen.go") {
 		t.Fatalf("check stale output = %v", err)
 	}
 	contents, err := os.ReadFile(name)

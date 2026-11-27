@@ -14,7 +14,7 @@
 - Todo 是当前默认保留、可完整删除的学习型业务垂直切片，不是 Kernel 或任何其它业务模块的底座依赖。是否移除 Todo 属于产品范围决策，不能由 migration 或实现便利性暗中决定。
 - 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、身份差异和交付状态以[项目范围与当前状态](docs/repository-scope.md)为当前 authority。
 
-Console 在构建期读取 `internal/console/extensions/<业务ID>/extension.json` 选择业务。增删扩展后，从仓库根运行 `go generate ./internal/transport/http/api`，提交生成的接线及协议产物。业务契约和装配示例见[应用模块开发指南](docs/development/application-module-development.md#产品扩展目录)。
+每项业务的实现与选择清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。添加模块的 `extension.json` 后，在仓库根运行 `go generate ./internal/transport/http/api`，同时更新产品接线与 HTTP 契约。可选业务可以只移除清单，也可以整目录摘除。接入示例见[应用模块开发指南](docs/development/application-module-development.md#产品扩展目录)。
 
 ## 五分钟本地启动
 

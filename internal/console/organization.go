@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/module/iam"
-	organizationmodel "github.com/rin721/go-scaffold-template/internal/module/organization/model"
-	organizationservice "github.com/rin721/go-scaffold-template/internal/module/organization/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
+	organizationmodel "github.com/rin721/go-scaffold-template/internal/console/modules/organization/model"
+	organizationservice "github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
 	"github.com/rin721/go-scaffold-template/pkg/database"
 )
 

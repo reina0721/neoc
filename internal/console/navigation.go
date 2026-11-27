@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/module/navigation/model"
-	navigationservice "github.com/rin721/go-scaffold-template/internal/module/navigation/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/model"
+	navigationservice "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
 	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
 )
 

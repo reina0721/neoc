@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
+	migrationconfig "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/config"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/module/migration"
-	migrationconfig "github.com/rin721/go-scaffold-template/internal/module/migration/binding/config"
 	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
 )
@@ -30,7 +31,7 @@ func (e migrationExecutor) MigrationUp(ctx context.Context) (migration.Status, e
 
 func applicationMigrationCatalog() (migration.Catalog, error) {
 	// 这些表标记已退休的产品基线，预检独立于可摘除功能的选择。
-	return migration.BuildCatalog([]string{"schema_migrations", "webui_sessions", "webui_users"}, generatedMigrationRegistrations()...)
+	return migration.BuildCatalog([]string{"schema_migrations", "webui_sessions", "webui_users"}, wiring.MigrationRegistrations()...)
 }
 
 func applicationMigrationService(snapshot config.Snapshot, databaseConfig pkgdatabase.Config) (*migration.Service, error) {

@@ -8,14 +8,15 @@ import (
 	"strings"
 
 	"github.com/rin721/go-scaffold-template/components/reload"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	httpbinding "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/http"
+	opsmodel "github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
 	"github.com/rin721/go-scaffold-template/internal/kernel"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
-	httpbinding "github.com/rin721/go-scaffold-template/internal/module/ops/binding/http"
-	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
 	"github.com/rin721/go-scaffold-template/pkg/supervisor"
 )
@@ -64,7 +65,7 @@ func (a *Application) newServiceRuntime() (*serviceRuntime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compose service configuration bindings: %w", err)
 	}
-	factory, err := newApplicationGenerationFactory(a.config.Logging, a.config.Name, a.config.Clock, a.blueprint)
+	factory, err := newApplicationGenerationFactory(a.config.Logging, a.config.Name, a.config.Clock, a.config.IDGenerator, a.blueprint)
 	if err != nil {
 		return nil, fmt.Errorf("create application generation factory: %w", err)
 	}
@@ -99,7 +100,8 @@ func (a *Application) newServiceRuntime() (*serviceRuntime, error) {
 }
 
 func applicationRouter(
-	capabilities kernelcomposition.Capabilities,
+	logging logger.Logger,
+	ids idgen.Generator,
 	httpConfig httpx.ServerConfig,
 	webuiHandler http.Handler,
 	apiRoutes http.Handler,
@@ -126,9 +128,9 @@ func applicationRouter(
 	}
 	router := httpx.NewRouter(nil)
 	middlewares := []httpx.Middleware{
-		httpx.RequestID(capabilities.IDGenerator),
-		httpx.Recovery(capabilities.Logger),
-		httpx.AccessLog(capabilities.Logger),
+		httpx.RequestID(ids),
+		httpx.Recovery(logging),
+		httpx.AccessLog(logging),
 		trustedProxy,
 		httpx.SecureHeaders(),
 		httpx.RejectUpgrade(),

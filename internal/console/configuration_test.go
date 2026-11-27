@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	"github.com/rin721/go-scaffold-template/internal/permission"
 )
 
@@ -23,10 +24,10 @@ func TestDeclaredPermissionRequiresExplicitDevelopmentGrant(t *testing.T) {
 
 func TestExtensionPermissionsRejectIncorrectOwnership(t *testing.T) {
 	definition := permission.Definition{Key: "reports:read", OwnerModuleID: "reports", DescriptionMessageID: "permission.reports.read", Risk: permission.RiskStandard}
-	for name, registrations := range map[string][]extensionPermissions{
-		"定义归属不同":         {{owner: "another", definitions: []permission.Definition{definition}}},
-		"给其他模块的权限授予开发授权": {{owner: "reports", definitions: []permission.Definition{definition}}, {owner: "another", developmentGrants: []string{"reports:read"}}},
-		"给未声明的权限授予开发授权":  {{owner: "reports", developmentGrants: []string{"reports:write"}}},
+	for name, registrations := range map[string][]wiring.PermissionRegistration{
+		"定义归属不同":         {{Owner: "another", Definitions: []permission.Definition{definition}}},
+		"给其他模块的权限授予开发授权": {{Owner: "reports", Definitions: []permission.Definition{definition}}, {Owner: "another", DevelopmentGrants: []string{"reports:read"}}},
+		"给未声明的权限授予开发授权":  {{Owner: "reports", DevelopmentGrants: []string{"reports:write"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, grants, err := applicationPermissions(registrations); err == nil || len(grants) != 0 {

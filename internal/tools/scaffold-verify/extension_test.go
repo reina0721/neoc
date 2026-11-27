@@ -21,7 +21,8 @@ func TestDirectoryAddsPermissionOnlyExtension(t *testing.T) {
 	}
 	directory := t.TempDir()
 	copyProductSource(t, directory)
-	if err := os.CopyFS(directory, os.DirFS("testdata/permissionextension")); err != nil {
+	reports := filepath.Join(directory, "internal", "console", "modules", "reports")
+	if err := os.CopyFS(reports, os.DirFS("testdata/permissionextension/reports")); err != nil {
 		t.Fatal(err)
 	}
 	environment := append(withoutAppEnvironment(os.Environ()), "GOWORK=off")

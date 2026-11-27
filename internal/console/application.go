@@ -8,12 +8,14 @@ import (
 	"io"
 	"runtime"
 
+	opsmodel "github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
 	"github.com/rin721/go-scaffold-template/pkg/cli"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
 )
 
@@ -38,6 +40,7 @@ type Config struct {
 	Stderr            io.Writer
 	Logging           *logging.Manager
 	Clock             clock.Clock
+	IDGenerator       idgen.Generator
 	Build             BuildInfo
 }
 
@@ -89,7 +92,7 @@ func Run(ctx context.Context, cfg EntryConfig, args []string) (runErr error) {
 		Name: cfg.Name, Description: cfg.Description,
 		ConfigPath: cfg.ConfigPath, EnvironmentPrefix: cfg.EnvironmentPrefix,
 		Stdin: cfg.Stdin, Stdout: cfg.Stdout, Stderr: cfg.Stderr,
-		Logging: manager, Clock: clock.System(), Build: cfg.Build,
+		Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(), Build: cfg.Build,
 	})
 	if err != nil {
 		return err
@@ -113,6 +116,9 @@ func New(cfg Config) (*Application, error) {
 	}
 	if nilDependency(cfg.Clock) {
 		return nil, fmt.Errorf("application clock is nil")
+	}
+	if nilDependency(cfg.IDGenerator) {
+		return nil, fmt.Errorf("application id generator is nil")
 	}
 	if cfg.Build.Version == "" && cfg.Build.Commit == "" && cfg.Build.BuildTime == "" && cfg.Build.GoVersion == "" {
 		cfg.Build = BuildInfo{Version: "dev", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true}
@@ -144,7 +150,7 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	commands, err := generatedCLICommands(a)
+	commands, err := wiring.CLICommands(a.openInvocation, migrationExecutor{application: a}, iamExecutor{application: a})
 	if err != nil {
 		return err
 	}

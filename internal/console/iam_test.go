@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/module/iam/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
 )
 
 func TestIAMMutationGuardRequiresAllowedOriginResolvedSessionAndCSRF(t *testing.T) {

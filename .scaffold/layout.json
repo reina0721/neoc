@@ -2,8 +2,7 @@
   "schemaVersion": 1,
   "roots": {
     "webui": "webui",
-    "modules": "internal/module",
-    "consoleExtensions": "internal/console/extensions",
+    "modules": "internal/console/modules",
     "tools": ".tools/bin",
     "release": "dist"
   },
@@ -16,6 +15,8 @@
   },
   "generatedArtifacts": {
     "openapi": "api/openapi.yaml",
-    "operationInventory": "internal/transport/http/api/operation_inventory.gen.go"
+    "operationInventory": "internal/transport/http/api/operation_inventory.gen.go",
+    "consoleWiring": "internal/console/wiring",
+    "consoleHttpCatalog": "internal/console/httpcatalog"
   }
 }

@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/module"
+	"github.com/rin721/go-scaffold-template/internal/console/modules"
 )
 
 // Key 是授权判断使用的稳定精确权限键；Catalog 不支持通配符。

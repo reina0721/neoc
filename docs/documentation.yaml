@@ -18,13 +18,13 @@ required_documents:
   - docs/development/documentation-governance.md
   - docs/architecture/technology-selection.md
   - docs/operations/runtime-capabilities.md
-  - internal/module/README.md
+  - internal/console/modules/README.md
   - pkg/README.md
   - webui/README.md
   - frontend/README.md
 required_indexes:
-  - root: internal/module
-    index: internal/module/README.md
+  - root: internal/console/modules
+    index: internal/console/modules/README.md
     children: true
   - root: pkg
     index: pkg/README.md
@@ -37,14 +37,14 @@ areas:
     paths: [cmd/, internal/bootstrap/, internal/console/]
     authorities: [README.md, docs/getting-started/local-development.md, docs/getting-started/first-use.md]
   - id: webui
-    paths: [webui/, internal/module/iam/binding/webui/, internal/module/ops/binding/webui/]
+    paths: [webui/, internal/console/modules/iam/binding/webui/, internal/console/modules/ops/binding/webui/]
     authorities: [README.md, webui/README.md, docs/getting-started/webui.md, docs/getting-started/first-use.md]
   - id: frontend
     paths: [frontend/]
     authorities: [frontend/README.md, docs/repository-scope.md]
   - id: module
-    paths: [internal/module/]
-    authorities: [internal/module/README.md, docs/development/application-module-development.md]
+    paths: [internal/console/modules/]
+    authorities: [internal/console/modules/README.md, docs/development/application-module-development.md]
   - id: capability
     paths: [pkg/, components/, internal/kernel/app/]
     authorities: [pkg/README.md, docs/architecture/README.md, docs/architecture/technology-selection.md, docs/operations/runtime-capabilities.md]
@@ -58,7 +58,7 @@ areas:
     paths: [.github/workflows/, Dockerfile, .goreleaser.yaml, scripts/]
     authorities: [docs/operations/build-and-container.md, docs/operations/release.md, docs/operations/runtime-capabilities.md]
   - id: operations
-    paths: [internal/module/ops/, internal/kernel/app/observability/, internal/kernel/app/execution/]
+    paths: [internal/console/modules/ops/, internal/kernel/app/observability/, internal/kernel/app/execution/]
     authorities: [docs/operations/README.md, docs/operations/runtime-capabilities.md]
   - id: documentation
     paths: [internal/tools/docs-guard/, scripts/Verify-Docs.ps1, scripts/verify-docs.sh]

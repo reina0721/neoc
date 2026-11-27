@@ -1,7 +1,8 @@
 package console
 
 import (
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
@@ -35,7 +36,7 @@ func applicationWebUICatalog() (webuicontract.Catalog, error) {
 }
 
 func buildApplicationWebUICatalog(definitions []humabinding.Definition, permissions permissioncatalog.Catalog, policies []authmodel.Policy) (webuicontract.Catalog, error) {
-	catalog, err := webuicontract.BuildApplicationCatalog(generatedWebUIRegistrations(), applicationWebUISDKInventory())
+	catalog, err := webuicontract.BuildApplicationCatalog(wiring.WebUIRegistrations(), applicationWebUISDKInventory())
 	if err != nil {
 		return webuicontract.Catalog{}, err
 	}

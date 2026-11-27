@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/module/iam/service"
-	"github.com/rin721/go-scaffold-template/internal/module/organization/httpcontract"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/httpcontract"
 )
 
 // TestIAMRBACSQLiteRuntimeFlow 验证真实 SQLite runtime 的授权闭环：
@@ -166,10 +166,11 @@ func assertOrganizationAssignmentHTTP(t *testing.T, owner iamClient, accountID s
 }
 
 type iamResponse struct {
-	code   int
-	body   string
-	cookie string
-	csrf   string
+	code      int
+	body      string
+	cookie    string
+	csrf      string
+	requestID string
 }
 
 type iamClient struct {
@@ -207,7 +208,7 @@ func doJSON(t *testing.T, address, method, path, body, cookie, csrf string) iamR
 	if readErr != nil {
 		t.Fatalf("read response body: %v", readErr)
 	}
-	result := iamResponse{code: response.StatusCode, body: string(payload), csrf: jsonField(string(payload), "csrfToken")}
+	result := iamResponse{code: response.StatusCode, body: string(payload), csrf: jsonField(string(payload), "csrfToken"), requestID: response.Header.Get("X-Request-ID")}
 	for _, value := range response.Header.Values("Set-Cookie") {
 		parsed, err := http.ParseSetCookie(value)
 		if err == nil && parsed.Name == service.SessionCookieName {

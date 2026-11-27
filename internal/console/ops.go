@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/module/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
-	httpbinding "github.com/rin721/go-scaffold-template/internal/module/ops/binding/http"
-	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
+	httpbinding "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/http"
+	opsmodel "github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
 	"github.com/rin721/go-scaffold-template/pkg/supervisor"
 )
 

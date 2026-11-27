@@ -2,6 +2,7 @@ package composition
 
 import (
 	"bytes"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"io"
 	"os"
 	"path/filepath"
@@ -32,7 +33,7 @@ func TestKernelNewDoesNotComposeCapabilities(t *testing.T) {
 func TestComposeBuildsServiceCapabilitiesWithoutCLI(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
 	instant := time.Date(2040, time.January, 2, 3, 4, 5, 0, time.UTC)
-	capabilities, err := Compose(runtime, Options{Clock: clock.Fixed(instant)})
+	capabilities, err := Compose(runtime, Options{Clock: clock.Fixed(instant), IDGenerator: idgen.UUID()})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}
@@ -96,14 +97,14 @@ func TestComposeBootstrapGeneratesAllServiceSectionsWithoutKernel(t *testing.T) 
 
 func TestComposeRejectsUnknownLoggerSelectionWithoutInstallingPlan(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	capabilities, err := Compose(runtime, Options{Logger: LoggerSelection(255), Clock: clock.System()})
+	capabilities, err := Compose(runtime, Options{Logger: LoggerSelection(255), Clock: clock.System(), IDGenerator: idgen.UUID()})
 	if err == nil {
 		t.Fatal("Compose(unknown logger) error = nil")
 	}
 	if capabilities != (Capabilities{}) {
 		t.Fatalf("Compose(unknown logger) = %#v, want zero capabilities", capabilities)
 	}
-	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()}); err != nil {
 		t.Fatalf("Compose(valid after unknown logger) error = %v", err)
 	}
 }
@@ -112,12 +113,25 @@ func TestComposeRejectsMissingClockWithoutInstallingPlan(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
 	var typedNil *struct{ clock.Clock }
 	for _, missingClock := range []clock.Clock{nil, typedNil} {
-		if _, err := Compose(runtime, Options{Clock: missingClock}); err == nil || !strings.Contains(err.Error(), "clock") {
+		if _, err := Compose(runtime, Options{Clock: missingClock, IDGenerator: idgen.UUID()}); err == nil || !strings.Contains(err.Error(), "clock") {
 			t.Fatalf("Compose(missing clock %T) error = %v", missingClock, err)
 		}
 	}
-	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()}); err != nil {
 		t.Fatalf("Compose(valid after missing clock) error = %v", err)
+	}
+}
+
+func TestComposeRejectsMissingIDGeneratorWithoutInstallingPlan(t *testing.T) {
+	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
+	var typedNil *struct{ idgen.Generator }
+	for _, missingGenerator := range []idgen.Generator{nil, typedNil} {
+		if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: missingGenerator}); err == nil || !strings.Contains(err.Error(), "id generator") {
+			t.Fatalf("Compose(missing ID generator %T) error = %v", missingGenerator, err)
+		}
+	}
+	if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()}); err != nil {
+		t.Fatalf("Compose(valid after missing ID generator) error = %v", err)
 	}
 }
 
@@ -126,17 +140,17 @@ func TestComposeBootstrapFailureDoesNotTouchServiceRuntime(t *testing.T) {
 		t.Fatalf("ComposeBootstrap(invalid app) = %#v, %v", bootstrap, err)
 	}
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()}); err != nil {
 		t.Fatalf("Compose() after bootstrap failure error = %v", err)
 	}
 }
 
 func TestComposeRejectsDuplicateCapabilitySet(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()}); err != nil {
 		t.Fatalf("first Compose() error = %v", err)
 	}
-	capabilities, err := Compose(runtime, Options{Clock: clock.System()})
+	capabilities, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID()})
 	if err == nil {
 		t.Fatal("second Compose() error = nil")
 	}

@@ -17,7 +17,17 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/rin721/go-scaffold-template"
+const (
+	modulePath          = "github.com/rin721/go-scaffold-template"
+	consolePackage      = modulePath + "/internal/console"
+	consoleModules      = consolePackage + "/modules/"
+	consoleWiring       = consolePackage + "/wiring"
+	consoleHTTPCatalog  = consolePackage + "/httpcatalog"
+	consoleExtensionAPI = consolePackage + "/extensionapi"
+	consoleAuthModel    = consoleModules + "auth/model"
+	contractGenerator   = modulePath + "/internal/tools/contract-gen"
+	kernelPackage       = modulePath + "/internal/kernel"
+)
 
 type packageNode struct {
 	ImportPath string
@@ -105,7 +115,9 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 		content string
 	}{
 		{name: "init registration", path: "internal/permission/catalog.go", content: "package permission\nfunc init() {}\n"},
-		{name: "runtime scan", path: "internal/module/migration/catalog.go", content: "package migration\nimport \"os\"\nfunc discover() { _, _ = os.ReadDir(\".\") }\n"},
+		{name: "runtime scan", path: "internal/console/modules/migration/catalog.go", content: "package migration\nimport \"os\"\nfunc discover() { _, _ = os.ReadDir(\".\") }\n"},
+		{name: "extension wiring runtime scan", path: "internal/console/modules/example/binding/console/runtime.go", content: "package consolebinding\nimport \"os\"\nfunc discover() { _, _ = os.ReadDir(\".\") }\n"},
+		{name: "product wiring registry", path: "internal/console/wiring/runtime.go", content: "package wiring\ntype Registry struct{}\n"},
 		{name: "global registry", path: "internal/permission/catalog.go", content: "package permission\ntype Registry struct{}\n"},
 		{name: "kernel dependency", path: "internal/permission/catalog.go", content: "package permission\nimport _ \"github.com/rin721/go-scaffold-template/internal/kernel\"\n"},
 	}
@@ -120,7 +132,7 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 	}
 
 	placeholderRoot := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(placeholderRoot, "internal", "module", "iam"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(placeholderRoot, "internal", "console", "modules", "iam"), 0o755); err != nil {
 		t.Fatalf("create Admin placeholder fixture: %v", err)
 	}
 	if err := validateAdminFoundationOwnership(placeholderRoot); err == nil {
@@ -130,21 +142,23 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 
 func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 	legal := []packageNode{
-		{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console/catalog"}},
-		{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/todo", modulePath + "/internal/module/auth/model"}},
-		{ImportPath: modulePath + "/internal/console/catalog", Imports: []string{modulePath + "/internal/module/iam/binding/http/contract"}},
-		{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/console"}},
-		{ImportPath: modulePath + "/internal/console", Imports: []string{
-			modulePath + "/internal/kernel/composition", modulePath + "/internal/module/todo",
+		{ImportPath: contractGenerator, Imports: []string{consoleHTTPCatalog}},
+		{ImportPath: consoleModules + "todo/binding/console", Imports: []string{consoleModules + "todo", consoleAuthModel, consoleExtensionAPI}},
+		{ImportPath: consoleHTTPCatalog, Imports: []string{consoleModules + "iam/binding/http/contract", modulePath + "/internal/transport/http/humabinding"}},
+		{ImportPath: consoleWiring, Imports: []string{consoleModules + "todo/binding/console", consoleModules + "iam/binding/cli", consoleModules + "migration", consoleExtensionAPI}},
+		{ImportPath: modulePath + "/internal/permission", Imports: []string{consolePackage + "/modules"}},
+		{ImportPath: modulePath + "/cmd/app", Imports: []string{consolePackage}},
+		{ImportPath: consolePackage, Imports: []string{
+			modulePath + "/internal/kernel/composition", consoleModules + "todo", consoleWiring, consoleHTTPCatalog,
 		}},
 		{ImportPath: modulePath + "/internal/kernel/composition", Imports: []string{modulePath + "/internal/kernel/app/database"}},
 		{ImportPath: modulePath + "/internal/kernel/app/database", Imports: []string{modulePath + "/pkg/database"}},
 		{ImportPath: modulePath + "/internal/kernel/app/messaging/rabbitmq", Imports: []string{"github.com/rabbitmq/amqp091-go"}},
-		{ImportPath: modulePath + "/internal/module/todo/service", Imports: []string{modulePath + "/internal/module/todo/model"}},
-		{ImportPath: modulePath + "/internal/module/todo/repo", Imports: []string{modulePath + "/pkg/database", "gorm.io/gorm"}},
-		{ImportPath: modulePath + "/internal/module/auth/adapter/jwt", Imports: []string{"github.com/lestrrat-go/jwx/v3/jwt"}},
-		{ImportPath: modulePath + "/internal/module/todo/binding/http", Imports: []string{
-			modulePath + "/internal/module/todo/service", modulePath + "/pkg/httpx", "github.com/danielgtaylor/huma/v2",
+		{ImportPath: modulePath + "/internal/console/modules/todo/service", Imports: []string{modulePath + "/internal/console/modules/todo/model"}},
+		{ImportPath: modulePath + "/internal/console/modules/todo/repo", Imports: []string{modulePath + "/pkg/database", "gorm.io/gorm"}},
+		{ImportPath: modulePath + "/internal/console/modules/auth/adapter/jwt", Imports: []string{"github.com/lestrrat-go/jwx/v3/jwt"}},
+		{ImportPath: modulePath + "/internal/console/modules/todo/binding/http", Imports: []string{
+			modulePath + "/internal/console/modules/todo/service", modulePath + "/pkg/httpx", "github.com/danielgtaylor/huma/v2",
 		}},
 		{ImportPath: modulePath + "/internal/transport/http", Imports: []string{
 			modulePath + "/pkg/httpx", modulePath + "/internal/transport/http/api",
@@ -154,38 +168,49 @@ func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 		t.Fatalf("legal fixture error = %v", err)
 	}
 	for _, fixture := range [][]packageNode{
-		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/iam/service"}}},
-		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/todo/adapter/sdk"}}},
-		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/console"}}},
-		{{ImportPath: modulePath + "/internal/console/catalog", Imports: []string{modulePath + "/internal/module/iam/repo"}}},
-		{{ImportPath: modulePath + "/internal/module/todo", Imports: []string{modulePath + "/internal/console/extensionapi"}}},
-		{{ImportPath: modulePath + "/internal/console/extensionapi", Imports: []string{modulePath + "/internal/module/iam"}}},
-		{{ImportPath: modulePath + "/internal/module/organization/service", Imports: []string{modulePath + "/internal/module/organization/repo"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/console", Imports: []string{modulePath + "/internal/console/modules/iam/service"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/console", Imports: []string{modulePath + "/internal/console/modules/todo/adapter/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/console", Imports: []string{modulePath + "/internal/console"}}},
+		{{ImportPath: modulePath + "/internal/console/httpcatalog", Imports: []string{modulePath + "/internal/console/modules/iam/repo"}}},
+		{{ImportPath: consoleHTTPCatalog, Imports: []string{consoleWiring}}},
+		{{ImportPath: consoleHTTPCatalog, Imports: []string{modulePath + "/internal/kernel/config"}}},
+		{{ImportPath: consoleWiring, Imports: []string{consoleModules + "todo/service"}}},
+		{{ImportPath: consoleWiring, Imports: []string{consoleModules + "todo/binding/http"}}},
+		{{ImportPath: consoleModules + "todo/service", Imports: []string{consoleModules + "todo/binding/console"}}},
+		{{ImportPath: consoleModules + "todo/binding/console", Imports: []string{consoleModules + "iam/binding/console"}}},
+		{{ImportPath: consoleModules + "todo/binding/console", Imports: []string{consoleWiring}}},
+		{{ImportPath: consoleModules + "todo/binding/console", Imports: []string{consoleHTTPCatalog}}},
+		{{ImportPath: contractGenerator, Imports: []string{consoleWiring}}},
+		{{ImportPath: modulePath + "/internal/kernel/app/database", Imports: []string{consoleModules + "todo"}}},
+		{{ImportPath: kernelPackage, Imports: []string{consolePackage + "/modules"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo", Imports: []string{modulePath + "/internal/console/extensionapi"}}},
+		{{ImportPath: modulePath + "/internal/console/extensionapi", Imports: []string{modulePath + "/internal/console/modules/iam"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/organization/service", Imports: []string{modulePath + "/internal/console/modules/organization/repo"}}},
 		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console"}}},
 		{{ImportPath: modulePath + "/components/reload", Imports: []string{modulePath + "/internal/kernel/config"}}},
-		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/module/todo/binding/http"}}},
+		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console/modules/todo/binding/http"}}},
 		{{ImportPath: modulePath + "/pkg/database", Imports: []string{modulePath + "/internal/kernel"}}},
 		{{ImportPath: modulePath + "/internal/kernel/app/database", Imports: []string{modulePath + "/internal/kernel/composition"}}},
-		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/kernel/composition"}}},
-		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/console"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/service", Imports: []string{modulePath + "/internal/kernel"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/model", Imports: []string{modulePath + "/pkg/httpx"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/service", Imports: []string{modulePath + "/pkg/database"}}},
-		{{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/module/ops/model"}}},
-		{{ImportPath: modulePath + "/internal/transport/http", Imports: []string{modulePath + "/internal/module/todo/service"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/binding/http", Imports: []string{modulePath + "/internal/module/auth/model"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/binding/http", Imports: []string{"github.com/go-chi/chi/v5"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/binding/http", Imports: []string{"github.com/oapi-codegen/nethttp-middleware"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/binding/http", Imports: []string{"github.com/danielgtaylor/huma/v2/adapters/humachi"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/handler", Imports: []string{modulePath + "/internal/module/todo/binding/http"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/handler", Imports: []string{modulePath + "/internal/transport/http"}}},
-		{{ImportPath: modulePath + "/internal/module/todo/handler", Imports: []string{"github.com/go-chi/chi/v5"}}},
-		{{ImportPath: modulePath + "/internal/module/todo", Imports: []string{modulePath + "/internal/kernel/composition"}}},
-		{{ImportPath: modulePath + "/internal/module/example/service", Imports: []string{"github.com/example/sdk"}}},
-		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{"github.com/example/sdk"}}},
-		{{ImportPath: modulePath + "/internal/console", Imports: []string{modulePath + "/internal/module/example/adapter/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/example", Imports: []string{modulePath + "/internal/kernel/composition"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/example", Imports: []string{modulePath + "/internal/console"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/service", Imports: []string{modulePath + "/internal/kernel"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/model", Imports: []string{modulePath + "/pkg/httpx"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/service", Imports: []string{modulePath + "/pkg/database"}}},
+		{{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/console/modules/ops/model"}}},
+		{{ImportPath: modulePath + "/internal/transport/http", Imports: []string{modulePath + "/internal/console/modules/todo/service"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/http", Imports: []string{modulePath + "/internal/console/modules/auth/model"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/http", Imports: []string{"github.com/go-chi/chi/v5"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/http", Imports: []string{"github.com/oapi-codegen/nethttp-middleware"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/binding/http", Imports: []string{"github.com/danielgtaylor/huma/v2/adapters/humachi"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/handler", Imports: []string{modulePath + "/internal/console/modules/todo/binding/http"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/handler", Imports: []string{modulePath + "/internal/transport/http"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo/handler", Imports: []string{"github.com/go-chi/chi/v5"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/todo", Imports: []string{modulePath + "/internal/kernel/composition"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/example/service", Imports: []string{"github.com/example/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/example", Imports: []string{"github.com/example/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console", Imports: []string{modulePath + "/internal/console/modules/example/adapter/sdk"}}},
 		{{ImportPath: modulePath + "/internal/console", Imports: []string{"go.uber.org/zap"}}},
-		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{"github.com/rabbitmq/amqp091-go"}}},
+		{{ImportPath: modulePath + "/internal/console/modules/example", Imports: []string{"github.com/rabbitmq/amqp091-go"}}},
 	} {
 		if err := validatePackageGraph(fixture); err == nil {
 			t.Fatalf("invalid fixture %#v passed", fixture)
@@ -248,7 +273,7 @@ func report(log projectlogger.Logger) {
 
 func TestModuleExportRulesAcceptPrivateImplementationAndRejectLeaks(t *testing.T) {
 	legalRoot := t.TempDir()
-	writeModuleBoundaryFixture(t, legalRoot, "internal/module/example/adapter/sdk/adapter.go", `package sdk
+	writeModuleBoundaryFixture(t, legalRoot, "internal/console/modules/example/adapter/sdk/adapter.go", `package sdk
 import third "github.com/example/sdk"
 type Adapter struct { client *third.Client }
 type Config struct{}
@@ -259,7 +284,7 @@ func New(Config) (*Adapter, error) { return nil, nil }
 	}
 
 	thirdPartyLeak := t.TempDir()
-	writeModuleBoundaryFixture(t, thirdPartyLeak, "internal/module/example/adapter/sdk/adapter.go", `package sdk
+	writeModuleBoundaryFixture(t, thirdPartyLeak, "internal/console/modules/example/adapter/sdk/adapter.go", `package sdk
 import third "github.com/example/sdk"
 func Client() *third.Client { return nil }
 `)
@@ -268,8 +293,8 @@ func Client() *third.Client { return nil }
 	}
 
 	adapterLeak := t.TempDir()
-	writeModuleBoundaryFixture(t, adapterLeak, "internal/module/example/module.go", `package example
-import sdk "github.com/rin721/go-scaffold-template/internal/module/example/adapter/sdk"
+	writeModuleBoundaryFixture(t, adapterLeak, "internal/console/modules/example/module.go", `package example
+import sdk "github.com/rin721/go-scaffold-template/internal/console/modules/example/adapter/sdk"
 func Adapter() *sdk.Adapter { return nil }
 `)
 	if err := validateModuleExportBoundaries(adapterLeak); err == nil {
@@ -290,9 +315,11 @@ func writeModuleBoundaryFixture(t *testing.T, root, relative, content string) {
 
 func validatePackageGraph(graph []packageNode) error {
 	for _, node := range graph {
+		sourceOwner, sourceIsModule := applicationModuleOwner(node.ImportPath)
+		bindingOwner, sourceIsConsoleBinding := moduleConsoleBindingOwner(node.ImportPath)
 		for _, imported := range node.Imports {
 			if strings.HasPrefix(imported, "github.com/casbin/casbin/v3") &&
-				node.ImportPath != modulePath+"/internal/module/iam/adapter/casbin" {
+				node.ImportPath != modulePath+"/internal/console/modules/iam/adapter/casbin" {
 				return fmt.Errorf("package %s imports Casbin outside the IAM adapter boundary", node.ImportPath)
 			}
 			if imported == "github.com/rabbitmq/amqp091-go" &&
@@ -302,13 +329,12 @@ func validatePackageGraph(graph []packageNode) error {
 			if strings.HasPrefix(imported, "go.uber.org/zap") && node.ImportPath != modulePath+"/pkg/logger" {
 				return fmt.Errorf("package %s bypasses pkg/logger through %s", node.ImportPath, imported)
 			}
-			if sourceOwner, sourceIsModule := applicationModuleOwner(node.ImportPath); sourceIsModule &&
-				thirdPartyImport(imported) && !moduleAdapterPackage(node.ImportPath) &&
+			if sourceIsModule && thirdPartyImport(imported) && !moduleAdapterPackage(node.ImportPath) &&
 				!allowedModuleRepositoryImport(node.ImportPath, imported) &&
 				!allowedModuleHTTPBindingImport(node.ImportPath, imported) {
 				return fmt.Errorf("application module %s package %s imports third-party package outside its adapter: %s", sourceOwner, node.ImportPath, imported)
 			}
-			if node.ImportPath == modulePath+"/internal/console" && moduleAdapterPackage(imported) {
+			if (node.ImportPath == consolePackage || sourceIsConsoleBinding) && moduleAdapterPackage(imported) {
 				return fmt.Errorf("application composition imports module adapter %s", imported)
 			}
 			if moduleHTTPBindingPackage(node.ImportPath) && forbiddenModuleHTTPBindingImport(imported) {
@@ -321,35 +347,51 @@ func validatePackageGraph(graph []packageNode) error {
 			if (strings.HasPrefix(node.ImportPath, modulePath+"/pkg/") || strings.HasPrefix(node.ImportPath, modulePath+"/components/")) && strings.HasPrefix(imported, modulePath+"/internal/") {
 				return fmt.Errorf("package %s imports forbidden internal package %s", node.ImportPath, imported)
 			}
-			if strings.HasPrefix(node.ImportPath, modulePath+"/internal/kernel/app/") &&
-				(imported == modulePath+"/internal/kernel" || imported == modulePath+"/internal/kernel/composition") {
+			if (node.ImportPath == kernelPackage || strings.HasPrefix(node.ImportPath, kernelPackage+"/")) &&
+				(imported == consolePackage || strings.HasPrefix(imported, consolePackage+"/")) {
+				return fmt.Errorf("kernel package %s imports Console product package %s", node.ImportPath, imported)
+			}
+			if strings.HasPrefix(node.ImportPath, kernelPackage+"/app/") &&
+				(imported == kernelPackage || imported == kernelPackage+"/composition") {
 				return fmt.Errorf("component package %s imports upper owner %s", node.ImportPath, imported)
 			}
 			if imported == modulePath+"/internal/kernel/composition" && node.ImportPath != modulePath+"/internal/console" {
 				return fmt.Errorf("package %s bypasses the production composition root", node.ImportPath)
 			}
-			if (strings.HasPrefix(imported, modulePath+"/internal/console/extensions/") || imported == modulePath+"/internal/console/extensionapi") &&
-				node.ImportPath != modulePath+"/internal/console" && !strings.HasPrefix(node.ImportPath, modulePath+"/internal/console/extensions/") {
+			if imported == consoleWiring && node.ImportPath != consolePackage {
+				return fmt.Errorf("package %s imports Console wiring outside the composition root", node.ImportPath)
+			}
+			if imported == consoleHTTPCatalog && node.ImportPath != consolePackage && node.ImportPath != contractGenerator {
+				return fmt.Errorf("package %s imports the Console HTTP catalog outside its consumers", node.ImportPath)
+			}
+			if imported == consoleExtensionAPI && node.ImportPath != consolePackage && node.ImportPath != consoleWiring && !sourceIsConsoleBinding {
 				return fmt.Errorf("package %s imports Console product wiring %s", node.ImportPath, imported)
 			}
-			if imported == modulePath+"/internal/console" && node.ImportPath != modulePath+"/cmd/app" {
+			if importedBindingOwner, importsConsoleBinding := moduleConsoleBindingOwner(imported); importsConsoleBinding &&
+				node.ImportPath != consolePackage && node.ImportPath != consoleWiring && (!sourceIsConsoleBinding || bindingOwner != importedBindingOwner) {
+				return fmt.Errorf("package %s imports Console binding %s outside its assembly", node.ImportPath, imported)
+			}
+			if imported == consolePackage && node.ImportPath != modulePath+"/cmd/app" {
 				return fmt.Errorf("package %s bypasses the application composition root", node.ImportPath)
 			}
-			sourceOwner, sourceIsModule := applicationModuleOwner(node.ImportPath)
 			importedOwner, importedIsModule := applicationModuleOwner(imported)
-			if sourceIsModule && importedIsModule && sourceOwner != importedOwner {
+			if sourceIsModule && importedIsModule && sourceOwner != importedOwner && !(sourceIsConsoleBinding && imported == consoleAuthModel) {
 				return fmt.Errorf("application module %s imports another module owner %s through %s", sourceOwner, importedOwner, imported)
 			}
-			if importedIsModule && !productModuleImport(node.ImportPath, imported, importedOwner) &&
-				(!sourceIsModule || sourceOwner != importedOwner) {
+			allowedProductImport := importedIsModule && productModuleImport(node.ImportPath, imported, importedOwner)
+			if importedIsModule && !allowedProductImport && (!sourceIsModule || sourceOwner != importedOwner) {
 				return fmt.Errorf("package %s imports application module %s outside the composition root", node.ImportPath, imported)
+			}
+			if node.ImportPath == consoleHTTPCatalog && strings.HasPrefix(imported, modulePath+"/") &&
+				imported != modulePath+"/internal/transport/http/humabinding" && !allowedProductImport {
+				return fmt.Errorf("Console HTTP catalog imports non-contract package %s", imported)
 			}
 			if sourceIsModule && (imported == modulePath+"/internal/console" ||
 				imported == modulePath+"/internal/kernel/composition") {
 				return fmt.Errorf("application module %s imports upper owner %s", sourceOwner, imported)
 			}
-			if (node.ImportPath == modulePath+"/internal/module/organization/service" || node.ImportPath == modulePath+"/internal/module/organization/handler") &&
-				(imported == modulePath+"/internal/module/organization/repo" || imported == modulePath+"/pkg/database") {
+			if (node.ImportPath == modulePath+"/internal/console/modules/organization/service" || node.ImportPath == modulePath+"/internal/console/modules/organization/handler") &&
+				(imported == modulePath+"/internal/console/modules/organization/repo" || imported == modulePath+"/pkg/database") {
 				return fmt.Errorf("organization use cases and handlers must use domain persistence contracts: %s imports %s", node.ImportPath, imported)
 			}
 			if moduleCorePackage(node.ImportPath) && forbiddenModuleCoreImport(imported) {
@@ -513,7 +555,7 @@ func validateCompositionOwnership(root string) error {
 			return walkErr
 		}
 		// 具体业务的接线文件可以导入自己的 registration。
-		if base := filepath.Base(path); base != "ops.go" && base != "service.go" {
+		if base := filepath.Base(path); filepath.Dir(path) != compositionRoot || (base != "ops.go" && base != "service.go") {
 			return nil
 		}
 		source, err := os.ReadFile(path)
@@ -530,7 +572,7 @@ func validateCompositionOwnership(root string) error {
 			if err != nil {
 				return fmt.Errorf("decode import in %s: %w", path, err)
 			}
-			if moduleHTTPBindingPackage(importPath) && importPath != modulePath+"/internal/module/ops/binding/http" {
+			if moduleHTTPBindingPackage(importPath) && importPath != modulePath+"/internal/console/modules/ops/binding/http" {
 				return fmt.Errorf("composition source %s imports module HTTP binding contract %s; use the application blueprint", path, importPath)
 			}
 		}
@@ -543,7 +585,7 @@ func validateCompositionOwnership(root string) error {
 // 不能只创建空目录占位。
 func validateAdminFoundationOwnership(root string) error {
 	for _, moduleID := range []string{"iam", "organization", "navigation"} {
-		path := filepath.Join(root, "internal", "module", moduleID)
+		path := filepath.Join(root, "internal", "console", "modules", moduleID)
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			if _, moduleErr := os.Stat(filepath.Join(path, "module.go")); errors.Is(moduleErr, os.ErrNotExist) {
 				return fmt.Errorf("Admin business module is only a placeholder: %s", path)
@@ -555,17 +597,13 @@ func validateAdminFoundationOwnership(root string) error {
 		}
 	}
 
+	consoleRoot := filepath.Join(root, "internal", "console")
 	targets := []struct {
 		path         string
 		rejectKernel bool
 	}{
 		{path: filepath.Join(root, "internal", "permission"), rejectKernel: true},
-		{path: filepath.Join(root, "internal", "module", "migration", "catalog.go"), rejectKernel: true},
-		{path: filepath.Join(root, "internal", "module", "migration", "service.go"), rejectKernel: true},
-		{path: filepath.Join(root, "internal", "console", "http_contracts.go")},
-		{path: filepath.Join(root, "internal", "console", "catalog"), rejectKernel: true},
-		{path: filepath.Join(root, "internal", "console", "extensions")},
-		{path: filepath.Join(root, "internal", "console", "migration.go")},
+		{path: consoleRoot},
 	}
 	for _, target := range targets {
 		info, err := os.Stat(target.path)
@@ -575,16 +613,28 @@ func validateAdminFoundationOwnership(root string) error {
 		if err != nil {
 			return fmt.Errorf("inspect Admin foundation aggregation target %s: %w", target.path, err)
 		}
-		if info.IsDir() {
-			err = filepath.WalkDir(target.path, func(path string, entry fs.DirEntry, walkErr error) error {
-				if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go") {
-					return walkErr
-				}
-				return validateExplicitAdminFoundationSource(path, target.rejectKernel)
-			})
-		} else {
-			err = validateExplicitAdminFoundationSource(target.path, target.rejectKernel)
+		if !info.IsDir() {
+			return fmt.Errorf("Admin foundation aggregation target %s must be a directory", target.path)
 		}
+		err = filepath.WalkDir(target.path, func(path string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go") {
+				return walkErr
+			}
+			if target.path == consoleRoot && pathWithin(consoleRoot, path, "modules") {
+				relative, err := filepath.Rel(consoleRoot, path)
+				if err != nil {
+					return err
+				}
+				switch filepath.ToSlash(relative) {
+				case "modules/migration/catalog.go", "modules/migration/service.go":
+					return validateExplicitAdminFoundationSource(path, true)
+				}
+				if _, isBinding := moduleConsoleBindingOwner(consolePackage + "/" + filepath.ToSlash(filepath.Dir(relative))); !isBinding {
+					return nil
+				}
+			}
+			return validateExplicitAdminFoundationSource(path, target.rejectKernel || pathWithin(consoleRoot, path, "httpcatalog"))
+		})
 		if err != nil {
 			return err
 		}
@@ -644,7 +694,7 @@ func validateExplicitAdminFoundationSource(path string, rejectKernel bool) error
 }
 
 func validateModuleExportBoundaries(root string) error {
-	moduleRoot := filepath.Join(root, "internal", "module")
+	moduleRoot := filepath.Join(root, "internal", "console", "modules")
 	return filepath.WalkDir(moduleRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
 			return walkErr
@@ -839,7 +889,7 @@ func selectorImportPath(selector *ast.SelectorExpr, imports map[string]string) s
 }
 
 func moduleHTTPBindingSource(root, path string) bool {
-	relative, err := filepath.Rel(filepath.Join(root, "internal", "module"), path)
+	relative, err := filepath.Rel(filepath.Join(root, "internal", "console", "modules"), path)
 	if err != nil || strings.HasPrefix(relative, "..") {
 		return false
 	}
@@ -854,38 +904,49 @@ func pathWithin(root, path string, parts ...string) bool {
 }
 
 func applicationModuleOwner(importPath string) (string, bool) {
-	prefix := modulePath + "/internal/module/"
-	if !strings.HasPrefix(importPath, prefix) {
+	relative, ok := strings.CutPrefix(importPath, consoleModules)
+	if !ok {
 		return "", false
 	}
-	relative := strings.TrimPrefix(importPath, prefix)
 	owner, _, _ := strings.Cut(relative, "/")
 	return owner, owner != ""
 }
 
+func moduleConsoleBindingOwner(importPath string) (string, bool) {
+	relative, ok := strings.CutPrefix(importPath, consoleModules)
+	if !ok {
+		return "", false
+	}
+	owner, facet, _ := strings.Cut(relative, "/")
+	return owner, facet == "binding/console" || strings.HasPrefix(facet, "binding/console/")
+}
+
 // productModuleImport 将业务接线限制在组合根、纯协议目录和业务自己的产品扩展中。
 func productModuleImport(source, imported, owner string) bool {
-	const console = modulePath + "/internal/console"
-	const authModel = modulePath + "/internal/module/auth/model"
 	switch source {
-	case console:
+	case consolePackage:
 		return !moduleAdapterPackage(imported)
-	case console + "/catalog":
-		base := modulePath + "/internal/module/" + owner + "/binding/http"
+	case consoleHTTPCatalog:
+		base := consoleModules + owner + "/binding/http"
 		return imported == base || imported == base+"/contract"
-	case console + "/extensionapi":
-		return imported == authModel
+	case consoleWiring:
+		if imported == consoleModules+"migration" {
+			return true
+		}
+		facet := strings.TrimPrefix(imported, consoleModules+owner+"/binding/")
+		switch facet {
+		case "cli", "config", "console", "i18n", "migration", "permission", "webui":
+			return true
+		}
+	case consoleExtensionAPI:
+		return imported == consoleAuthModel
 	}
-	extension, ok := strings.CutPrefix(source, console+"/extensions/")
-	if !ok {
-		return false
-	}
-	id, _, _ := strings.Cut(extension, "/")
-	return imported == authModel || (id == owner && !moduleAdapterPackage(imported))
+	_, isBinding := moduleConsoleBindingOwner(source)
+	return isBinding && imported == consoleAuthModel
 }
 
 func moduleAdapterPackage(importPath string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(importPath, prefix) {
 		return false
 	}
@@ -895,7 +956,7 @@ func moduleAdapterPackage(importPath string) bool {
 
 // allowedModuleRepositoryImport 只允许模块 repo 这一数据库 Adapter 直接使用 GORM。
 func allowedModuleRepositoryImport(source, imported string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(source, prefix) || !strings.HasPrefix(imported, "gorm.io/gorm") {
 		return false
 	}
@@ -912,7 +973,7 @@ func thirdPartyImport(importPath string) bool {
 }
 
 func moduleCorePackage(importPath string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(importPath, prefix) {
 		return false
 	}
@@ -921,7 +982,7 @@ func moduleCorePackage(importPath string) bool {
 }
 
 func moduleHTTPBindingPackage(importPath string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(importPath, prefix) {
 		return false
 	}
@@ -929,9 +990,9 @@ func moduleHTTPBindingPackage(importPath string) bool {
 	return len(parts) >= 3 && parts[1] == "binding" && parts[2] == "http"
 }
 
-// moduleHandlerPackage 识别模块顶层 handler 层（internal/module/<name>/handler）。
+// moduleHandlerPackage 识别模块顶层 handler 层（internal/console/modules/<name>/handler）。
 func moduleHandlerPackage(importPath string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(importPath, prefix) {
 		return false
 	}
@@ -941,7 +1002,7 @@ func moduleHandlerPackage(importPath string) bool {
 
 // moduleBindingImport 判断 imported 是否属于同一模块的 binding/**。
 func moduleBindingImport(imported string) bool {
-	prefix := modulePath + "/internal/module/"
+	prefix := consoleModules
 	if !strings.HasPrefix(imported, prefix) {
 		return false
 	}

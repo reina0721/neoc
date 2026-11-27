@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
 	"github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 )

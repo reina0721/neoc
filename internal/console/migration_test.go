@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/module/migration"
 	"github.com/rin721/go-scaffold-template/pkg/database"
 )
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,7 +43,7 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	writeCapabilityConfig(t, configPath, databasePath, "disabled", "error", "[]", storageV1)
 
 	runtime := newTestRuntime(t, config.FileSource(configPath))
-	capabilities, err := Compose(runtime, Options{Clock: clock.System(), Messages: messages})
+	capabilities, err := Compose(runtime, Options{Clock: clock.System(), IDGenerator: idgen.UUID(), Messages: messages})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}

@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/rin721/go-scaffold-template/internal/module/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
+	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 )

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/module"
+	"github.com/rin721/go-scaffold-template/internal/console/modules"
 )
 
 func TestBuildCatalogSortsAndProtectsDefinitions(t *testing.T) {

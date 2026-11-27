@@ -12,9 +12,8 @@ import (
 	"testing"
 
 	"github.com/rin721/go-scaffold-template/components/reload"
-	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
+	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
 	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/internal/module/migration"
 	"github.com/rin721/go-scaffold-template/internal/webuihost"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
@@ -39,7 +38,7 @@ func TestApplicationRouterStripsWebUIPrefixForStandardHandlers(t *testing.T) {
 		http.NotFound(writer, request)
 	})
 	router, err := applicationRouter(
-		kernelcomposition.Capabilities{Logger: logger.NewTestLogger(), IDGenerator: idgen.UUID()},
+		logger.NewTestLogger(), idgen.UUID(),
 		httpx.DefaultServerConfig(),
 		webuiHandler,
 		apiHandler,
@@ -94,7 +93,7 @@ func TestApplicationRouterHostedModeServesWebUIAndKeepsAPIJSON(t *testing.T) {
 		t.Fatalf("NewSPAHandler() error = %v", err)
 	}
 	router, err := applicationRouter(
-		kernelcomposition.Capabilities{Logger: logger.NewTestLogger(), IDGenerator: idgen.UUID()},
+		logger.NewTestLogger(), idgen.UUID(),
 		httpx.DefaultServerConfig(),
 		webuiHandler,
 		apiHandler,
@@ -139,7 +138,8 @@ func TestApplicationRouterHostedModeServesWebUIAndKeepsAPIJSON(t *testing.T) {
 }
 
 func TestApplicationRouterRateLimitModesAndGenerationLocalState(t *testing.T) {
-	capabilities := kernelcomposition.Capabilities{Logger: logger.NewTestLogger(), IDGenerator: idgen.UUID()}
+	logging := logger.NewTestLogger()
+	ids := idgen.UUID()
 	webuiHandler := http.NotFoundHandler()
 	apiHandler := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNoContent)
@@ -150,7 +150,7 @@ func TestApplicationRouterRateLimitModesAndGenerationLocalState(t *testing.T) {
 
 	newRouter := func(t *testing.T, cfg httpx.ServerConfig) httpx.Router {
 		t.Helper()
-		router, err := applicationRouter(capabilities, cfg, webuiHandler, apiHandler, nil, nil)
+		router, err := applicationRouter(logging, ids, cfg, webuiHandler, apiHandler, nil, nil)
 		if err != nil {
 			t.Fatalf("applicationRouter() error = %v", err)
 		}
@@ -190,7 +190,7 @@ func TestApplicationRouterCORSPreflightDoesNotConsumeRateToken(t *testing.T) {
 	config.RateLimit.Burst = 1
 	config.CORS.AllowedOrigins = []string{"https://console.example"}
 	router, err := applicationRouter(
-		kernelcomposition.Capabilities{Logger: logger.NewTestLogger(), IDGenerator: idgen.UUID()},
+		logger.NewTestLogger(), idgen.UUID(),
 		config,
 		http.NotFoundHandler(),
 		http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { writer.WriteHeader(http.StatusNoContent) }),
@@ -235,7 +235,7 @@ func TestExampleConfigSatisfiesApplicationBindings(t *testing.T) {
 	application, err := New(Config{
 		Name: "go-scaffold-template", Description: "test application",
 		ConfigPath:        configPath,
-		EnvironmentPrefix: "GO_SCAFFOLD2_TEST_014_EXAMPLE_", Logging: manager, Clock: clock.System(),
+		EnvironmentPrefix: "GO_SCAFFOLD2_TEST_014_EXAMPLE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -269,7 +269,7 @@ func TestApplicationServiceFailureUsesSingleStructuredBoundary(t *testing.T) {
 	application, err := New(Config{
 		Name: "test-app", Description: "test application",
 		ConfigPath: filepath.Join(t.TempDir(), "missing.yaml"), EnvironmentPrefix: "TEST_LOGGING_",
-		Logging: manager, Clock: clock.System(),
+		Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

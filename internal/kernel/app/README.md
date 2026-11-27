@@ -2,7 +2,7 @@
 
 `internal/kernel/app` 是底层能力的统一组件声明层。组件作者只声明“输出什么、怎样构造、需要哪些可选契约、配置变化如何处理”；是否启用以及选择哪个实现由 `internal/kernel/composition` 决定。
 
-本指南只处理已经被 [应用模块开发指南](../../../docs/development/application-module-development.md) 同时判定为“跨业务复用”且“由当前进程统一选择”的底层资源。业务模块专属第三方 Adapter 留在 `internal/module/<name>/adapter/<technology>` 并完全封装；只满足复用的普通库可以位于 `pkg`，但不进入 Kernel App。拥有 SDK、Client、cache 或 goroutine 本身不会自动决定轨道，应先分别确认真实消费者、选择位置、业务归属、资源 owner 和运行 owner。
+本指南只处理已经被 [应用模块开发指南](../../../docs/development/application-module-development.md) 同时判定为“跨业务复用”且“由当前进程统一选择”的底层资源。业务模块专属第三方 Adapter 留在 `internal/console/modules/<name>/adapter/<technology>` 并完全封装；只满足复用的普通库可以位于 `pkg`，但不进入 Kernel App。拥有 SDK、Client、cache 或 goroutine 本身不会自动决定轨道，应先分别确认真实消费者、选择位置、业务归属、资源 owner 和运行 owner。
 
 ## 选择组件形态
 
@@ -141,6 +141,6 @@ dependencies, err := app.DependencySet(func(values app.Values) (Dependencies, er
 - `app/schedule` 负责调度配置解码和 Kernel 资源租约，将准备与终结交给 `components/scheduler`。进程级 Hub 在 Commit/Retire 切换准入。Console 从 Cache 借用执行权入口，在调度退役后归还 Redis 池。
 - `app/messaging`：Application Generation 持有的配置化消息 Component。模块只贡献 `pkg/messaging` Contract/Binding；composition 聚合 Catalog 并显式提交命名 Provider Factory。当前 RabbitMQ Adapter 负责 confirm、manual ack、quorum delayed retry、DLX 和自动重连，进程稳定 `MessagingHub` 在 Commit/Retire 切换 Consumer admission；generation-local Publisher 保持到旧 HTTP 请求排空。完整接入见[消息系统适配能力](../../../docs/development/messaging-capability.md)。
 
-当前 Service 在 Kernel App Plan 外接入 application-owned HTTP listener、Todo 业务模块、Auth 横切模块、Ops management 模块、Migration one-shot 模块以及 Application Generation。业务 middleware、handler、service、repository、model 和 binding 位于 `internal/module/<name>`，由 `internal/console` 显式装配；本组件模型不替业务对象定义容器职责，也不允许业务代码查询 Kernel。
+当前 Service 在 Kernel App Plan 外接入 application-owned HTTP listener、Todo 业务模块、Auth 横切模块、Ops management 模块、Migration one-shot 模块以及 Application Generation。业务 middleware、handler、service、repository、model 和 binding 位于 `internal/console/modules/<name>`，由 `internal/console` 显式装配；本组件模型不替业务对象定义容器职责，也不允许业务代码查询 Kernel。
 
 Observability 的项目契约、稳定 Metrics identity 与 generation-owned Telemetry 分裂实现见 [027](../../../docs/changes/027-business-module-third-party-isolation/README.md)。Application Generation 通过底层 composition 选择 Definition，不直接构造 Prometheus/OTel，也不把技术类型交给 Ops。

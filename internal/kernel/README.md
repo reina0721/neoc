@@ -21,7 +21,7 @@ pkg/<name>
 
 ## 两类输出
 
-Clock、ID Generator、Validator 使用 `app.Value` 输出普通项目接口。一次性命令的底层装配把应用显式提供的 `Options.Clock` 注册为直接输出，并通过 `Capabilities.Clock` 传给调用方。声明示例见 [Kernel App 组件开发](app/README.md#fixed-direct-示例)。
+Clock、ID Generator、Validator 使用 `app.Value` 输出普通项目接口。一次性命令将产品入口选定的时钟与 ID 生成器注册为直接输出，使用方接收 `Capabilities.Clock` 和 `Capabilities.IDGenerator`。声明示例见 [Kernel App 组件开发](app/README.md#fixed-direct-示例)。
 
 它们没有配置、Defaults、CLI、生命周期或换代，因此也没有 `Access.Use`。需要这些能力的后续底层组件通过 `Binding/Input` 声明依赖；业务模块消费者只接收普通接口或由 composition 注入后的窄契约，不查询 Kernel。
 
@@ -124,12 +124,12 @@ Service 使用公开的 `reload.Coordinator`、Console 工厂、类型化资源�
 
 1. FileSource 先完成有界稳定双采样，Loader 合并 File < Env 并执行全部 owner strict validation；
 2. Logger、Database、Cache、I18n、Storage 按 section digest 获取 typed 引用，未变化资源复用，变化资源建立独立 immutable component runtime；
-3. 从同一 Snapshot 重建 Todo Repository/Policy/Service/Handler/Router 和 `http.Server`；初始代执行 migration，reload 只读校验 Schema；
+3. 从同一 Snapshot 构造当代模块与路由，首次启动和重载均检查已安装的 schema。执行迁移由独立命令拥有。
 4. ListenerHub 在候选期 bind 新地址或复用同一物理 listener，候选 Server 先 Serve-ready 但没有 admission；
 5. commit 切换 route 与 process logger target，旧 route 停止接收新连接；旧 Server 排空后按 Storage、I18n、Cache、Database、Logger 反向释放引用；
 6. candidate 失败反向 Abort 且 current 不变；提交后清理失败形成 cleanup debt、撤销 readiness 并 fail-closed。
 
-Generation 工厂向每代构造过程传入应用入口选定的时钟。时钟独立于配置快照和资源池。
+Generation 工厂向每代传入进程选定的时钟和 ID 生成器。它们的寿命独立于配置快照和资源池。
 
 Console 从 `components/httpserver` 的入口快照取得 current/retiring generation 的地址、活跃连接和请求数，并与 `reload.Diagnostics` 中的资源复用、变更节和失败阶段合并。长期 Service 的 `RestartPolicy` 恒为空；诊断不保存配置值、原始错误文本或凭据。
 
@@ -143,22 +143,22 @@ Reload 比较的是合并后的有效配置段摘要：如果文件字段已被�
 
 ## 统一运行诊断
 
-`Host.Diagnostics()` 是当前唯一 process-level management authority。它把 Coordinator 的 Kernel state、config generation/digest/provenance、restart/cleanup required 和 component ownerships，与 Supervisor 的 process state、共享 shutdown budget、Participant/Task units 组合为一份 `ProcessDiagnostics`。Health 也只消费这份视图，不再自行拼接两份快照。
+`Host.Diagnostics()` 聚合采用 Kernel Host 的进程诊断，包括 Coordinator 的配置与组件状态，以及 Supervisor 的任务和关闭预算。Console 长服务直接组合 Supervisor 和 reload.Coordinator，由 Ops 汇总进程与当代诊断，发布 management 监听。
 
 `Responsibilities` 使用专用类型区分 capability、participant 和 task，并表达 generation、phase、state、exit policy、attempt、release verification、error type 与 since；`PendingUnits` 只从仍在 drain/finalize/Stop 等待中的责任确定性派生。Stop 已返回 error 是 failed，显式 force 是 forced，只有实际仍未返回的 operation 是 pending。clean `stopped` 要求全部已启动 process responsibility clean terminal，Kernel 当前代也已 finalized。
 
-快照只包含稳定 owner ID、有限状态、摘要、来源名、时间和 Go error type；不保存 config value、实例、指针、原始 error text、DSN 或凭据。当前没有 management listener、HTTP diagnostics endpoint、跨进程 CLI recovery、retry/force operation 或持久化审计；这些仍属于后续独立设计。
+Kernel Host 的快照只包含 owner、有限状态、配置摘要、来源和错误类型。Console 管理接口的就绪与排空语义见[架构说明](../../docs/architecture/README.md#生命周期治理)。
 
 ## 运行示例
 
-当前进程级示例集中在 `internal/console`：`Application.Run` 按参数选择 one-shot CLI 或长期 Service；`prepareTodo` 只服务 invocation-scoped CLI，`runService` 创建 `reload.Coordinator`、完整 generation factory、ListenerHub 与 Supervisor。`cmd/app/main.go` 只负责进程 I/O、基线日志与信号入口。
+Console 入口按参数运行单次命令或长期服务。IAM 和 Todo 共用调用期资源准备与退出清理，各自建立身份和业务校验。长期服务在 `runService` 中连接 Supervisor、reload.Coordinator、Generation 工厂与监听入口。`cmd/app` 提供进程 I/O 和信号。
 
-`kernel.New` 只创建空运行时并要求显式 baseline logging manager。`composition.Compose` 完成底层组件装配；`Coordinator.Prepare` 只加载一次初始候选，供 invocation-scoped CLI 与 Kernel 共用。创建 Host 不会新增或查找组件。应用模块的实际目录和运行命令见根 [README](../../README.md)、[本地启动指南](../../docs/getting-started/local-development.md) 与 [Todo 模块说明](../module/todo/README.md)。
+`kernel.New` 只创建空运行时并要求显式 baseline logging manager。`composition.Compose` 完成底层组件装配；`Coordinator.Prepare` 只加载一次初始候选，供 invocation-scoped CLI 与 Kernel 共用。创建 Host 不会新增或查找组件。应用模块的实际目录和运行命令见根 [README](../../README.md)、[本地启动指南](../../docs/getting-started/local-development.md) 与 [Todo 模块说明](../console/modules/todo/README.md)。
 
 ## 边界
 
 - 当前默认 Service 已接入完整 Application Generation；Router 安装进程 middleware 和 Todo route contribution，未匹配请求仍保持 404。
-- Kernel App Plan 只服务底层组件；业务对象由 `internal/module/<name>` 和 `internal/console` 显式装配，Kernel 不提供业务对象容器或构造查询职责。
+- Kernel App Plan 只服务底层组件；业务对象由 `internal/console/modules/<name>` 和 `internal/console` 显式装配，Kernel 不提供业务对象容器或构造查询职责。
 - 基线 Logger 由应用入口拥有和关闭；配置化 Logger Resource 由 Logger App 关闭。
 - Database App 的私有实例持有 `Close`，Access 只暴露使用能力；Cache App 终结 Redis，泛型 Cache Client 由其构造调用方关闭。当前 StorageManager 属于 `NoFinalization`，公开 `Close` 只保留独立消费者 API。
 - 文件 Watch 的单次 Reload 错误通过回调上报并继续监听；底层 watcher 错误才终止 Task。

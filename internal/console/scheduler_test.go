@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"errors"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,8 +14,8 @@ import (
 	redisserver "github.com/alicebob/miniredis/v2/server"
 	"github.com/rin721/go-scaffold-template/components/scheduler"
 	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
+	"github.com/rin721/go-scaffold-template/internal/console/modules"
 	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
-	"github.com/rin721/go-scaffold-template/internal/module"
 	"github.com/rin721/go-scaffold-template/pkg/cache"
 	"github.com/rin721/go-scaffold-template/pkg/schedule"
 )
@@ -84,8 +85,8 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	factory.runtimeExtensions = func(deps extensionRuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := generatedRuntimeExtensions(deps)
+	factory.runtimeExtensions = func(deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
+		selected, err := wiring.RuntimeExtensions(deps)
 		if err != nil {
 			return nil, err
 		}

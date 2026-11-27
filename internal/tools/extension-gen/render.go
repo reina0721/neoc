@@ -7,6 +7,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/rin721/go-scaffold-template/internal/projectlayout"
 )
 
 type generatedOutput struct {
@@ -15,10 +17,9 @@ type generatedOutput struct {
 }
 
 type extensionRenderer struct {
-	modulePath     string
-	modulesRoot    string
-	extensionsRoot string
-	manifests      []extensionManifest
+	modulePath  string
+	modulesRoot string
+	manifests   []extensionManifest
 }
 
 // runtimeSlots 为显式依赖名指定当前候选代际的有类型来源。
@@ -32,21 +33,22 @@ var runtimeSlots = map[string]string{
 	"authorizeAction": "deps.AuthorizeAction",
 }
 
-func renderAll(modulePath, modulesRoot, extensionsRoot string, manifests []extensionManifest) ([]generatedOutput, error) {
-	renderer := extensionRenderer{modulePath, modulesRoot, extensionsRoot, manifests}
+func renderAll(modulePath string, layout projectlayout.Layout, manifests []extensionManifest) ([]generatedOutput, error) {
+	renderer := extensionRenderer{modulePath, layout.Roots.Modules, manifests}
+	wiring := layout.GeneratedArtifacts.ConsoleWiring
 	files := []struct {
 		name        string
 		packageName string
 		render      func(*goSource)
 	}{
-		{"catalog/extension_http.gen.go", "catalog", renderer.http},
-		{"extension_configuration.gen.go", "console", renderer.configuration},
-		{"extension_permissions.gen.go", "console", renderer.permissions},
-		{"extension_migrations.gen.go", "console", renderer.migrations},
-		{"extension_webui.gen.go", "console", renderer.webui},
-		{"extension_i18n.gen.go", "console", renderer.i18n},
-		{"extension_cli.gen.go", "console", renderer.cli},
-		{"extension_runtime.gen.go", "console", renderer.runtime},
+		{path.Join(layout.GeneratedArtifacts.ConsoleHTTPCatalog, "registrations.gen.go"), "httpcatalog", renderer.http},
+		{path.Join(wiring, "configuration.gen.go"), "wiring", renderer.configuration},
+		{path.Join(wiring, "permissions.gen.go"), "wiring", renderer.permissions},
+		{path.Join(wiring, "migrations.gen.go"), "wiring", renderer.migrations},
+		{path.Join(wiring, "webui.gen.go"), "wiring", renderer.webui},
+		{path.Join(wiring, "i18n.gen.go"), "wiring", renderer.i18n},
+		{path.Join(wiring, "cli.gen.go"), "wiring", renderer.cli},
+		{path.Join(wiring, "runtime.gen.go"), "wiring", renderer.runtime},
 	}
 	outputs := make([]generatedOutput, 0, len(files))
 	for _, file := range files {
@@ -63,7 +65,8 @@ func renderAll(modulePath, modulesRoot, extensionsRoot string, manifests []exten
 
 func (r extensionRenderer) http(s *goSource) {
 	s.addImport("humabinding", path.Join(r.modulePath, "internal/transport/http/humabinding"))
-	s.line("func generatedHTTPRegistrations() []humabinding.Registration {")
+	s.line("// Registrations 返回可脱离运行资源读取的 Console HTTP 声明。")
+	s.line("func Registrations() []humabinding.Registration {")
 	s.line("return []humabinding.Registration{")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.HTTP != "" {
@@ -77,7 +80,8 @@ func (r extensionRenderer) http(s *goSource) {
 
 func (r extensionRenderer) configuration(s *goSource) {
 	s.addImport("config", path.Join(r.modulePath, "internal/kernel/config"))
-	s.line("func generatedConfigurationBindings(developmentGrants []string) []config.Binding {")
+	s.line("// ConfigurationBindings 返回各模块声明的配置节和默认值。")
+	s.line("func ConfigurationBindings(developmentGrants []string) []config.Binding {")
 	s.line("return []config.Binding{")
 	for _, manifest := range r.ordered([]string{"auth", "iam", "migration"}, []string{"ops"}) {
 		if !manifest.Facets.Configuration {
@@ -95,16 +99,17 @@ func (r extensionRenderer) configuration(s *goSource) {
 }
 
 func (r extensionRenderer) permissions(s *goSource) {
-	s.line("func generatedPermissions() []extensionPermissions {")
-	s.line("return []extensionPermissions{")
+	s.line("// Permissions 返回待由组合根校验归属的模块权限声明。")
+	s.line("func Permissions() []PermissionRegistration {")
+	s.line("return []PermissionRegistration{")
 	for _, manifest := range r.manifests {
 		if !manifest.Facets.Permissions {
 			continue
 		}
 		name := r.moduleImport(s, manifest.ID, "permission", "binding/permission")
-		s.line("{owner: %q, definitions: %s.Definitions(),", manifest.ID, name)
+		s.line("{Owner: %q, Definitions: %s.Definitions(),", manifest.ID, name)
 		if manifest.Facets.DevelopmentGrants {
-			s.line("developmentGrants: %s.DevelopmentGrants(),", r.extensionImport(s, manifest.ID))
+			s.line("DevelopmentGrants: %s.DevelopmentGrants(),", r.factoryImport(s, manifest.ID))
 		}
 		s.line("},")
 	}
@@ -114,7 +119,8 @@ func (r extensionRenderer) permissions(s *goSource) {
 
 func (r extensionRenderer) migrations(s *goSource) {
 	s.addImport("migration", path.Join(r.modulePath, r.modulesRoot, "migration"))
-	s.line("func generatedMigrationRegistrations() []migration.Registration {")
+	s.line("// MigrationRegistrations 返回各模块显式声明的迁移集合。")
+	s.line("func MigrationRegistrations() []migration.Registration {")
 	s.line("return []migration.Registration{")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.Migrations {
@@ -129,7 +135,8 @@ func (r extensionRenderer) migrations(s *goSource) {
 
 func (r extensionRenderer) webui(s *goSource) {
 	s.addImport("webui", path.Join(r.modulePath, "internal/webui"))
-	s.line("func generatedWebUIRegistrations() []webui.ModuleRegistration {")
+	s.line("// WebUIRegistrations 返回纳入 Console 的模块页面声明。")
+	s.line("func WebUIRegistrations() []webui.ModuleRegistration {")
 	s.line("return []webui.ModuleRegistration{")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.WebUI {
@@ -143,7 +150,8 @@ func (r extensionRenderer) webui(s *goSource) {
 
 func (r extensionRenderer) i18n(s *goSource) {
 	s.addImport("i18n", path.Join(r.modulePath, "pkg/i18n"))
-	s.line("func generatedI18nSources() []i18n.Source {")
+	s.line("// I18nSources 返回所选模块的内置翻译资源。")
+	s.line("func I18nSources() []i18n.Source {")
 	s.line("return []i18n.Source{")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.I18n {
@@ -157,7 +165,11 @@ func (r extensionRenderer) i18n(s *goSource) {
 
 func (r extensionRenderer) cli(s *goSource) {
 	s.addImport("kernelcli", path.Join(r.modulePath, "internal/kernel/cli"))
-	s.line("func generatedCLICommands(application *Application) ([]kernelcli.Contract, error) {")
+	s.addImport("extensionapi", path.Join(r.modulePath, "internal/console/extensionapi"))
+	migrationCLI := r.moduleImport(s, "migration", "cli", "binding/cli")
+	iamCLI := r.moduleImport(s, "iam", "cli", "binding/cli")
+	s.line("// CLICommands 将所选模块的命令绑定到组合根提供的窄执行端口。")
+	s.line("func CLICommands(open extensionapi.OpenInvocation, migration %s.Executor, iam %s.Executor) ([]kernelcli.Contract, error) {", migrationCLI, iamCLI)
 	s.line("var commands []kernelcli.Contract")
 	for _, manifest := range r.ordered(nil, []string{"migration", "iam"}) {
 		if !manifest.Facets.CLI {
@@ -169,10 +181,10 @@ func (r extensionRenderer) cli(s *goSource) {
 		case "iam", "migration":
 			// 现有必备命令由组合根执行，扩展命令通过调用期的 OpenInvocation。
 			name := r.moduleImport(s, manifest.ID, "cli", "binding/cli")
-			s.line("command, err := %s.New(%sExecutor{application: application})", name, manifest.ID)
+			s.line("command, err := %s.New(%s)", name, manifest.ID)
 		default:
-			name := r.extensionImport(s, manifest.ID)
-			s.line("command, err := %s.NewCLI(application.openInvocation)", name)
+			name := r.factoryImport(s, manifest.ID)
+			s.line("command, err := %s.NewCLI(open)", name)
 		}
 		s.line("if err != nil { return nil, fmt.Errorf(%q, err) }", "compose "+manifest.ID+" CLI contract: %w")
 		s.line("commands = append(commands, command)")
@@ -183,15 +195,16 @@ func (r extensionRenderer) cli(s *goSource) {
 }
 
 func (r extensionRenderer) runtime(s *goSource) {
-	s.addImport("extensionapi", path.Join(r.modulePath, path.Dir(r.extensionsRoot), "extensionapi"))
-	s.line("func generatedRuntimeExtensions(deps extensionRuntimeDependencies) ([]extensionapi.Runtime, error) {")
+	s.addImport("extensionapi", path.Join(r.modulePath, "internal/console/extensionapi"))
+	s.line("// RuntimeExtensions 按声明构造候选代中的可选运行贡献。")
+	s.line("func RuntimeExtensions(deps RuntimeDependencies) ([]extensionapi.Runtime, error) {")
 	s.line("var extensions []extensionapi.Runtime")
 	for _, manifest := range r.manifests {
 		if manifest.Facets.Runtime == nil {
 			continue
 		}
 		s.addImport("fmt", "fmt")
-		name := r.extensionImport(s, manifest.ID)
+		name := r.factoryImport(s, manifest.ID)
 		var arguments []string
 		for _, slot := range manifest.Facets.Runtime {
 			arguments = append(arguments, runtimeSlots[slot])
@@ -216,8 +229,8 @@ func (r extensionRenderer) moduleImport(s *goSource, id, facet, relative string)
 	return s.addImport(strings.ReplaceAll(id, "-", "_")+"_"+facet, path.Join(r.modulePath, r.modulesRoot, id, relative))
 }
 
-func (r extensionRenderer) extensionImport(s *goSource, id string) string {
-	return s.addImport(strings.ReplaceAll(id, "-", "_")+"_extension", path.Join(r.modulePath, r.extensionsRoot, id))
+func (r extensionRenderer) factoryImport(s *goSource, id string) string {
+	return r.moduleImport(s, id, "extension", "binding/console")
 }
 
 // ordered 保留既有入口的显式顺序，其余扩展沿目录名顺序追加，不影响产品选择。

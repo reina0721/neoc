@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"github.com/rin721/go-scaffold-template/internal/console/wiring"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -10,7 +11,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	"github.com/rin721/go-scaffold-template/internal/module"
+	"github.com/rin721/go-scaffold-template/internal/console/modules"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 )
 
@@ -26,8 +27,8 @@ func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testin
 	}
 	factory.blueprint.httpDefinitions = append(factory.blueprint.httpDefinitions, declared)
 	drift := false
-	factory.runtimeExtensions = func(deps extensionRuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := generatedRuntimeExtensions(deps)
+	factory.runtimeExtensions = func(deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
+		selected, err := wiring.RuntimeExtensions(deps)
 		if err != nil {
 			return nil, err
 		}

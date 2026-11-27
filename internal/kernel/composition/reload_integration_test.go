@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -47,7 +48,7 @@ func TestHostReloadsRealSQLiteAndKeepsCrossComponentTransactionAtomic(t *testing
 	if err != nil {
 		t.Fatalf("kernel.New() error = %v", err)
 	}
-	capabilities, err := Compose(runtimeKernel, Options{Logger: ConfiguredLoggerReplacement, Clock: clock.System()})
+	capabilities, err := Compose(runtimeKernel, Options{Logger: ConfiguredLoggerReplacement, Clock: clock.System(), IDGenerator: idgen.UUID()})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}

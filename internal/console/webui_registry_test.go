@@ -17,8 +17,8 @@ func TestGenerateWebUIRegistryIncludesMockArtifacts(t *testing.T) {
 	}
 	for _, expected := range []string{
 		`export const webuiMockRegistry = {`,
-		`"iam": () => import("../../../internal/module/iam/binding/webui/web/mock")`,
-		`"ops": () => import("../../../internal/module/ops/binding/webui/web/mock")`,
+		`"iam": () => import("../../../internal/console/modules/iam/binding/webui/web/mock")`,
+		`"ops": () => import("../../../internal/console/modules/ops/binding/webui/web/mock")`,
 		`export const webuiMockManifest = {`,
 	} {
 		if !strings.Contains(generated, expected) {
@@ -42,11 +42,11 @@ func TestGenerateWebUIRegistryIncludesEntriesAndLocales(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		`"iam.login": () => import("../../../internal/module/iam/binding/webui/web/LoginPage")`,
-		`"ops.capabilities": () => import("../../../internal/module/ops/binding/webui/web/CapabilitiesPage")`,
-		`"ops.dashboard": () => import("../../../internal/module/ops/binding/webui/web/DashboardPage")`,
-		`"webui.iam": () => import("../../../internal/module/iam/binding/webui/web/locale/zh-CN.json")`,
-		`"webui.ops": () => import("../../../internal/module/ops/binding/webui/web/locale/zh-CN.json")`,
+		`"iam.login": () => import("../../../internal/console/modules/iam/binding/webui/web/LoginPage")`,
+		`"ops.capabilities": () => import("../../../internal/console/modules/ops/binding/webui/web/CapabilitiesPage")`,
+		`"ops.dashboard": () => import("../../../internal/console/modules/ops/binding/webui/web/DashboardPage")`,
+		`"webui.iam": () => import("../../../internal/console/modules/iam/binding/webui/web/locale/zh-CN.json")`,
+		`"webui.ops": () => import("../../../internal/console/modules/ops/binding/webui/web/locale/zh-CN.json")`,
 	} {
 		if !strings.Contains(generated, expected) {
 			t.Fatalf("generated registry does not contain %s:\n%s", expected, generated)
@@ -67,9 +67,9 @@ func TestGenerateWebUIRegistryIncludesZoneContributions(t *testing.T) {
 	for _, expected := range []string{
 		`export const webuiZoneRegistry = {`,
 		`"header-actions": {`,
-		`"ops.capabilities-entry": () => import("../../../internal/module/ops/binding/webui/web/HeaderAction")`,
+		`"ops.capabilities-entry": () => import("../../../internal/console/modules/ops/binding/webui/web/HeaderAction")`,
 		`"footer-status": {`,
-		`"ops.management-status": () => import("../../../internal/module/ops/binding/webui/web/FooterStatus")`,
+		`"ops.management-status": () => import("../../../internal/console/modules/ops/binding/webui/web/FooterStatus")`,
 		`"actionPermissions": [`,
 		`"operationId": "ops.diagnostics"`,
 	} {
@@ -97,7 +97,7 @@ func TestGenerateWebUIRegistryForCatalogAcceptsIndependentModuleFixture(t *testi
 	if err := os.WriteFile(filepath.Join(repositoryRoot, "webui", "src", "styles.css"), []byte(":root{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	webRoot := filepath.Join(repositoryRoot, "internal", "module", "fixture", "binding", "webui", "web")
+	webRoot := filepath.Join(repositoryRoot, "internal", "console", "modules", "fixture", "binding", "webui", "web")
 	if err := os.MkdirAll(filepath.Join(webRoot, "locale"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -130,8 +130,8 @@ func TestGenerateWebUIRegistryForCatalogAcceptsIndependentModuleFixture(t *testi
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		`"fixture.page": () => import("../../../internal/module/fixture/binding/webui/web/Page")`,
-		`"webui.fixture": () => import("../../../internal/module/fixture/binding/webui/web/locale/en-US.json")`,
+		`"fixture.page": () => import("../../../internal/console/modules/fixture/binding/webui/web/Page")`,
+		`"webui.fixture": () => import("../../../internal/console/modules/fixture/binding/webui/web/locale/en-US.json")`,
 	} {
 		if !strings.Contains(generated, expected) {
 			t.Fatalf("fixture registry does not contain %s:\n%s", expected, generated)
@@ -158,7 +158,7 @@ func TestGenerateWebUIRegistryExcludesDisabledModule(t *testing.T) {
 	}
 
 	for _, moduleID := range []string{"fixture", "retired"} {
-		webRoot := filepath.Join(repositoryRoot, "internal", "module", moduleID, "binding", "webui", "web")
+		webRoot := filepath.Join(repositoryRoot, "internal", "console", "modules", moduleID, "binding", "webui", "web")
 		if err := os.MkdirAll(filepath.Join(webRoot, "locale"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -189,8 +189,8 @@ func TestGenerateWebUIRegistryExcludesDisabledModule(t *testing.T) {
 		t.Fatalf("disabled module leaked into generated registry:\n%s", generated)
 	}
 	for _, expected := range []string{
-		`"fixture.page": () => import("../../../internal/module/fixture/binding/webui/web/Page")`,
-		`"webui.fixture": () => import("../../../internal/module/fixture/binding/webui/web/locale/en-US.json")`,
+		`"fixture.page": () => import("../../../internal/console/modules/fixture/binding/webui/web/Page")`,
+		`"webui.fixture": () => import("../../../internal/console/modules/fixture/binding/webui/web/locale/en-US.json")`,
 	} {
 		if !strings.Contains(generated, expected) {
 			t.Fatalf("enabled fixture registry is missing %s:\n%s", expected, generated)
