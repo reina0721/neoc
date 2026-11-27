@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode"
 
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 const (

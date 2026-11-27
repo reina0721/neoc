@@ -84,7 +84,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func main() {
@@ -120,7 +120,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func main() {
@@ -157,7 +157,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func main() {
@@ -203,7 +203,7 @@ package user
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 type Gateway struct {

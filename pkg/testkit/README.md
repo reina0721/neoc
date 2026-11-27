@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/testkit"
+	"github.com/reina0721/neoc/pkg/testkit"
 )
 
 func TestClock(t *testing.T) {

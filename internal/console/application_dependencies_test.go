@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 func TestApplicationRejectsMissingClock(t *testing.T) {
@@ -26,7 +26,7 @@ func TestApplicationRejectsMissingClock(t *testing.T) {
 	for _, missingClock := range []clock.Clock{nil, typedNil} {
 		application, err := New(Config{
 			Name: "test", Description: "application clock verification",
-			ConfigPath: "config.yaml", EnvironmentPrefix: "GO_SCAFFOLD_CLOCK_TEST_",
+			ConfigPath: "config.yaml", EnvironmentPrefix: "TEST_CLOCK_",
 			Logging: manager, Clock: missingClock, IDGenerator: idgen.UUID(),
 		})
 		if application != nil || err == nil || !strings.Contains(err.Error(), "clock") {
@@ -44,7 +44,7 @@ func TestApplicationRejectsMissingIDGenerator(t *testing.T) {
 	for _, missingGenerator := range []idgen.Generator{nil, typedNil} {
 		application, err := New(Config{
 			Name: "test", Description: "application ID generator verification",
-			ConfigPath: "config.yaml", EnvironmentPrefix: "GO_SCAFFOLD_IDGEN_TEST_",
+			ConfigPath: "config.yaml", EnvironmentPrefix: "TEST_IDGEN_",
 			Logging: manager, Clock: clock.System(), IDGenerator: missingGenerator,
 		})
 		if application != nil || err == nil || !strings.Contains(err.Error(), "id generator") {
@@ -77,7 +77,7 @@ func TestApplicationClockAndIDGeneratorReachCLIAndServiceAcrossGenerations(t *te
 	var stdout bytes.Buffer
 	application, err := New(Config{
 		Name: "test", Description: "application clock verification",
-		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_CLOCK_TEST_",
+		ConfigPath: configPath, EnvironmentPrefix: "TEST_CLOCK_",
 		Stdout: &stdout, Logging: manager, Clock: clock.Fixed(instant), IDGenerator: ids,
 	})
 	if err != nil {

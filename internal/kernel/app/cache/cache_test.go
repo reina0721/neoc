@@ -10,10 +10,10 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	kernelconfig "github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcache "github.com/rin721/go-scaffold-template/pkg/cache"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	kernelconfig "github.com/reina0721/neoc/internal/kernel/config"
+	pkgcache "github.com/reina0721/neoc/pkg/cache"
+	"github.com/reina0721/neoc/pkg/coordination"
 )
 
 func TestDefinitionContributesRestartRequiredCacheAccess(t *testing.T) {

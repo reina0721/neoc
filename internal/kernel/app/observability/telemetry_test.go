@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/pkg/httpx"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -123,7 +123,8 @@ func TestMetricsSummaryProjectsStableTypedValues(t *testing.T) {
 	}
 }
 
-func TestHTTPUsesSingleOTelHTTPServerSpanWithoutSensitiveURL(t *testing.T) {	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+func TestHTTPUsesSingleOTelHTTPServerSpanWithoutSensitiveURL(t *testing.T) {
+	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
 	if err != nil {
 		t.Fatal(err)
 	}

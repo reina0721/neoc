@@ -2,16 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader, PageSection, SelectField, Switch } from "@webui/sdk/ui";
 import { useWebUITranslation } from "@webui/sdk/i18n";
 import { selfPreferences, updateSelfPreferences, type UserPreferences } from "./api";
+import { projectThemeStorageKey } from "./identity.gen";
 import styles from "./settings.module.css";
 
-// AppearancePage exposes theme and experience preferences. Since 090
-// (BE-090-005) the server is the cross-device source of truth: the page loads
-// the effective preferences (defaults merged with stored overrides) from
-// /api/v1/iam/self/preferences and persists changes there. The host theme
-// contract (theme.ts + ThemeDrawer) still reads/writes the localStorage key
-// "community-go-webui-theme" and <html data-*> attributes for first paint;
-// this page keeps that local projection in sync with the server value so the
-// settings center and the drawer stay consistent.
+// 服务端保存跨设备偏好。本地存储和 <html data-*> 负责首屏样式，
+// 页面同步更新这些值以保持设置中心与宿主主题一致。
 type Experience = {
   smoothScroll: boolean;
   damping: "subtle" | "standard" | "relaxed";
@@ -30,8 +25,6 @@ type ThemeValue = {
   experience: Experience;
 };
 
-const storageKey = "community-go-webui-theme";
-
 const defaultValue: ThemeValue = {
   mode: "system",
   preset: "blue",
@@ -42,7 +35,7 @@ const defaultValue: ThemeValue = {
 
 function readLocal(): ThemeValue {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    const value: unknown = JSON.parse(localStorage.getItem(projectThemeStorageKey) ?? "null");
     if (value && typeof value === "object" && "mode" in (value as Record<string, unknown>) && "experience" in (value as Record<string, unknown>)) {
       return value as ThemeValue;
     }
@@ -53,7 +46,7 @@ function readLocal(): ThemeValue {
 }
 
 function applyLocal(next: ThemeValue) {
-  localStorage.setItem(storageKey, JSON.stringify(next));
+  localStorage.setItem(projectThemeStorageKey, JSON.stringify(next));
   const root = document.documentElement;
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const colorScheme = next.mode === "system" ? (prefersDark ? "dark" : "light") : next.mode;

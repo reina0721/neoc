@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 const (

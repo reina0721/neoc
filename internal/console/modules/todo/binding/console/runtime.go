@@ -1,17 +1,17 @@
 package consolebinding
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	todomodule "github.com/rin721/go-scaffold-template/internal/console/modules/todo"
-	configbinding "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/config"
-	todohttp "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/http"
-	todopermission "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/permission"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/repo"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	todomodule "github.com/reina0721/neoc/internal/console/modules/todo"
+	configbinding "github.com/reina0721/neoc/internal/console/modules/todo/binding/config"
+	todohttp "github.com/reina0721/neoc/internal/console/modules/todo/binding/http"
+	todopermission "github.com/reina0721/neoc/internal/console/modules/todo/binding/permission"
+	"github.com/reina0721/neoc/internal/console/modules/todo/repo"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/i18n"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 // NewRuntime 使用本次换代借出的能力构造 Todo 的业务与 HTTP 接线。

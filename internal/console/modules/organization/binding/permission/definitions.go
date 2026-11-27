@@ -2,8 +2,8 @@
 package permission
 
 import (
-	orgpermission "github.com/rin721/go-scaffold-template/internal/console/modules/organization/permission"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	orgpermission "github.com/reina0721/neoc/internal/console/modules/organization/permission"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 func Definitions() []permissioncatalog.Definition {

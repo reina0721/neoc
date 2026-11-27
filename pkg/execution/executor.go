@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v7"
-	"github.com/rin721/go-scaffold-template/pkg/concurrency"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
+	"github.com/reina0721/neoc/pkg/concurrency"
+	"github.com/reina0721/neoc/pkg/fault"
 )
 
 // executor 组合幂等占用、失败重试与执行记录，输出稳定 OperationExecutor 契约。

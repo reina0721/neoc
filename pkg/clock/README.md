@@ -19,7 +19,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 type Recorder struct {

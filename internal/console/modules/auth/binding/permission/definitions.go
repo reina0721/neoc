@@ -2,8 +2,8 @@
 package permission
 
 import (
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 // Definitions 返回当前管理面 operation 使用的精确权限定义。

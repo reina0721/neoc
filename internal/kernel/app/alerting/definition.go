@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgalerting "github.com/reina0721/neoc/pkg/alerting"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 // AlertingID 是 alerting App 组件的稳定 ID。

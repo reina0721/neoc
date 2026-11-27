@@ -9,12 +9,19 @@ import (
 )
 
 func TestGeneratorDependencyClosureExcludesRuntime(t *testing.T) {
+	moduleCommand := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Path}}")
+	moduleCommand.Env = append(os.Environ(), "GOWORK=off")
+	module, err := moduleCommand.CombinedOutput()
+	if err != nil {
+		t.Fatalf("读取 contract-gen 所在 Go module：%v\n%s", err, module)
+	}
 	command := exec.CommandContext(t.Context(), "go", "list", "-deps", ".")
+	command.Env = moduleCommand.Env
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("读取 contract-gen 的依赖闭包：%v\n%s", err, output)
 	}
-	const project = "github.com/rin721/go-scaffold-template/"
+	project := strings.TrimSpace(string(module)) + "/"
 	for _, dependency := range strings.Fields(string(output)) {
 		if dependency == project+"internal/console" ||
 			strings.HasPrefix(dependency, project+"internal/console/wiring") ||

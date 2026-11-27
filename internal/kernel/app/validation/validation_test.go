@@ -3,8 +3,8 @@ package validation
 import (
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgvalidation "github.com/rin721/go-scaffold-template/pkg/validation"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgvalidation "github.com/reina0721/neoc/pkg/validation"
 )
 
 func TestDefaultProvidesDirectValidator(t *testing.T) {

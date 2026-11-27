@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	iampermission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/permission"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	iampermission "github.com/reina0721/neoc/internal/console/modules/iam/binding/permission"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 // TestConcurrentRolePermissionReplaceYieldsOneVersionConflict 验证两个管理员

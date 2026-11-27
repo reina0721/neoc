@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 func TestNormalizeUsername(t *testing.T) {

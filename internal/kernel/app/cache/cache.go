@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcache "github.com/rin721/go-scaffold-template/pkg/cache"
-	"github.com/rin721/go-scaffold-template/pkg/cache/redisstore"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
-	"github.com/rin721/go-scaffold-template/pkg/coordination/redislease"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgcache "github.com/reina0721/neoc/pkg/cache"
+	"github.com/reina0721/neoc/pkg/cache/redisstore"
+	"github.com/reina0721/neoc/pkg/coordination"
+	"github.com/reina0721/neoc/pkg/coordination/redislease"
 )
 
 const (

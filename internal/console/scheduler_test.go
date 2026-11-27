@@ -3,7 +3,7 @@ package console
 import (
 	"context"
 	"errors"
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
+	"github.com/reina0721/neoc/internal/console/wiring"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,12 +12,12 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	redisserver "github.com/alicebob/miniredis/v2/server"
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
-	"github.com/rin721/go-scaffold-template/pkg/cache"
-	"github.com/rin721/go-scaffold-template/pkg/schedule"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	"github.com/reina0721/neoc/internal/console/modules"
+	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
+	"github.com/reina0721/neoc/pkg/cache"
+	"github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestSchedulerFailureDuringCommitUsesPublishedGeneration(t *testing.T) {
@@ -59,7 +59,8 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	configPath := filepath.Join(directory, "config.yaml")
 	payload := generationConfig(directory, 120, 1<<20, filepath.Join(directory, "work.db"))
 	payload = strings.Replace(payload, "driver: disabled\n  redis:", "driver: redis\n  redis:\n    address: "+server.Addr(), 1)
-	payload = strings.Replace(payload, "scheduler:\n  enabled: false", "scheduler:\n  enabled: true\n  shutdownTimeout: 250ms\n  coordination:\n    acquireTimeout: 5s", 1)
+	const coordinationNamespace = "test:scheduler"
+	payload = strings.Replace(payload, "scheduler:\n  enabled: false", "scheduler:\n  enabled: true\n  shutdownTimeout: 250ms\n  coordination:\n    namespace: "+coordinationNamespace+"\n    acquireTimeout: 5s", 1)
 	writeGenerationConfig(t, configPath, payload)
 	coordinator, factory := newGenerationTestCoordinator(t, configPath)
 
@@ -114,7 +115,7 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	}
 	awaitRun()
 
-	const leaseKey = "go-scaffold-template:scheduler:test:" + taskID
+	const leaseKey = coordinationNamespace + ":test:" + taskID
 	firstToken, err := server.Get(leaseKey)
 	if err != nil {
 		t.Fatal(err)

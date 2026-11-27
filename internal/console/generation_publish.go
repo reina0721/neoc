@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/components/httpserver"
-	"github.com/rin721/go-scaffold-template/components/reload"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/components/httpserver"
+	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 func (g *applicationGeneration) Commit(ctx context.Context, previous reload.ActiveGeneration[config.Snapshot]) (reload.ActiveGeneration[config.Snapshot], error) {

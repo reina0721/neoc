@@ -18,8 +18,8 @@ import (
 	"github.com/lestrrat-go/jwx/v3/jwk"
 	"github.com/lestrrat-go/jwx/v3/jws"
 	"github.com/lestrrat-go/jwx/v3/jwt"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 func TestVerifierLifecycleClaimsAndKeyRotation(t *testing.T) {

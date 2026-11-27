@@ -106,7 +106,7 @@ Decode/Validate -> Build -> optional Start -> optional Ready
 
 启动失败时反向排空并终结已发布节点。Stop 时 Host 先撤销进程 readiness、取消 runner、反向停止上层 Participant，再让 Coordinator 触发 Kernel 的不可回滚终止 drain；终止超时进入 `cleanup-pending`，不会恢复旧入口，后续 `Stop` 继续等待同一个 drain channel。Replacement 先恢复 target，再终结自身实例。
 
-006 已实现三种策略：
+当前支持三种策略：
 
 | 策略 | 当前行为 |
 | --- | --- |

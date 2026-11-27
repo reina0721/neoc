@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/internal/console/modules/organization/model"
+	"github.com/reina0721/neoc/internal/console/modules/organization/service"
+	"github.com/reina0721/neoc/pkg/database"
 	"gorm.io/gorm"
 )
 

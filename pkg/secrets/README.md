@@ -19,7 +19,7 @@
 ```go
 package datasource
 
-import "github.com/rin721/go-scaffold-template/pkg/secrets"
+import "github.com/reina0721/neoc/pkg/secrets"
 
 type Config struct {
 	DSN secrets.Secret

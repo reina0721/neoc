@@ -11,8 +11,8 @@
 5. 启动 Service；Service 只读检查兼容性，不执行 DDL。
 
 ```powershell
-./go-scaffold-template.exe db migrate status
-./go-scaffold-template.exe db migrate up
+./neo-c.exe db migrate status
+./neo-c.exe db migrate up
 ```
 
 `status` 和 `up` 都会在 one-shot operation 边界输出结构化日志：start 为 Debug，成功兼容完成为 Info，

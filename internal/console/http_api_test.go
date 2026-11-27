@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 func TestApplicationHTTPRegistrationsAreComplete(t *testing.T) {

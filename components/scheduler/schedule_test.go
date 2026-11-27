@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
-	pkgexecution "github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/coordination"
+	pkgexecution "github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestResourcePrepareDoesNotStartAndActivateRunsThroughGovernance(t *testing.T) {

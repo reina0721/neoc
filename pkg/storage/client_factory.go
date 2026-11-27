@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	storageclient "github.com/rin721/go-scaffold-template/pkg/storage/client"
-	"github.com/rin721/go-scaffold-template/pkg/storage/local"
-	"github.com/rin721/go-scaffold-template/pkg/storage/s3compat"
+	storageclient "github.com/reina0721/neoc/pkg/storage/client"
+	"github.com/reina0721/neoc/pkg/storage/local"
+	"github.com/reina0721/neoc/pkg/storage/s3compat"
 )
 
 type StorageClient = storageclient.StorageClient

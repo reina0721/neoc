@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	"github.com/rin721/go-scaffold-template/pkg/storage"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/pkg/health"
+	"github.com/reina0721/neoc/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/logger"
+	"github.com/reina0721/neoc/pkg/storage"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func TestFoundationLibrariesCanBeCreatedIndependently(t *testing.T) {

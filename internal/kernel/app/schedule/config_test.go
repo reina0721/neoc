@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestDecodeSchedulerConfiguration(t *testing.T) {

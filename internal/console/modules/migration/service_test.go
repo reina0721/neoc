@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	authmigration "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/migration"
-	modulemigration "github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	migrationconfig "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/config"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	authmigration "github.com/reina0721/neoc/internal/console/modules/auth/binding/migration"
+	modulemigration "github.com/reina0721/neoc/internal/console/modules/migration"
+	migrationconfig "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 func TestConfiguredServerMigrations(t *testing.T) {

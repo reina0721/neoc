@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 const (

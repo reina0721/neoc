@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/console/modules/auth"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	httptransport "github.com/reina0721/neoc/internal/transport/http"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 type operationAuthorizer interface {

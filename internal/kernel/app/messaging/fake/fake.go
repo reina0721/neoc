@@ -7,9 +7,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 // Factory 是可由测试控制的 deterministic Provider Factory。

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/console/modules/auth/model"
+	pkgalerting "github.com/reina0721/neoc/pkg/alerting"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 // testAlertReporter 记录告警事件（079 触发测试用）。

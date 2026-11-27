@@ -1,10 +1,10 @@
 package composition
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	observabilityapp "github.com/rin721/go-scaffold-template/internal/kernel/app/observability"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	observabilityapp "github.com/reina0721/neoc/internal/kernel/app/observability"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 // ObservabilityMetricsDefinition 选择当前进程唯一的 Metrics 底层实现。

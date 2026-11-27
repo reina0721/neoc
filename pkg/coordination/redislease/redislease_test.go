@@ -9,8 +9,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
-	"github.com/rin721/go-scaffold-template/pkg/coordination/redislease"
+	"github.com/reina0721/neoc/pkg/coordination"
+	"github.com/reina0721/neoc/pkg/coordination/redislease"
 )
 
 func TestNewRejectsMissingClient(t *testing.T) {

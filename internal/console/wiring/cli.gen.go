@@ -4,11 +4,11 @@ package wiring
 
 import (
 	"fmt"
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	iam_cli "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/cli"
-	migration_cli "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/cli"
-	todo_extension "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/console"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	iam_cli "github.com/reina0721/neoc/internal/console/modules/iam/binding/cli"
+	migration_cli "github.com/reina0721/neoc/internal/console/modules/migration/binding/cli"
+	todo_extension "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
 )
 
 // CLICommands 将所选模块的命令绑定到组合根提供的窄执行端口。

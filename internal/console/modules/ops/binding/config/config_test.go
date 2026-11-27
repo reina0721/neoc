@@ -3,7 +3,7 @@ package configbinding
 import (
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 func TestDefaultsAreLoopback(t *testing.T) {

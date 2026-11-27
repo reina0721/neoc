@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/idgen"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	"github.com/reina0721/neoc/pkg/clock"
+	pkgdatabase "github.com/reina0721/neoc/pkg/database"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 func TestHostReloadsRealSQLiteAndKeepsCrossComponentTransactionAtomic(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 const securityMetadata = "project.security"

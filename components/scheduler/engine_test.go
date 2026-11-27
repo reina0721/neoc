@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestGocronEngineRejectsInvalidCronAtPrepare(t *testing.T) {

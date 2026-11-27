@@ -2,7 +2,7 @@ package console
 
 import (
 	"context"
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
+	"github.com/reina0721/neoc/internal/console/wiring"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	"github.com/reina0721/neoc/internal/console/modules"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testing.T) {

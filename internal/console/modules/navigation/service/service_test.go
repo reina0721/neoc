@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	migrationbinding "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/binding/migration"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	migrationbinding "github.com/reina0721/neoc/internal/console/modules/navigation/binding/migration"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/model"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/repo"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/service"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 func TestDefaultsUpdateRevisionAndCycleRollback(t *testing.T) {

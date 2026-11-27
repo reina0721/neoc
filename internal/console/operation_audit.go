@@ -5,11 +5,11 @@ package console
 import (
 	"context"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	authservice "github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	iamservice "github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	navigationservice "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
-	organizationservice "github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	authservice "github.com/reina0721/neoc/internal/console/modules/auth/service"
+	iamservice "github.com/reina0721/neoc/internal/console/modules/iam/service"
+	navigationservice "github.com/reina0721/neoc/internal/console/modules/navigation/service"
+	organizationservice "github.com/reina0721/neoc/internal/console/modules/organization/service"
 )
 
 // iamOperationAuditAdapter 是 Auth writer 到 IAM 窄 port 的唯一适配。

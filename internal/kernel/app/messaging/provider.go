@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 // Capabilities 描述 Provider 能够可靠满足的公共消息语义。

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	"github.com/rin721/go-scaffold-template/internal/permission"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	"github.com/reina0721/neoc/internal/permission"
 )
 
 func TestDeclaredPermissionRequiresExplicitDevelopmentGrant(t *testing.T) {

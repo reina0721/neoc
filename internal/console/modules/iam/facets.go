@@ -3,9 +3,9 @@ package iam
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/authorization"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	"github.com/reina0721/neoc/internal/console/modules/iam/authorization"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 // 本文件定义 IAM Module 对外的窄输出 facet：根 composition 和跨模块

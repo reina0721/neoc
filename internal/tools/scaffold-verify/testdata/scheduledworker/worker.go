@@ -6,13 +6,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	"github.com/rin721/go-scaffold-template/pkg/observability"
-	"github.com/rin721/go-scaffold-template/pkg/schedule"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/logger"
+	"github.com/reina0721/neoc/pkg/observability"
+	"github.com/reina0721/neoc/pkg/schedule"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 type scheduledWorker struct {

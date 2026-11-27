@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	kernelconfig "github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgexecution "github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	kernelconfig "github.com/reina0721/neoc/internal/kernel/config"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	pkgexecution "github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/fault"
+	"github.com/reina0721/neoc/pkg/health"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 func TestResourceFreezesCatalogAndGatesPublisherByActivation(t *testing.T) {

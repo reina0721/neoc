@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
 )
 
 func TestDefinitionProvidesSelectedClockWithoutRuntimeContracts(t *testing.T) {

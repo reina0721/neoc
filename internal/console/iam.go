@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/auth"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 // iamSessionAuthAdapter 是 IAM Session identity 到 Auth iam-rbac Principal

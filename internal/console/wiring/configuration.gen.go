@@ -3,12 +3,12 @@
 package wiring
 
 import (
-	auth_config "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/config"
-	iam_config "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/config"
-	migration_config "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/config"
-	ops_config "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/config"
-	todo_config "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/config"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	auth_config "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
+	iam_config "github.com/reina0721/neoc/internal/console/modules/iam/binding/config"
+	migration_config "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
+	ops_config "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
+	todo_config "github.com/reina0721/neoc/internal/console/modules/todo/binding/config"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 // ConfigurationBindings 返回各模块声明的配置节和默认值。

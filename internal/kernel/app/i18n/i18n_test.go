@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
 )
 
 func TestDefinitionContributesConfiguredTranslator(t *testing.T) {

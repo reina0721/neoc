@@ -3,19 +3,19 @@ package composition
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	executionapp "github.com/rin721/go-scaffold-template/internal/kernel/app/execution"
-	i18napp "github.com/rin721/go-scaffold-template/internal/kernel/app/i18n"
-	loggerapp "github.com/rin721/go-scaffold-template/internal/kernel/app/logger"
-	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
-	scheduleapp "github.com/rin721/go-scaffold-template/internal/kernel/app/schedule"
-	storageapp "github.com/rin721/go-scaffold-template/internal/kernel/app/storage"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
-	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
+	i18napp "github.com/reina0721/neoc/internal/kernel/app/i18n"
+	loggerapp "github.com/reina0721/neoc/internal/kernel/app/logger"
+	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
+	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgcli "github.com/reina0721/neoc/pkg/cli"
+	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
 )
 
 // Bootstrap 保存 one-shot 启动命令所需的最小装配结果。

@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/console/modules/auth/model"
+	pkgalerting "github.com/reina0721/neoc/pkg/alerting"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 // CredentialVerifier 是 Auth Service 使用方定义的第三方凭据验证 port。

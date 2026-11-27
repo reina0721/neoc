@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	iamrepo "github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	iamrepo "github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	"github.com/reina0721/neoc/pkg/database"
 )
 
 // databaseAccessAdapter 把 Kernel 租约转换成各业务模块的数据库访问契约。

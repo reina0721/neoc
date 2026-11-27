@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/modules/auth/repo"
+	"github.com/reina0721/neoc/internal/console/modules/auth/service"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 // Sink 是持久化 AuditSink：只保存脱敏字段，查询接口返回同一视图。

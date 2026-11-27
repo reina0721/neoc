@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	modulePath          = "github.com/rin721/go-scaffold-template"
 	consolePackage      = modulePath + "/internal/console"
 	consoleModules      = consolePackage + "/modules/"
 	consoleWiring       = consolePackage + "/wiring"
@@ -119,7 +118,7 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 		{name: "extension wiring runtime scan", path: "internal/console/modules/example/binding/console/runtime.go", content: "package consolebinding\nimport \"os\"\nfunc discover() { _, _ = os.ReadDir(\".\") }\n"},
 		{name: "product wiring registry", path: "internal/console/wiring/runtime.go", content: "package wiring\ntype Registry struct{}\n"},
 		{name: "global registry", path: "internal/permission/catalog.go", content: "package permission\ntype Registry struct{}\n"},
-		{name: "kernel dependency", path: "internal/permission/catalog.go", content: "package permission\nimport _ \"github.com/rin721/go-scaffold-template/internal/kernel\"\n"},
+		{name: "kernel dependency", path: "internal/permission/catalog.go", content: "package permission\nimport _ \"" + kernelPackage + "\"\n"},
 	}
 	for _, fixture := range fixtures {
 		t.Run(fixture.name, func(t *testing.T) {
@@ -230,7 +229,7 @@ func build() *zap.Logger { return zap.NewNop() }
 
 	noopRoot := t.TempDir()
 	writeModuleBoundaryFixture(t, noopRoot, "internal/example/example.go", `package example
-import projectlogger "github.com/rin721/go-scaffold-template/pkg/logger"
+import projectlogger "`+modulePath+`/pkg/logger"
 func build() projectlogger.Logger { return projectlogger.Noop() }
 `)
 	if err := validateLoggingSourceOwnership(noopRoot); err == nil {
@@ -259,7 +258,7 @@ func report() { log.Print("bypass") }
 	writeModuleBoundaryFixture(t, rawErrorRoot, "internal/example/example.go", `package example
 import (
 	"errors"
-	projectlogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	projectlogger "`+modulePath+`/pkg/logger"
 )
 func report(log projectlogger.Logger) {
 	err := errors.New("unsafe detail")
@@ -294,7 +293,7 @@ func Client() *third.Client { return nil }
 
 	adapterLeak := t.TempDir()
 	writeModuleBoundaryFixture(t, adapterLeak, "internal/console/modules/example/module.go", `package example
-import sdk "github.com/rin721/go-scaffold-template/internal/console/modules/example/adapter/sdk"
+import sdk "`+consoleModules+`example/adapter/sdk"
 func Adapter() *sdk.Adapter { return nil }
 `)
 	if err := validateModuleExportBoundaries(adapterLeak); err == nil {

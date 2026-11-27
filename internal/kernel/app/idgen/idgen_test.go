@@ -3,8 +3,8 @@ package idgen
 import (
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgidgen "github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgidgen "github.com/reina0721/neoc/pkg/idgen"
 )
 
 func TestDefinitionUsesSuppliedGenerator(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 func TestManifestReadsNavigationPolicyOnEveryRequest(t *testing.T) {

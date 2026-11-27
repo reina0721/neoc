@@ -3,8 +3,8 @@ package kernel
 import (
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 // OwnerKind 表示统一诊断中的责任所有者种类。

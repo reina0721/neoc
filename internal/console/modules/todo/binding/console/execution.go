@@ -3,9 +3,9 @@ package consolebinding
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	"github.com/rin721/go-scaffold-template/pkg/execution"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/pkg/execution"
 )
 
 // todoPolicyName 是 Todo 模块引用的命名执行策略名（见 config execution.policies.todo）。

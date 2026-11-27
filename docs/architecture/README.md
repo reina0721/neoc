@@ -56,7 +56,6 @@
 | 模块贡献 | `module.Contribution` 只输出 Participant、Schedule Binding 和 Message Contribution；composition 校验后集中安装。 |
 | 技术与承载架构 | 先按[技术选型与架构复核基线](technology-selection.md)比较成熟候选和实际收益；现有 Kernel/Generation 形态不是不可调整前提。 |
 | 底层能力 | 只有跨业务复用且由进程统一选择、并且确有进程级生命周期治理收益的资源进入 `pkg -> internal/kernel/app -> internal/kernel/composition`。 |
-| 历史设计 | `docs/research/**` 和 `docs/changes/**` 保留研究与任务证据；当前架构以本页链接的正式主题为准。 |
 
 ## 生命周期治理
 
@@ -64,6 +63,6 @@ Console 在 `applicationBlueprint` 上构造换代工厂，用 `reload.Coordinat
 
 IAM 密码重置与 Todo 命令共用一次调用的配置准备、数据库兼容性检查和资源清理。IAM 单独核对权限目录，Todo 按本地调用者授权。`db migrate up` 单独执行，可以在空数据库上初始化。
 
-## 当前权威与历史证据
+## 架构文档维护
 
-当前架构说明以本页链接的主题文档为准。历史研究和设计过程保存在 [研究档案](../research/README.md) 与 [任务级变更记录](../changes/README.md)，用于解释决策来源和验证证据，不作为并列的当前规范。新增架构能力必须同步更新本页或对应主题页，不能只在最近代码目录旁新增说明。
+新增架构能力时，同步更新本页或对应主题文档。

@@ -4,8 +4,8 @@ package wiring
 
 import (
 	"fmt"
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	todo_extension "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/console"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	todo_extension "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
 )
 
 // RuntimeExtensions 按声明构造候选代中的可选运行贡献。

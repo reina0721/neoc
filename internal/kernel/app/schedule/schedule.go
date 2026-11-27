@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/pkg/health"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 // Access 只向 Application Generation 暴露受控准入、停止和诊断，不向业务模块暴露。

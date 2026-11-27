@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/projectlayout"
+	"github.com/reina0721/neoc/internal/projectlayout"
 )
 
 func TestParseManifestRejectsInvalidDeclarations(t *testing.T) {

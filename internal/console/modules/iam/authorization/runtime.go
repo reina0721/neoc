@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"sync"
 
-	casbinadapter "github.com/rin721/go-scaffold-template/internal/console/modules/iam/adapter/casbin"
-	iampermission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/permission"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	casbinadapter "github.com/reina0721/neoc/internal/console/modules/iam/adapter/casbin"
+	iampermission "github.com/reina0721/neoc/internal/console/modules/iam/permission"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 var (

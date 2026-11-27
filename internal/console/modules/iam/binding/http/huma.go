@@ -6,13 +6,13 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/http/contract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/iam/binding/http/contract"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func batchResultOutputFrom(result service.BatchResult) contract.BatchResultOutput {

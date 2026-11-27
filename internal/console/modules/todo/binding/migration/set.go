@@ -4,8 +4,8 @@ package migration
 import (
 	"embed"
 
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 const (

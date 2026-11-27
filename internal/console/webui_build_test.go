@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/webuihost"
+	"github.com/reina0721/neoc/internal/webuihost"
 )
 
 // installFakeNode 在临时目录创建伪 node 可执行文件并前置到 PATH，
@@ -87,7 +87,7 @@ func TestRunWebUIBuildFallsBackToEnvironmentDefaultsWithoutConfigFile(t *testing
 	script := writeBuildScriptFixture(t)
 	directory := t.TempDir()
 	missing := filepath.Join(directory, "missing.yaml")
-	prefix := "GO_SCAFFOLD_WEBUI_BUILD_TEST_"
+	prefix := "TEST_WEBUI_BUILD_"
 	t.Setenv(prefix+"WEBUI__HOSTING__BUILDSCRIPT", filepath.ToSlash(script))
 	t.Setenv(prefix+"WEBUI__HOSTING__BUILDRUNTIME", string(webuihost.RuntimeNode))
 	t.Setenv(prefix+"WEBUI__HOSTING__BUILDTIMEOUT", "1m")

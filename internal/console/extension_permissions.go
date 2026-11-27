@@ -3,8 +3,8 @@ package console
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	"github.com/rin721/go-scaffold-template/internal/permission"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	"github.com/reina0721/neoc/internal/permission"
 )
 
 func applicationPermissions(registrations []wiring.PermissionRegistration) (permission.Catalog, []string, error) {

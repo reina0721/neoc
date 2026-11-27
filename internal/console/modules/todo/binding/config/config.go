@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 const (

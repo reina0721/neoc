@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
 )
 
 // preferenceJSON 是偏好覆盖的持久化形状：与 model.UserPreferences 同构，

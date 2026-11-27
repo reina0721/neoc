@@ -141,7 +141,7 @@ func ProblemOf(request *http.Request, err error) (Problem, int) {
 		code = errorCodeInternalServer
 	}
 	problem := Problem{
-		Type: "urn:go-scaffold-template:problem:" + code, Title: http.StatusText(status),
+		Type: problemTypePrefix + code, Title: http.StatusText(status),
 		Status: status, Detail: detail, Code: code,
 	}
 	if requestID, ok := RequestIDFromContext(requestContext(request)); ok {

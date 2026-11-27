@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 // ActiveGeneration 是已发布的代际。所有结束操作必须尊重上下文并保留终结结果。

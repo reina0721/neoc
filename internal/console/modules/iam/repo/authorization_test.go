@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	migrationbinding "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/migration"
-	iampermission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/permission"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	migrationbinding "github.com/reina0721/neoc/internal/console/modules/iam/binding/migration"
+	iampermission "github.com/reina0721/neoc/internal/console/modules/iam/binding/permission"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 	"gorm.io/gorm"
 )
 

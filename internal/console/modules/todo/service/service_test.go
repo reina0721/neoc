@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/fault"
 )
 
 const testID = "11111111-1111-4111-8111-111111111111"

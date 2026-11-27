@@ -3,10 +3,10 @@ package httpbinding
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/http/contract"
-	authservice "github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/auth/binding/http/contract"
+	authservice "github.com/reina0721/neoc/internal/console/modules/auth/service"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func auditEventResponse(item authservice.AuditEventView) contract.AuditEventViewResponse {

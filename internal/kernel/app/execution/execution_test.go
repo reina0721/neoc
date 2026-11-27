@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgexecution "github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgexecution "github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/fault"
+	"github.com/reina0721/neoc/pkg/health"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 func TestBuildMemoryReturnsSynchronousExecutor(t *testing.T) {

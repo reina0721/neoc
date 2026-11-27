@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/components/httpserver"
-	"github.com/rin721/go-scaffold-template/components/reload"
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/components/httpserver"
+	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/internal/kernel"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 // consoleGenerationCoordinator 连接通用代际协调器和 Console 的配置与 HTTP 诊断。

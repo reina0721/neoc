@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
+	"github.com/reina0721/neoc/pkg/coordination"
 )
 
 const minimumLeaseTTL = time.Millisecond

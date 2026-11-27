@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
 	"golang.org/x/crypto/argon2"
 )
 

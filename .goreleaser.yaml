@@ -1,6 +1,8 @@
 version: 2
 
-project_name: go-scaffold-template
+# identity:begin release-project
+project_name: "neo-c"
+# identity:end release-project
 
 # 发布目录由 scripts/Release-Local 与 CI 从 .scaffold/layout.json 注入。
 dist: "{{ .Env.GORELEASER_DIST }}"
@@ -8,7 +10,9 @@ dist: "{{ .Env.GORELEASER_DIST }}"
 builds:
   - id: application
     main: ./cmd/app
-    binary: go-scaffold-template
+    # identity:begin release-binary
+    binary: "neo-c"
+    # identity:end release-binary
     env:
       - CGO_ENABLED=0
     goos:

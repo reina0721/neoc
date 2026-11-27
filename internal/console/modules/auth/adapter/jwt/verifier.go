@@ -18,10 +18,10 @@ import (
 	"github.com/lestrrat-go/jwx/v3/jwk"
 	"github.com/lestrrat-go/jwx/v3/jws"
 	"github.com/lestrrat-go/jwx/v3/jwt"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/modules/auth/service"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/supervisor"
 	"golang.org/x/sync/singleflight"
 )
 

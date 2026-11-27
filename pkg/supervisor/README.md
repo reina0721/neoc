@@ -22,7 +22,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 type Server struct{}

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"net/http"
 
-	configbinding "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/config"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/service"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	configbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
+	"github.com/reina0721/neoc/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/internal/console/modules/ops/service"
+	"github.com/reina0721/neoc/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 // Access 是 composition 连接 Auth module 时实现的 management scope 端口。

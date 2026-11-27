@@ -11,15 +11,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/components/reload"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/internal/webuihost"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/internal/console/modules/migration"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	"github.com/reina0721/neoc/internal/webuihost"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/logger"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func TestApplicationRouterStripsWebUIPrefixForStandardHandlers(t *testing.T) {
@@ -233,9 +233,9 @@ func TestExampleConfigSatisfiesApplicationBindings(t *testing.T) {
 		t.Fatalf("logging.New() error = %v", err)
 	}
 	application, err := New(Config{
-		Name: "go-scaffold-template", Description: "test application",
+		Name: "example-test", Description: "test application",
 		ConfigPath:        configPath,
-		EnvironmentPrefix: "GO_SCAFFOLD2_TEST_014_EXAMPLE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
+		EnvironmentPrefix: "TEST_EXAMPLE_CONFIG_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

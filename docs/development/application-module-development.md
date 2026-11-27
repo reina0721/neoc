@@ -184,16 +184,16 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 | permission binding | `binding/permission` 的精确 Key/owner/description message ID | composition 显式聚合 Permission Catalog，并校验 operation/WebUI 引用 | `internal/console/modules/<name>/binding/permission` |
 | i18n binding | `binding/i18n`（`Messages() i18n.Source` 与模块内嵌资源） | composition 显式聚合进 Non-Essential I18n 装配，再按模块注入 `pkg/i18n.Translator` | `internal/console/modules/<name>/binding/i18n` 与模块内语言资源 |
 | middleware | `middleware/`（横切策略） | composition 挂载 | `internal/console/modules/<name>/middleware` |
-| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区，085） | 产品清单选择 WebUI 声明；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/console/modules/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
+| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区） | 产品清单选择 WebUI 声明；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/console/modules/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
 | schedule binding | `module.go` 构造 `pkg/schedule.Binding` | `module.Contribution.Schedules`，由 application composition 统一聚合 | 模块 Service 与 `module.go` |
 | message binding | 模块 `binding/message` 或 `module.go` 构造 `pkg/messaging` Contract/Producer/Consumer Binding | `module.Contribution.Messages`，由 application composition 聚合 Catalog、解析 Route 并注入窄 Publisher | 模块 wire contract、payload Adapter、Service Handler 与 `module.go` |
 
 **新增业务模块必须接入的基础契约**：
 
 - 暴露 HTTP operation 时，纯协议包应能独立于 Service、仓储和运行处理器导入。普通模块使用 `httpcontract` 和 `binding/http`。Auth 与 IAM 在 `binding/http/contract` 管理其协议声明和类型。蓝图与生成器从 `internal/console/httpcatalog` 读取同一产品选择，运行工厂用同一声明绑定当代处理器。
-- 064 实例：`auth.audit.list`（审计只读查询）、`iam.sessions.list/revoke`（会话集中管理）均按本节接入——Auth/IAM 各自扩展 `binding/http`、`binding/permission` 与 migration（Auth 新增 `auth_schema_migrations`），沿用 `webuiSession`/protected policy 与精确权限键；审计的持久化 Sink 由 Auth 模块内部装配（composition 只注入数据库租约，不 import 模块 adapter）。
-- 065 实例（业务操作审计）：IAM/Organization/Navigation 在写操作完成边界经**模块自有窄 `OperationAuditWriter` port** 记录低敏操作审计；模块不 import Auth 实现，composition 是唯一连接点（把 Auth `OperationAuditWriter` 适配为各模块 port）。成功与最终失败都记录，审计写与业务事务解耦（失败低敏上报但不回滚业务结果）。
-- 066 实例（实体生命周期与乐观并发）：IAM 账号资料更新/归档、角色资料更新/归档复用既有 `iam:account:write`/`iam:role:write` 与 optimistic version 协议——展示字段更新（改名）不触发授权 revision、归档走完整授权发布链路；Organization 分配改造为 `expectedVersion` 全量替换（冲突 409）。业务实体「状态/归档/改名」等生命周期操作与本模块业务规则同层实现，不开绕 Catalog 权限键或第二套授权。
+- 审计与会话示例：`auth.audit.list`（审计只读查询）、`iam.sessions.list/revoke`（会话集中管理）均按本节接入——Auth/IAM 各自扩展 `binding/http`、`binding/permission` 与 migration（Auth 新增 `auth_schema_migrations`），沿用 `webuiSession`/protected policy 与精确权限键；审计的持久化 Sink 由 Auth 模块内部装配（composition 只注入数据库租约，不 import 模块 adapter）。
+- 业务操作审计：IAM/Organization/Navigation 在写操作完成边界经**模块自有窄 `OperationAuditWriter` port** 记录低敏操作审计；模块不 import Auth 实现，composition 是唯一连接点（把 Auth `OperationAuditWriter` 适配为各模块 port）。成功与最终失败都记录，审计写与业务事务解耦（失败低敏上报但不回滚业务结果）。
+- 实体生命周期与乐观并发：IAM 账号资料更新/归档、角色资料更新/归档复用既有 `iam:account:write`/`iam:role:write` 与 optimistic version 协议——展示字段更新（改名）不触发授权 revision、归档走完整授权发布链路；Organization 分配改造为 `expectedVersion` 全量替换（冲突 409）。业务实体「状态/归档/改名」等生命周期操作与本模块业务规则同层实现，不开绕 Catalog 权限键或第二套授权。
 - 若 operation 使用权限：模块贡献当前真实精确权限定义；禁止通配符、未知引用、预留未来模块 key，Catalog 也不承担角色关系。授权执行由 IAM 的 Casbin evaluator（`internal/console/modules/iam/adapter/casbin`）承担：模块只定义 `binding/permission` 的 Key，管理员经 IAM 动态分配把这些 Key 授予业务角色，Auth 通过 `DecisionPoint` 逐 operation 判断；业务模块不得自建第二套授权判断或直接读取 IAM 角色关系。
 - 若拥有数据库 schema：每个模块使用自己的版本表和 source，显式注册到 Migration Catalog；执行顺序按 ModuleID 确定，不建立跨 set 事务或扫描目录自动注册。
 - 若有用户可见翻译：必须提供 i18n binding（自有语言资源 + `binding/i18n`），经 composition/kernel 聚合后通过注入的 `pkg/i18n.Translator` 消费；不得绕过注入直接读 `pkg/i18n` 默认配置。
@@ -256,7 +256,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 1. 在当前模块研究中记录具体用例、缺口和受影响契约。
 2. 比较 Application Generation、`RestartRequired`、模块级受管运行单元和专用 Handoff 四条路径。
-3. 改变公共生命周期、依赖模型或资源切换语义时建立新的 `docs/changes/<seq-num-name>/`。
+3. 改变公共生命周期、依赖模型或资源切换语义时，更新对应主题并验证新边界。
 4. 难以逆转的长期决策使用 ADR。
 5. 新方案确认前，模块任务保持待确认，不增加空 Hook、静默回退或临时兼容层。
 
@@ -346,9 +346,9 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 - 真实垂直切片验收及当前文档同步；
 - 搜索确认没有旧入口、重复客户端、旁路构造或失效文档。
 
-## 11. 页面产品化工作台与权限描述键（084）
+## 11. 页面工作台与权限描述键
 
-- WebUI 页面优先使用平台产品化组合，禁止退化为基础组件铺开：目录工作台（搜索树 + `InspectorPanel` 详情/编辑，见部门页）、名录表格（`DataTable` + 行菜单重命名/归档确认，见岗位页）、选择器 + 编辑器两栏（见账号组织分配页）、设置行（label 左/控件右 + 单选组，见设置中心）。平台原语见 [WebUI README](../../webui/README.md)「逐页产品化工作台（084）」。
+- WebUI 页面优先使用平台组合：目录工作台（搜索树与 `InspectorPanel`，见部门页）、名录表格（`DataTable` 与行菜单，见岗位页）、选择器和编辑器两栏（见账号组织分配页）、设置行（见设置中心）。平台组件用法见 [WebUI 开发指南](webui.md)。
 - 权限目录描述键统一为模块自有命名空间：`binding/permission/definitions.go` 的 `DescriptionMessageID` 使用 `permission.<module>.<rest>`，模块需在自有 webui locale 提供 `webui.<module>.permission.<rest>` 双语键（如 `webui.iam.permission.account.read`）；前端经 `@webui/sdk/i18n` 的 `translateOptional`/`ensureRouteLocale` 解析，缺失时回落目录键而不是显示「翻译资源缺失」。新增权限定义时必须成对补齐这两类键。
 - 模块页面新增用户可见文案只进自有 locale（zh/en 成对），组件源码禁止中文与绕过翻译的用户文案（i18n 契约 lint 守护）。
 - 列表页查询条统一用平台 `FilterBar`：筛选与排序并入同一行（行内标签 + 原生 select/input，input 可带 placeholder），结果计数/清除右对齐；不要在 FilterBar 之外再堆一行排序控件。批量操作使用 `BulkActionBar`（可选常驻禁用态，未选择时可发现不可点，如会话批量吊销）。行级操作列通过 `DataTable` 的 `renderRowMenu` + `rowMenuHeader` 提供可见表头与「1 主操作 + …」折叠；默认不启用 `columnVisibility` 空工具栏，避免表格上方无效留白（列配置能力按需以行内形态回归）。登录/初始化等空白布局页面复用 `.auth-panel` + `auth-section` 分组与密码显隐模式，不要自绘第二套表单。

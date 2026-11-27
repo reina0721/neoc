@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/internal/console/modules/ops/model"
 )
 
 type sourceFunc func(context.Context) (model.RuntimeSnapshot, error)

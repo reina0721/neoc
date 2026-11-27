@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/internal/console/modules/ops/model"
 )
 
 // RuntimeSource 是 Ops 使用方定义的只读进程状态端口。

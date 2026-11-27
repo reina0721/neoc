@@ -3,13 +3,13 @@ package extensionapi
 import (
 	"context"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	"github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/database"
+	"github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 // OpenInvocation 加载单次命令的配置并提供能力句柄，资源由 Run 启停。

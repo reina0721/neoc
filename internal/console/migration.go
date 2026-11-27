@@ -5,14 +5,14 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	migrationconfig "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/config"
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/console/modules/migration"
+	migrationconfig "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgdatabase "github.com/reina0721/neoc/pkg/database"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 type migrationExecutor struct{ application *Application }

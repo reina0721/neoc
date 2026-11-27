@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/logger"
 	"github.com/rs/cors"
 	"golang.org/x/time/rate"
 )

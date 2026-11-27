@@ -4,9 +4,9 @@ package migration
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	configbinding "github.com/rin721/go-scaffold-template/internal/console/modules/migration/binding/config"
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/internal/console/modules"
+	configbinding "github.com/reina0721/neoc/internal/console/modules/migration/binding/config"
+	"github.com/reina0721/neoc/pkg/database"
 )
 
 const moduleID module.ID = "migration"

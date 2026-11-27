@@ -11,8 +11,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	dto "github.com/prometheus/client_model/go"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 type metricsResource struct {

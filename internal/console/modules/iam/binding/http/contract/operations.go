@@ -6,8 +6,8 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	iampermission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/permission"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	iampermission "github.com/reina0721/neoc/internal/console/modules/iam/binding/permission"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 const (

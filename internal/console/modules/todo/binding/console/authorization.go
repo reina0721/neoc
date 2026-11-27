@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	todohandler "github.com/rin721/go-scaffold-template/internal/console/modules/todo/handler"
-	todoservice "github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	todohandler "github.com/reina0721/neoc/internal/console/modules/todo/handler"
+	todoservice "github.com/reina0721/neoc/internal/console/modules/todo/service"
 )
 
 // todoAuthorizerAdapter 只负责在两个项目自有模块契约之间映射。

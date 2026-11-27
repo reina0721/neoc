@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/modules/auth/service"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 // Source 是 Bearer/development 认证的项目自有请求来源。

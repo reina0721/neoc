@@ -6,6 +6,7 @@ import (
 	"go/printer"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -35,7 +36,7 @@ func TestNoOldStorageModuleImportsRemain(t *testing.T) {
 
 func TestPackageLayerDoesNotImportInternal(t *testing.T) {
 	root := packageRoot(t)
-	internalPrefix := strings.Join([]string{"github.com", "rin721", "go-scaffold-template", "internal"}, "/") + "/"
+	internalPrefix := currentModulePath(t) + "/internal/"
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return walkErr
@@ -64,7 +65,7 @@ func TestOldConfigPackageIsRemoved(t *testing.T) {
 	}
 
 	root := repoRoot(t)
-	oldImport := strings.Join([]string{"github.com", "rin721", "go-scaffold-template", "pkg", "config"}, "/")
+	oldImport := currentModulePath(t) + "/pkg/config"
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !(strings.HasSuffix(path, ".go") || strings.HasSuffix(path, ".md")) {
 			return walkErr
@@ -178,6 +179,7 @@ func TestExportedPackageAPIHidesSelectedThirdPartyTypes(t *testing.T) {
 
 func TestExportedPackageAPIHidesThirdPartySelectors(t *testing.T) {
 	root := packageRoot(t)
+	modulePrefix := currentModulePath(t) + "/"
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return walkErr
@@ -211,7 +213,7 @@ func TestExportedPackageAPIHidesThirdPartySelectors(t *testing.T) {
 						return true
 					}
 					importPath := imports[identifier.Name]
-					if thirdPartyImport(importPath) {
+					if thirdPartyImport(importPath, modulePrefix) {
 						leaked = importPath
 						return false
 					}
@@ -293,12 +295,24 @@ func exportedReceiver(receiver *ast.FieldList) bool {
 	return ok && identifier.IsExported()
 }
 
-func thirdPartyImport(importPath string) bool {
-	if importPath == "" || strings.HasPrefix(importPath, "github.com/rin721/go-scaffold-template/") {
+func thirdPartyImport(importPath, modulePrefix string) bool {
+	if importPath == "" || strings.HasPrefix(importPath, modulePrefix) {
 		return false
 	}
 	first, _, _ := strings.Cut(importPath, "/")
 	return strings.Contains(first, ".")
+}
+
+func currentModulePath(t *testing.T) string {
+	t.Helper()
+	command := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Path}}")
+	command.Dir = repoRoot(t)
+	command.Env = append(os.Environ(), "GOWORK=off")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("读取根 Go module：%v\n%s", err, output)
+	}
+	return strings.TrimSpace(string(output))
 }
 
 func assertNoForbiddenPublicType(t *testing.T, path string, symbol string, rendered string, forbidden []string) {

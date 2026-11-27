@@ -16,7 +16,7 @@ import (
 	"github.com/casbin/casbin/v3"
 	casbinlog "github.com/casbin/casbin/v3/log"
 	casbinmodel "github.com/casbin/casbin/v3/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
 )
 
 // coreRBACModelText 是 IAM 固定的 Core RBAC model。

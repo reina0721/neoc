@@ -3,10 +3,10 @@ package composition
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	loggerapp "github.com/rin721/go-scaffold-template/internal/kernel/app/logger"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
+	"github.com/reina0721/neoc/internal/kernel"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	loggerapp "github.com/reina0721/neoc/internal/kernel/app/logger"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
 )
 
 func composeBuiltinLogger(plan *app.Plan, target kernellogging.Target) (app.Added[kernellogging.Target], error) {

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	configbinding "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/config"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/ops/service"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	configbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/config"
+	"github.com/reina0721/neoc/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/internal/console/modules/ops/service"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 // testMetrics 实现 pkgobservability.Metrics：暴露固定文本 handler 与 typed 摘要。

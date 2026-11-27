@@ -4,17 +4,17 @@ package composition
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	executionapp "github.com/rin721/go-scaffold-template/internal/kernel/app/execution"
-	storageapp "github.com/rin721/go-scaffold-template/internal/kernel/app/storage"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
-	pkgidgen "github.com/rin721/go-scaffold-template/pkg/idgen"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgvalidation "github.com/rin721/go-scaffold-template/pkg/validation"
+	"github.com/reina0721/neoc/internal/kernel"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
+	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
+	pkgidgen "github.com/reina0721/neoc/pkg/idgen"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
+	pkgvalidation "github.com/reina0721/neoc/pkg/validation"
 )
 
 // LoggerSelection 表示当前 composition 是否用配置化 App 替换 Kernel 内置 Logger。

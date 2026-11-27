@@ -4,7 +4,7 @@ package worker
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func newWorker(jobs <-chan func(context.Context) error, participants ...supervisor.Participant) (*supervisor.Supervisor, error) {

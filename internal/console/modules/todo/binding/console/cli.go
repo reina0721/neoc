@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	todomodule "github.com/rin721/go-scaffold-template/internal/console/modules/todo"
-	todocli "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/cli"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	todomodule "github.com/reina0721/neoc/internal/console/modules/todo"
+	todocli "github.com/reina0721/neoc/internal/console/modules/todo/binding/cli"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
 )
 
 // NewCLI 声明 Todo 命令，在执行单次操作时才借用宿主资源。

@@ -4,7 +4,7 @@ set -euo pipefail
 image="${1:?usage: container-smoke.sh <image>}"
 management_url="${CONTAINER_SMOKE_MANAGEMENT_URL:-http://127.0.0.1:9090}"
 business_url="${CONTAINER_SMOKE_BUSINESS_URL:-http://127.0.0.1:8080}"
-container_name="go-scaffold-template-smoke-${GITHUB_RUN_ID:-local}-$$"
+container_name="container-smoke-${GITHUB_RUN_ID:-local}-$$"
 volume_name="${container_name}-data"
 
 cleanup() {

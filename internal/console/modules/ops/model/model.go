@@ -4,10 +4,10 @@ package model
 import (
 	"time"
 
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
-	"github.com/rin721/go-scaffold-template/pkg/observability"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
+	"github.com/reina0721/neoc/pkg/observability"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 // ProbeKind 是管理端点支持的有限探针集合。

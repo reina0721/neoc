@@ -11,10 +11,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/rin721/go-scaffold-template/internal/console/httpcatalog"
-	"github.com/rin721/go-scaffold-template/internal/projectlayout"
-	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/console/httpcatalog"
+	"github.com/reina0721/neoc/internal/projectlayout"
+	httptransport "github.com/reina0721/neoc/internal/transport/http"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 func main() {

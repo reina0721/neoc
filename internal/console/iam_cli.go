@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
-	iamconfig "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/config"
+	"github.com/reina0721/neoc/internal/console/modules/iam"
+	iamconfig "github.com/reina0721/neoc/internal/console/modules/iam/binding/config"
 )
 
 type iamExecutor struct{ application *Application }

@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/fault"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 var ErrPermissionDenied = errors.New("todo actor is not authorized")

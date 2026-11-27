@@ -1,8 +1,8 @@
 package wiring
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	"github.com/rin721/go-scaffold-template/internal/permission"
+	"github.com/reina0721/neoc/internal/console/modules"
+	"github.com/reina0721/neoc/internal/permission"
 )
 
 // PermissionRegistration 保留声明来源，供组合根核对权限归属及开发授权。

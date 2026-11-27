@@ -3,8 +3,8 @@ package handler
 import (
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
 )
 
 // todoDTO 把业务实体转换为 HTTP DTO。时间统一截断到毫秒，避免纳秒噪声进入契约。

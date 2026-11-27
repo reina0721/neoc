@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/coordination"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestPrepareClosesPartialEngineAndKeepsBothErrors(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/concurrency"
+	"github.com/reina0721/neoc/pkg/concurrency"
 )
 
 // GetOrLoad 使用 singleflight 防止热点缓存击穿。

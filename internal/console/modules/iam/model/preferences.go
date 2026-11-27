@@ -52,11 +52,11 @@ type PreferenceTimeZone string
 // UserPreferences 是账号跨设备偏好的稳定值对象：字段为默认值合并用户覆盖
 // 后的有效值。新增偏好键必须同步 default、校验与编码（单轨演进）。
 type UserPreferences struct {
-	Language   PreferenceLanguage
-	TimeZone   PreferenceTimeZone
-	ThemeMode  PreferenceThemeMode
-	ThemePreset PreferenceThemePreset
-	Density    PreferenceDensity
+	Language     PreferenceLanguage
+	TimeZone     PreferenceTimeZone
+	ThemeMode    PreferenceThemeMode
+	ThemePreset  PreferenceThemePreset
+	Density      PreferenceDensity
 	ReduceMotion bool
 	// Notifications 是低风险通知偏好（090 P0 只承载展示语义，异步通知服务
 	// 属 P1/P2，契约先同步字段）。

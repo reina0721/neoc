@@ -3,15 +3,15 @@ package console
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/httpcatalog"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
-	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/internal/console/httpcatalog"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	httptransport "github.com/reina0721/neoc/internal/transport/http"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
+	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 // applicationBlueprint 冻结只依赖代码声明的应用目录；它不持有配置、资源或运行期 Handler。

@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/model"
-	navigationservice "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/model"
+	navigationservice "github.com/reina0721/neoc/internal/console/modules/navigation/service"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 // navigationCatalogAdapter 只把静态菜单定义与策略校验暴露给 Navigation。

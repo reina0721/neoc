@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	"github.com/reina0721/neoc/pkg/health"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 func TestHubCommitClosesOldAdmissionBeforeOpeningCandidate(t *testing.T) {

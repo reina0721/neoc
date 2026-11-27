@@ -3,14 +3,14 @@
 package wiring
 
 import (
-	auth_webui "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/webui"
-	iam_webui "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/webui"
-	navigation_webui "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/binding/webui"
-	openapi_webui "github.com/rin721/go-scaffold-template/internal/console/modules/openapi/binding/webui"
-	ops_webui "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/webui"
-	organization_webui "github.com/rin721/go-scaffold-template/internal/console/modules/organization/binding/webui"
-	settings_webui "github.com/rin721/go-scaffold-template/internal/console/modules/settings/binding/webui"
-	"github.com/rin721/go-scaffold-template/internal/webui"
+	auth_webui "github.com/reina0721/neoc/internal/console/modules/auth/binding/webui"
+	iam_webui "github.com/reina0721/neoc/internal/console/modules/iam/binding/webui"
+	navigation_webui "github.com/reina0721/neoc/internal/console/modules/navigation/binding/webui"
+	openapi_webui "github.com/reina0721/neoc/internal/console/modules/openapi/binding/webui"
+	ops_webui "github.com/reina0721/neoc/internal/console/modules/ops/binding/webui"
+	organization_webui "github.com/reina0721/neoc/internal/console/modules/organization/binding/webui"
+	settings_webui "github.com/reina0721/neoc/internal/console/modules/settings/binding/webui"
+	"github.com/reina0721/neoc/internal/webui"
 )
 
 // WebUIRegistrations 返回纳入 Console 的模块页面声明。

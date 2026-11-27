@@ -44,9 +44,11 @@ go.work.sum
 !.env.example
 
 # 本地配置文件
+# identity:begin local-config-filename
 /config.yaml
 /config.yml
 /config.json
+# identity:end local-config-filename
 /.data/
 !config.example.yaml
 

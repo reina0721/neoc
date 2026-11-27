@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/pkg/database"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 type operationGateStub struct {

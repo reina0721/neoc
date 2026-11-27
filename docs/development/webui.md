@@ -2,9 +2,9 @@
 
 WebUI 基线由 `internal/console` 统一装配，模块只在确有浏览器界面需求时提供 `binding/webui`。IAM 提供首次设置、登录、账号安全、用户、角色、权限与会话管理页面和离线密码重置 CLI；Organization 提供组织目录页面；Auth 提供低敏审计日志页面；Navigation 提供已注册菜单策略页面；Ops 提供真实 management build/probe/diagnostics/metrics 看板；Todo 没有 WebUI Binding。
 
-IAM 用户/角色页与 Organization 部门/岗位/分配页、Navigation 菜单页的写操作按钮（创建/启停/重置/改名/归档/保存策略等）经模块 Binding `ActionPermissions` 与 SDK `ActionTrigger` 接入既有动作级权限投影（066）：denied 时按钮隐藏或禁用，未声明/未投影的 operation 前端不做呈现限制，服务端授权继续 fail closed；账号/角色列表支持关键字过滤与分页，角色权限与账号角色保存遇到 409 时展示 added/removed 差异并重新加载最新版本，组织分配使用 `expectedVersion` 乐观锁。
+IAM 用户/角色页与 Organization 部门/岗位/分配页、Navigation 菜单页的写操作按钮（创建/启停/重置/改名/归档/保存策略等）经模块 Binding `ActionPermissions` 与 SDK `ActionTrigger` 接入既有动作级权限投影：denied 时按钮隐藏或禁用，未声明/未投影的 operation 前端不做呈现限制，服务端授权继续 fail closed；账号/角色列表支持关键字过滤与分页，角色权限与账号角色保存遇到 409 时展示 added/removed 差异并重新加载最新版本，组织分配使用 `expectedVersion` 乐观锁。
 
-审计查询页（`/admin/audit`，Auth owner）与账号会话管理页（`/admin/sessions`，IAM owner，归入「身份与权限」组）属于 064/065 能力：两者都只呈现低敏/摘要数据（审计 subject/resource 为哈希，会话仅 IDHash 摘要），并通过 `auth:audit:read` / `iam:session:read|revoke` 权限键投影访问状态；审计页支持按 operation/action/resourceType/outcome 筛选（065，含业务写操作审计事件）；页面不修改宿主，遵循模块接入四步。
+审计查询页（`/admin/audit`，Auth owner）与账号会话管理页（`/admin/sessions`，IAM owner，归入「身份与权限」组）均只呈现低敏/摘要数据（审计 subject/resource 为哈希，会话仅 IDHash 摘要），并通过 `auth:audit:read` / `iam:session:read|revoke` 权限键投影访问状态；审计页支持按 operation/action/resourceType/outcome 筛选，包括业务写操作审计事件；页面不修改宿主，遵循模块接入四步。
 
 ## 适用语境与当前门禁范围
 
@@ -57,7 +57,7 @@ WebUI 构建产物由托管前构建脚本统一装配，`config.yaml` 的 `webu
 - `logger.environment: production` 时缺产物快速失败；镜像构建期由 Dockerfile 的 `webui-build` stage 装配 `webui/dist`，distroless runtime 不含 node，运行期不执行脚本。
 - 托管目录/脚本默认值与布局清单的一致性由 `project-layout --check-webui` 质量门禁守护；生产 Service 不运行期读取 `.scaffold/layout.json`。
 - 静态托管只服务 GET/HEAD；`/api`、`/management` 前缀未命中保持 JSON 404/405，不回退 HTML；`/assets/*`（Vite hash 资源）使用不可变缓存头，`index.html` 与其余文件 `no-cache`；`AcceptJSON` 门禁只作用于 API 分组。
-- 模式 B 下业务 listener 挂载受保护 management facade：`/management/{startupz,livez,readyz,build,diagnostics,metrics,metrics-summary}`（GET）复用 management listener 同一 handler（`generation.opsModule.ManagementHTTP`，含 `middleware.Management` 预算与 Authenticate/Authorize/metricsAccess 语义），供托管 WebUI 的 Ops 页面（运行状态/能力清单）同源读取真实数据；`/metrics-summary` 是 090 typed 指标投影（key/value/unit/asOf，产品 UI 消费，不再解析 Prometheus 文本）。未知子路径经 chi NotFound 保持 JSON 404，非 GET 保持 JSON 405。路径清单由 `internal/console/modules/ops/binding/http.ManagementRoutePaths()` 单一导出，composition 与模块注册共用，禁止复制字面量。
+- 模式 B 下业务 listener 挂载受保护 management facade：`/management/{startupz,livez,readyz,build,diagnostics,metrics,metrics-summary}`（GET）复用 management listener 同一 handler（`generation.opsModule.ManagementHTTP`，含 `middleware.Management` 预算与 Authenticate/Authorize/metricsAccess 语义），供托管 WebUI 的 Ops 页面（运行状态/能力清单）同源读取真实数据；`/metrics-summary` 是 typed 指标投影（key/value/unit/asOf，产品 UI 消费，不再解析 Prometheus 文本）。未知子路径经 chi NotFound 保持 JSON 404，非 GET 保持 JSON 405。路径清单由 `internal/console/modules/ops/binding/http.ManagementRoutePaths()` 单一导出，composition 与模块注册共用，禁止复制字面量。
 
 ## 数据源环境声明与 mock 数据源
 
@@ -77,7 +77,7 @@ IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用�
 ## 安全边界
 
 - 公开 HTTP contract 使用 `none`、`bearerAuth`、`webuiSession` typed profile；IAM operation 使用 Session 来源，Todo 仍使用 Bearer/开发匿名来源。operation gate 只按 contract 选择来源，不读取 URL 前缀或 Cookie 名。
-- Cookie 名为 `__Host-community-go_iam_session`，固定 `Secure`、`HttpOnly`、`SameSite=Lax`、`Path=/`，不设置 `Domain`。
+- Cookie 名为 `__Host-neo-c_iam_session`，固定 `Secure`、`HttpOnly`、`SameSite=Lax`、`Path=/`，不设置 `Domain`。
 - Session ID 和 CSRF token 使用 CSPRNG；数据库保存 SHA-256 摘要，浏览器只在内存保留 CSRF token。
 - setup、login、logout 的不安全请求必须通过 `Origin` 校验；logout 还要求 `X-CSRF-Token`。
 - CORS 与 IAM HTTP 必须消费同一候选中的 `http.cors.allowedOrigins`；空列表继续拒绝跨域，不能为本地开发建立通配例外。
@@ -87,9 +87,9 @@ IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用�
 
 样式 authority 是宿主 `webui/src/styles.css`：这里只维护 reset、design token、Shell、布局、overlay、公共 SDK UI、loading、responsive 和 reduced-motion 规则；业务 selector 必须留在模块自己的 `binding/webui/web/*.module.css`，页面根节点使用 CSS Module scope。模块 CSS 不得使用平台级 `:global`，也不得用裸 `:global` 绕过 scope；`pnpm lint:architecture` 通过 CSS 扫描和反向 fixture 守护这条边界。平台公共类统一使用 kebab-case 语义命名，新增页面优先复用平台原语和类，不复制模块级布局覆盖。
 
-宿主 Shell 按 `webui/src/components/shell/*` 拆分：`AppSidebar`（品牌、递归菜单、移动抽屉语义）、`AppHeader`（topbar 与工具优先级）、`AccountMenu`（账号 popover，统一 dismiss/focus）、`SidebarMenu`（递归菜单树与子菜单常驻 DOM）、`WorkspaceTabs`（42px 宿主标签栏，085）、`ShellSkeleton`/`PageSkeleton`（几何占位）。083 已移除宿主**访问历史** Tab Bar、visited-tabs 状态和固定 Footer；085 以显式 opt-in 的 Workspace Tabs 单轨重建（见下节），不恢复菜单历史标签。`AppShell` 保留现有公开 props，只负责 manifest/principal/logout 转宿主 view model 并协调 overlay、workspace 分流与 route content。平台样式 token（`--shell-*` 布局、`--z-*` 层级、`--motion-*` 时长与 easing、surface/border/radius/shadow/spacing）集中在 `styles.css` token 分区；前端侧同一个动效常量维护在 `webui/src/motion.ts`，overlay 四态状态机在 `webui/src/components/shell/overlay.ts`。reduced-motion 决策由 `webui/src/theme.ts` 合并显式偏好与系统 `prefers-reduced-motion`，最终落到 `data-motion` 供样式统一降级。
+宿主 Shell 按 `webui/src/components/shell/*` 拆分：`AppSidebar`（品牌、递归菜单、移动抽屉语义）、`AppHeader`（topbar 与工具优先级）、`AccountMenu`（账号 popover，统一 dismiss/focus）、`SidebarMenu`（递归菜单树与子菜单常驻 DOM）、`WorkspaceTabs`（42px 宿主标签栏）、`ShellSkeleton`/`PageSkeleton`（几何占位）。Workspace Tabs 由工作区路由显式启用。`AppShell` 保留现有公开 props，只负责 manifest/principal/logout 转宿主 view model 并协调 overlay、workspace 分流与 route content。平台样式 token（`--shell-*` 布局、`--z-*` 层级、`--motion-*` 时长与 easing、surface/border/radius/shadow/spacing）集中在 `styles.css` token 分区；前端侧同一个动效常量维护在 `webui/src/motion.ts`，overlay 四态状态机在 `webui/src/components/shell/overlay.ts`。reduced-motion 决策由 `webui/src/theme.ts` 合并显式偏好与系统 `prefers-reduced-motion`，最终落到 `data-motion` 供样式统一降级。
 
-## 085 宿主页面标签栏（087 修订：显式 workspace 资格）
+## 宿主页面标签栏
 
 **职责边界**：顶部标签栏只代表需要保留独立工作状态的 workspace。route 的 typed `WorkspaceTabPolicy` 显式声明资格：默认 `disabled`，只有 `singleton` 或 `contextual` route 才能创建标签；不能从 app 布局、菜单、访问历史或 `default` 属性自动推断。Drawer/Modal/Popover 等临时交互不是路由，不生成标签。模块拥有业务工作状态，宿主只拥有标签元数据、挂载生命周期与关闭/持久化决策，不读取表单字段。
 
@@ -101,7 +101,7 @@ IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用�
 - **统一关闭管线**：单个/关闭其他/关闭右侧先收集目标（pinned 排除），经 dirty 标记与 `beforeClose` handler 决策，一次受控确认后 registry 原子提交；`beforeunload` 只在存在 dirty workspace 时注册；logout 有 dirty 时先走同一确认并在成功前保留状态；所有 workspace 关闭后回到主导航。
 - **接入约定**：新增需要独立工作状态的 route 必须在模块 Binding 中显式声明 `WorkspaceTabPolicy`，普通 route 不声明即保持 `disabled`；运行 `pnpm generate:check` 保证 manifest/registry 一致。测试用 `data-testid^="workspace-panel-"`/`[data-active="true"]` 区分活动 workspace panel。当前 `workspace-tabs` zone 已因零贡献方删除，不在此提供万能注入面。
 
-## 唯一 Design Token 系统与内容分流（086）
+## 唯一 Design Token 系统与内容分流
 
 **唯一 token authority**：`webui/src/styles.css` 定义三级 token——`:root` **primitive**（scale/spacing、typography、line-height、radius、border、control/shell/entity size、色板、motion/z）→ **semantic**（页面语义色，引用 primitive）→ **component**（header/sidebar/workspace-tabs/menu/form/switch/checkbox 命名空间）。业务页面/模块 CSS 不得定义、覆盖或复制公共组件的尺寸、颜色、间距、typography，不得出现裸 px/hex/!important。
 
@@ -110,7 +110,7 @@ IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用�
 - **ContentViewport**：`webui/src/components/ContentViewport.tsx` 是业务内容唯一滚动/宽度容器（融合 ScrollExperience + `data-page-width`）。AppShell（Sidebar/Header/WorkspaceTabs）由根布局唯一渲染；业务路由只渲染 ContentViewport；fallback 普通路由与 mounted panel 共用它，`.workspace-panel-scroll` 双 padding 已删除。固定框架（topbar 等）`flex: 0 0 auto` 防 flex 收缩导致跨路由几何漂移。
 - **守卫**：`webui/scripts/style-rules.mjs` 提供 L2（模块 CSS 裸 token 等价色/mono 栈违规）、L4（模块不得以宿主组件类为主体重定）、L5（!important / 未知 token；模块自有局部变量豁免）；`lint-architecture.mjs` 全仓库调用并通过。新增页面/组件必须复用 token，模块如需数据可视化专属色，单处声明为模块局部变量（`--ops-*`）并遵守 L5 豁免。
 
-083 的 Shell 使用 `100dvh`：`.app-shell`、`.app-sidebar`、`.app-workspace` 共同锁定视口高度，Sidebar 自己使用 `overflow-y: auto`，主工作区隐藏外层溢出并把页面滚动收敛到 `.page-viewport`。页面内容置于 `.page-flow`，不要为业务页额外建立固定 Tab Bar、Footer 或第二个全局滚动容器；移动视口仍需在真实设备或移动仿真环境补充验收。
+宿主 Shell 使用 `100dvh`：`.app-shell`、`.app-sidebar`、`.app-workspace` 共同锁定视口高度，Sidebar 自己使用 `overflow-y: auto`，主工作区隐藏外层溢出并把页面滚动收敛到 `.page-viewport`。页面内容置于 `.page-flow`，不要为业务页额外建立固定 Tab Bar、Footer 或第二个全局滚动容器；移动视口仍需在真实设备或移动仿真环境补充验收。
 
 页面根节点通过 `data-page-width` 选择内容宽度档，缺省为 `wide`：
 
@@ -123,7 +123,7 @@ IAM 用户密码可通过 `go run ./cmd/app iam reset-password --username <用�
 
 ## 骨架分区注入点（zone）与交互规范
 
-WebUI 以「骨架 + 注入点」承载业务模块的 UI 扩展（062）：骨架分区组件定义结构与视觉基调，模块通过类型化注入点向指定分区贡献内容，不修改骨架核心。分区注入点是源码/构建期静态插拔（Binding 声明 → 生成 `webuiZoneRegistry` → Manifest `zones` 投影 → 宿主懒加载），与 route 页面同轨。
+WebUI 以「骨架 + 注入点」承载业务模块的 UI 扩展：骨架分区组件定义结构与视觉基调，模块通过类型化注入点向指定分区贡献内容，不修改骨架核心。分区注入点是源码/构建期静态插拔（Binding 声明 → 生成 `webuiZoneRegistry` → Manifest `zones` 投影 → 宿主懒加载），与 route 页面同轨。
 
 ### 分区与声明
 
@@ -134,7 +134,7 @@ WebUI 以「骨架 + 注入点」承载业务模块的 UI 扩展（062）：骨�
 | `page-header` | 页面页头区（全局页头注入） | `PageHeaderItems` |
 | `footer-status` | 底部状态栏 | `FooterStatusItems` |
 
-> 085 起 `workspace-tabs` zone 已移除：它曾作为标签栏的万能操作注入点，但当前没有任何真实贡献方；宿主 Workspace Tabs 改由宿主 registry/outlet/标签栏单轨承载（REQ-085-012 单轨清理）。未来若出现真实的工作区全局动作用例，应按窄 zone 契约重新定义并单独进入 go/ts contract。
+> 宿主 Workspace Tabs 由宿主 registry、outlet 和标签栏负责。有具体工作区全局动作用例时，再定义窄的 zone 契约。
 
 zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Binding.Entries` 的懒加载组件）、`TitleMessageID`（强制 locale 覆盖）、`OperationID`（可选动作权限钩子）、`Order`；有图标的 zone 同时声明 `IconID`（必须属于受控图标目录）。`Binding.ActionPermissions` 声明页面内动作的权限钩子（OperationID 集合）。所有 ZoneID、entry 归属、图标、kind、order 与数量上限都由 `validateBindings` 校验，未知状态 fail closed。
 
@@ -157,15 +157,15 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 - `ActionTrigger`：统一触发原语，`operationId` 命中动作权限钩子（denied 默认隐藏，可配置为禁用），`onAction` 返回 Promise 时自动 pending，失败经 `onError` 走错误码 → message ID 链路（组件不内联业务文案）。
 - `BulkActionBar`：数据表批量操作条（选中 N 项 → 确认弹窗 → pending 提交），与 `DataTable` 选择列联动。
 - `FormSubmitActions`：表单提交/重置统一行为（pending、禁用原因、成功后由页面 owner 复位）。
-- 菜单层级缩进使用 `--menu-indent-base`/`--menu-indent-step` token；祖先激活链、collapsed 语义与 059 动效/reduced-motion 决策保持一致。
+- 菜单层级缩进使用 `--menu-indent-base`/`--menu-indent-step` token；祖先激活链、collapsed 语义遵守平台动效和 reduced-motion 设置。
 
 ### 图标目录
 
 `iconId` 受控于宿主目录（Go `internal/webui/icons.go` 校验 authority + 前端 `webui/src/icon-catalog.ts` Lucide 映射），两侧一致性由 Go 测试守护；模块 Navigation/zone 只能声明目录内图标，自定义图标 entry 属于后续独立研究。
 
-## 页面布局骨架与滚动/动效体验（067）
+## 页面布局骨架与滚动/动效体验
 
-067 为全部业务模块页面建立了 TailAdmin 式平台布局骨架，并新增滚动体验运行时与派生配置设置。模块页面使用 `@webui/sdk/ui` 的平台原语，样式 authority 仍为 `webui/src/styles.css`。
+业务模块页面共用平台布局、滚动运行时和体验配置。模块页面使用 `@webui/sdk/ui` 的平台原语，样式 authority 仍为 `webui/src/styles.css`。
 
 ### 布局骨架原语（`@webui/sdk/ui`）
 
@@ -181,10 +181,10 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 
 ### 滚动与动效运行时（`webui/src/scroll`、`webui/src/motion`）
 
-- **阻尼平滑滚动**：`SmoothScrollController`（`webui/src/scroll/smooth-scroll.ts`）是 `lenis` 的项目自有窄契约封装（唯一第三方依赖，R067-002 结论）：`wrapper=.page-viewport`、`content=.page-flow`、`syncTouch=false` 保留触控原生惯性；reduced-motion 或派生配置关闭时销毁回退原生滚动。`ScrollExperience`（`webui/src/scroll/ScrollExperience.tsx`）在 AppShell 挂载 panel 模式、BlankLayout 挂载 window 模式。
+- **阻尼平滑滚动**：`SmoothScrollController`（`webui/src/scroll/smooth-scroll.ts`）是 `lenis` 的项目自有窄契约封装：`wrapper=.page-viewport`、`content=.page-flow`、`syncTouch=false` 保留触控原生惯性；reduced-motion 或派生配置关闭时销毁回退原生滚动。`ScrollExperience`（`webui/src/scroll/ScrollExperience.tsx`）在 AppShell 挂载 panel 模式、BlankLayout 挂载 window 模式。
 - **页面滚动条插槽**：默认 `scrollbar-gutter: stable`（稳定插槽、预留右侧），避免 Windows 实体滚动条出现时挤压布局；派生配置 `scrollbar=overlay` 时切换 `scrollbar-gutter: auto`。
 - **边缘阻尼/橡皮筋**：`EdgeBand` 在滚动容器边界越界时对 `.page-flow` 施加瞬态 `--edge-band-offset` 位移并弹性回弹；纯函数 `computeEdgeBand` 有单测。
-- **磁吸吸附**：声明 `data-snap-x` 的横向滚动区（含模块内横向标签轨）启用 CSS `scroll-snap`。085 起宿主 Workspace Tabs 标签轨自行管理横向滚动与溢出菜单，不在此挂磁吸。
+- **磁吸吸附**：声明 `data-snap-x` 的横向滚动区（含模块内横向标签轨）启用 CSS `scroll-snap`。宿主 Workspace Tabs 标签轨自行管理横向滚动与溢出菜单，不在此挂磁吸。
 - **显式滚动场景劫持**：声明 `data-scroll-hijack="x|y"` 的区域把纵向（横向）滚轮输入转换为容器内横向（纵向）滚动；`DataTable.wrapperProps` 可透传该属性（如能力清单/审计表）。`MutationObserver` 跟随路由内容变化重复应用。
 - **弹入响应**：`Reveal`（`webui/src/motion/reveal.tsx`）用 IntersectionObserver + CSS transition 实现 spring 弹入，节奏档位 `calm/balanced/playful` 派生 `--reveal-duration/--reveal-ease/--reveal-offset`，`RevealList` 按 index 派生 `--reveal-delay` stagger；reduced-motion、`experience.reveal=false` 或缺省属性时元素直接可见。
 
@@ -192,13 +192,13 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 
 `theme.ts` 新增 `experience` 组：`smoothScroll`、`damping`（subtle/standard/relaxed）、`edgeDamping`、`magneticSnap`、`scrollHijack`、`reveal`、`revealRhythm`（calm/balanced/playful）、`scrollbar`（stable/overlay）；默认值为稳定插槽 + 平滑开 + standard + 边缘阻尼开 + 弹入开 + balanced。`applyTheme` 落到 `<html data-experience-*>`，旧 localStorage 主题自动迁移。ThemeDrawer 新增「体验」面板（host locale en-US/zh-CN）。`data-motion=reduce` 统一降级：销毁 Lenis、停用橡皮筋/劫持、Reveal 立即可见。
 
-## 全量采用 HeroUI 组件库（068）
+## 全量采用 HeroUI 组件库
 
-068 按用户指令把 WebUI 呈现层单轨替换为 HeroUI v3（+ Tailwind v4）：`@webui/sdk/ui` 导出契约与调用语义保持不变，内部改用 HeroUI 组件渲染；平台契约层（ActionTrigger 权限呈现、zone 注入、Reveal、滚动运行时、`experience` 派生配置、reduced-motion）不回归。059「不引入 Tailwind/组件库/动画库」由 068 取代（`docs/architecture/technology-selection.md` 已更新）。
+WebUI 通过 `@webui/sdk/ui` 向页面提供 HeroUI v3 和 Tailwind v4 组件。权限呈现、zone 注入、Reveal、滚动运行时、`experience` 派生配置和 reduced-motion 属于平台契约。
 
 ### 依赖与主题
 
-- 依赖：`@heroui/react@^3.2`、`@heroui/styles@^3.2`、`tailwindcss@^4`（`@tailwindcss/vite`）。090 已单轨移除 HeroUI v2 的 `@heroui/theme` 与 `@heroui/toast` 依赖（Toast 改走 v3 队列 API），不再出现 v2 包。
+- 依赖：`@heroui/react@^3.2`、`@heroui/styles@^3.2`、`tailwindcss@^4`（`@tailwindcss/vite`）。
 - 装配：`vite.config.ts` 挂 `tailwindcss()`；`webui/tailwind.config.js`（content 覆盖宿主 + 模块页面，`darkMode: "class"`，`heroui()` 插件）；`styles.css` 顶部 `@config` + `@import "tailwindcss"`；`main.tsx` 引入 `@heroui/styles/css`（HeroUI v3 的组件静态样式，`@heroui/react/styles.css` 只是占位转发）。
 - 主题：`theme.ts` 的 `applyTheme` 在写 `data-color-scheme` 时同步切换 `<html>` 的 `dark` class（HeroUI 主题层）；preset 仍以既有 CSS 变量驱动，HeroUI 语义色映射列后续优化。
 
@@ -212,7 +212,7 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 | StatusPill | Chip（success/warning/danger/default） |
 | CapabilityBanner / InlineAlert | Alert 复合 |
 | Skeleton / EmptyState | Skeleton / EmptyState |
-| Toast | `@heroui/react` 的 `toast` 队列（App 根挂 `Toast.Provider`；090 已单轨使用 v3 API，无 v2 `@heroui/toast` 包） |
+| Toast | `@heroui/react` 的 `toast` 队列（App 根挂 `Toast.Provider`） |
 | PageSection / StatCard / StatGrid / DataCard | Card 复合 + Tailwind（保留 `page-section/stat-card/data-card` 类钩子与 `data-reveal`） |
 | DataTable | Table（RAC 底座；选择列、loading、empty、`wrapperProps` 滚动劫持语义保留） |
 | Pagination | Pagination 复合（Root/Content/Item/Link/Previous/Next/Ellipsis） |
@@ -225,11 +225,11 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 
 ### 验证
 
-质量门禁（typecheck/lint/vitest/build/generate:check/e2e/go build）与 067 一致；e2e 新增 `068 heroui adoption`（`.button--primary/.card/.select__trigger` 标记、dark class 联动、截图证据）；bundle 基线已记录（index ~1.06 MB raw / ~310 KB gzip）。
+完整 WebUI 源码中的 E2E 验证组件可见性、暗色主题联动和页面截图。
 
-## 成熟后台控制台（090）
+## 成熟后台控制台
 
-090 把 WebUI 演进为正式后台控制台：统一布局、Design Token、业务语义组件与完整管理流程。当前已实施并同步到权威文档的能力：
+控制台共用布局、Design Token 和业务语义组件。
 
 - **页面骨架与模式组件**：`@webui/sdk/ui` 新增 `PageFrame`（六种变体 list/detail/form/settings/dashboard/workbench）、`ResourceIndex`（摘要 → 查询工具栏 → 数据表 → 批量操作条 → 分页）、`EntityDetail`（身份/状态头部 + 分区）、`StickyActionBar`（clean/dirty/pending/conflict 四态 + 窄屏固定）、`FilterBar`/`ActiveFilters`（筛选 URL 状态与逐项清除）；账户/角色/权限/会话/API Token/审计/岗位列表统一复用。
 - **一致查询语义**：IAM 列表资源排序经服务层白名单校验，非法排序返回稳定 `invalid_request`；过大分页稳定拒绝；审计使用服务端 `(occurredAt,eventId)` keyset 游标分页（`cursor`/`nextCursor`/`hasMore`）。
@@ -238,9 +238,9 @@ zone 贡献的公共字段：`ID`（全局唯一）、`EntryID`（复用 `Bindin
 - **OpenAPI 工作台紧凑化**：wide 可调资源栏 + 编辑/响应分栏；compact（<768px）切换「资源/请求/响应」三段式单面板导航（`useCompactWorkspace` 容器级断点）。
 - **单轨清理**：HeroUI v2（`@heroui/theme`/`@heroui/toast`）已移除；`org-tree-inspector` 旧双栏与死 Footer CSS 已删除。
 
-## 组件来源层级与禁止页面级重复造轮子（091）
+## 组件来源层级与禁止页面级重复造轮子
 
-091 将基础交互组件的来源收敛为单一层级，并确立「禁止页面级重复造轮子」原则：
+基础交互组件统一由平台提供：
 
 ```
 HeroUI v3 / React Aria（成熟 Primitive）
@@ -257,7 +257,7 @@ HeroUI v3 / React Aria（成熟 Primitive）
 - **业务页面只表达数据/状态/操作**，不得自行实现 Dropdown 展开、Popover 定位、Dialog 焦点、Toast 时序、Checkbox 绘制等通用交互。
 - **保留自研**：仅限业务语义复合组件（`PermissionMatrix`、`StatusBadge` 语义封装、`RuntimeHealthPanel`、`TreeView` 等）。
 
-## 页面模板与布局规范（069）
+## 页面模板与布局规范
 
 所有业务页面的骨架按统一模板组装（HeroUI 控件 + Tailwind 布局；`page-section/stat-card/data-card` 等 class 仅作语义钩子）：
 
@@ -274,48 +274,48 @@ PageHeader（eyebrow/title/description/actions；标题用 HeroUI Typography.Hea
 - 布局 token（`--radius-*/--shadow-*`）引用 `--heroui-*` 变量；preset 语义色同步驱动 `--heroui-primary*` 与 `--primary`；暗色走 `<html>.dark`。
 - 遮罩/菜单等 RAC overlay 组件 SSR 输出为空：单测统一走 `webui/src/test-utils.tsx` 的 `renderClient`（jsdom + createRoot + act），e2e 以 role/aria 断言为最终门禁。
 
-## 菜单层级双向归属（070）
+## 菜单层级双向归属
 
 - **跨 owner 父引用**：`Navigation.ParentID` 可引用任意已声明 navigation（同模块或其他模块），不再要求同 owner；无环/顺序/图标/落地页可加载门禁复用；`settings.center` 收纳 `iam.security` 为第一实例（业务页面 → 设置组下级）。
 - **宿主导航声明 HostNavigation**：composition 可为宿主声明导航项（owner=host，落地页可为任意已实现 route），宿主分组/平台页可被业务模块页面引用为父级；`host.center`（Management center）收纳 `settings.center` 构成「宿主框架组织业务」的完整双向链。
 - 路由与页面归属不变（落地页 RouteID 必须属于声明者）；菜单树仍由 manifest 投影 + 宿主递归渲染（零改动）。
 - 设置中心（模块 settings）：Profile/Account/Appearance/Notifications 四页 + `settings.center` 菜单；Appearance/Notifications 为前端偏好（localStorage），Account/Profile 复用 IAM 能力（跨模块 HTTP 先例）；通知偏好明确无后端服务。
 
-## 菜单层级多形态：全局菜单树与页内侧边栏（071）
+## 菜单层级多形态：全局菜单树与页内侧边栏
 
 - 菜单分类层级支持两类形态并存：
-  - **全局菜单树**：主导航层级由 manifest `menu`（模块 Navigation + 宿主导航 HostNavigation）驱动，侧栏递归渲染；适合分区各自需要全局可达/移动端折叠的场景（如 070 设置中心四子页入树）。
+  - **全局菜单树**：主导航层级由 manifest `menu`（模块 Navigation + 宿主导航 HostNavigation）驱动，侧栏递归渲染；适合分区各自需要全局可达/移动端折叠的场景。
   - **页内侧边栏**：由 SDK `SectionNav` 原语提供（`@webui/sdk/ui`）：多分区页面在内容区左侧（≤720px 转横向分区条）提供垂直分区导航，`aria-current="page"` 高亮、键盘上下/Home/End、href 深链；适合「分区属于同一入口、用户在同一工作流内切换」的场景（如设置中心四分区）。
 - 两形态可组合：`settings` 模块既保留全局菜单树（host.center→settings.center→四子页），又在每个分区页面内提供 `SectionNav`（`SettingsNavLayout`），展示两类层级的并存示范。
 - 新增多分区业务页面时优先考虑页内形态复用 `SectionNav`（账号中心/运营中心等）。
 
-## 设置中心 8 分区与 SPA 导航（072）
+## 设置中心 8 分区与 SPA 导航
 
 - 设置模块细化为 8 分区：profile（主页资料：昵称/介绍/出生日期）、account（用户名与软注销）、security（密码/认证）、appearance、notifications、language、about、acknowledgement；页内 SectionNav 全列，全局菜单 `settings.center` 子项五主分区。
-- SPA 导航：模块页面经 `@webui/sdk/runtime` 的 `HostRuntime.navigate(path)`（宿主注入 react-router）做页内分区切换，**不再整页刷新**；`SettingsNavLayout` 以 SectionNav onSelect 驱动（071 的 href 默认导航路径已单轨移除）。
+- SPA 导航：模块页面经 `@webui/sdk/runtime` 的 `HostRuntime.navigate(path)`（宿主注入 react-router）做页内分区切换，**不再整页刷新**；`SettingsNavLayout` 以 SectionNav onSelect 驱动。
 - IAM 自服务资料/软注销：`PATCH /api/v1/iam/self/profile`（乐观锁，不撤销会话）、`POST /api/v1/iam/self/archive` 与 `/confirm`（两步确认，TTL 进程内存储；复用归档语义：登录阻塞、会话吊销、不物理删除）；account 页注销流程两步确认。
-- 语言偏好：`language` 分区写宿主语言键（`community-go-webui-language`）并重载；about/acknowledgement 为 i18n 静态双语页。
+- 语言偏好：`language` 分区写宿主语言键（`neo-c-webui-language`）并重载；about/acknowledgement 为 i18n 静态双语页。
 
-## 全局菜单两级与分组布局（073）
+## 全局菜单两级与分组布局
 
 - **全局菜单两级**：当前应用顶级为「设置」（settings.center，落地 /settings/profile）→ 五主分区子项；不再存在「管理中心」宿主分组层（HostNavigation 契约能力保留在 `internal/webui`，composition 不再装配，供未来宿主分组使用）。
 - **分组布局（固定页内导航）**：`Binding.Route.GroupLayoutID` 引用本模块布局 entry（validate 校验归属）；宿主 App 对同组路由用 `ModuleGroupLayout` 承载（懒加载布局、`<Outlet/>` 作为 children 注入，布局组件无 react-router 依赖）；设置中心八个 /settings/* 路由共享 `SettingsLayout`（固定 SectionNav + 内容区），切换分区时页内导航不卸载重挂（e2e 以 dataset 标记断言）。
-- 承接 071 的页内导航语义由布局单实例承担（原各页面内嵌 SettingsNavLayout 已退役）。
+- 页内导航由同一布局实例负责。
 
-## 多分区页面通用范式与菜单一致性（074）
+## 多分区页面通用范式与菜单一致性
 
 - **通用范式（不专属任一业务）**：多分区页面 = 全局菜单一组（manifest 驱动）+ 页内分组布局（`Route.GroupLayoutID` + SDK `SectionNav`）；全局子项与页内分区**同名同序**（同一语义，不得错位）。settings（8 分区）是该范式的一个实例；任何业务模块都可复用。
 - **页面职责边界**：WebUI 功能模块**自己实现页面**；需要他模块（如 iam）能力时**调用其接口**实现（settings 调 `self/profile`、`self/archive`、`self/password`），不把他人页面挂进自己的菜单/页内导航。
 - 全局「设置」两项级是否展开由菜单声明决定；跨 owner `ParentID` 与 `HostNavigation` 仍是平台能力（供未来宿主分组），当前应用不再把 iam 页面挂入设置组。
 
-## OpenAPI：API 文档与在线调试（075/009）
+## OpenAPI：API 文档与在线调试
 
 - **模块形态**：`openapi` 是 WebUI-only 模块（无 module.go 业务层）：单路由 `/openapi` 工作台 + `openapi.docs` 顶级菜单项（访问门槛绑定 `iam.session.read`，未登录跳 /login、菜单隐藏，mock 恒 allowed）。
-- **工作台式骨架（R075-009，对齐 Apifox 核心骨架、系统组件呈现）**：项目组件基座是 HeroUI v3（RAC）非 Element Plus/AntD；左资源树 `ApiTree`（Disclosure 递归接口树：分组/叶子 + MethodBadge + 搜索 Field + 可折叠）；顶部多标签 `WorkspaceTabs`（**模块内部接口标签**，HeroUI Tabs 受控 selectedKey + 关闭按钮 + 横滑 + 激活高亮，走模块自己的 `openapi.module.css`，与 085 宿主 Workspace Tabs 是不同层级）；主工作台上下分割 `RequestPane`（URL 拼接行 + 发送 + Params/Body/Headers/Cookies/Auth 动态表单行）+ `Resizer`（模块内窄可拖动分割线：pointer events + flex-basis + 键盘）+ `ResponsePane`（状态/耗时/大小/高亮 JSON/响应头）。
+- **工作台式骨架**：项目组件基座是 HeroUI v3（RAC）非 Element Plus/AntD；左资源树 `ApiTree`（Disclosure 递归接口树：分组/叶子 + MethodBadge + 搜索 Field + 可折叠）；顶部多标签 `WorkspaceTabs`（**模块内部接口标签**，HeroUI Tabs 受控 selectedKey + 关闭按钮 + 横滑 + 激活高亮，走模块自己的 `openapi.module.css`，与宿主 Workspace Tabs 是不同层级）；主工作台上下分割 `RequestPane`（URL 拼接行 + 发送 + Params/Body/Headers/Cookies/Auth 动态表单行）+ `Resizer`（模块内窄可拖动分割线：pointer events + flex-basis + 键盘）+ `ResponsePane`（状态/耗时/大小/高亮 JSON/响应头）。
 - **在线调试（Try it out）**：`openapi-data.ts` 纯函数解析/请求构建/树构建（`buildApiTree`/`filterApiTree`，点分 tag 无限层级）；执行同源 fetch（bearer 内存 token、webuiSession Cookie + CSRF、form-data 文件上传、mock 禁用）；`run-store.ts` 状态机 + `highlight.ts`（highlight.js 仅 json）高亮 JSON body。深链 `?op=<id>&mode=<docs|debug>`；Cmd/Ctrl+K 平台 Modal 快速跳转（CommandPalette）。
-- **契约数据源（单权威）**：`webui generate` 从 `api/openapi.yaml` 渲染 `webui/src/generated/openapi-spec.ts`；`webui.specOutput` 路径、`--check` 严格比对（R075-002）；mock 浏览零请求、`mock.ts` 空表。
+- **契约数据源（单权威）**：`webui generate` 从 `api/openapi.yaml` 渲染 `webui/src/generated/openapi-spec.ts`；`webui.specOutput` 路径、`--check` 严格比对；mock 浏览零请求、`mock.ts` 空表。
 
-## 平台语义组件与 Query 契约（082）
+## 平台语义组件与 Query 契约
 
 - **语义组件**（`@webui/sdk/ui` 导出，模块风格走平台类，业务 selector 不变）：`DataTable` 增强通过可选 `enhancements`（列显隐 `columnVisibility`、行密度 `density`、`stickyHeader`、`renderRowMenu` 行操作，空数组不渲染菜单列；批量操作仅真实后端语义）；`FilterBar`/`SearchInput` 承担统一列表工具栏（Search → filters → clear → result count，Empty vs No Results 区分）；`FormField`/`Field` 支持 `description`/`width`(sm/md/lg/auto)/`optional`；`StatusBadge` 语义状态集（active/inactive/enabled/disabled/pending/healthy/degraded/failed/expired/revoked）；`CodeText`/`CodeViewer` 只读技术标识符与 JSON 展示；`DangerZone` 危险操作流程（后果说明+确认）；`ErrorState` 分级（section/inline/action/permission/connectivity）；`TreeView`/`InspectorPanel`（树 + 详情，不提供后端不支持的 Move/Archive DnD）；`DetailDrawer` 规格化 Master–Detail（480/560/640/720 宽度档）。
 - **Query 契约**（`@webui/sdk/query`）：`useWebUIQuery`/`useWebUIMutation` 统一查询/写操作（缓存/失效/取消/`ProblemError` 错误链）；`useListQueryParams` 将列表过滤/分页/排序同步 URL query（refresh/back/share 稳定）。模块页面禁止每组件自写 fetch；写操作 CSRF/Origin 沿用既有 mutation 契约。
@@ -329,9 +329,9 @@ WebUI i18n 是所有接入模块必须遵守的规范契约。模块只要贡献
 
 宿主启动阶段只装载 `webui.host` locale。运行时 manifest 先校验 `catalogRevision` 与 generated registry，再把 `navigationRevision` 纳入 route query 失效边界；两者不能互相替代。菜单由静态 Catalog、数据库 NavigationPolicy snapshot、access 和 availability 共同投影，策略只能改变已注册 NavigationID 的 enabled、parent 与 order，Route/Entry/组件路径/ViewOperationID/owner 始终来自代码。每次 Manifest 请求都读取并校验一个当前策略快照；首版不使用 cache、watcher 或后台 goroutine。策略页面保存后只能通过宿主 SDK 的 `refreshManifest` 刷新，不能直接修改宿主菜单状态。随后按 eligible route/navigation 懒加载模块 namespace；`availability` 缺失、未知或不支持 degraded capability 时按 unavailable 处理。
 
-### 菜单层级分类（063）
+### 菜单层级分类
 
-webui 契约 `Navigation.ParentID` 原生支持多级菜单，宿主 `SidebarMenu` 按 `manifest.menu.parentId` 递归渲染。当前应用对业务模块已做层级分类（063）：`iam.access`（身份与权限，落地页 `iam.accounts`）为 IAM 顶级组父节点，`iam.security/accounts/roles/permissions` 为其子项；`organization.directory`（组织管理，落地页 `organization.departments`）为 Organization 顶级组父节点，`organization.departments/positions/assignments` 为其子项；`ops.dashboard` 保持两级（工作台 → 能力清单）；`navigation.menus` 保持平铺。规则：
+webui 契约 `Navigation.ParentID` 原生支持多级菜单，宿主 `SidebarMenu` 按 `manifest.menu.parentId` 递归渲染。当前应用对业务模块已做层级分类：`iam.access`（身份与权限，落地页 `iam.accounts`）为 IAM 顶级组父节点，`iam.security/accounts/roles/permissions` 为其子项；`organization.directory`（组织管理，落地页 `organization.departments`）为 Organization 顶级组父节点，`organization.departments/positions/assignments` 为其子项；`ops.dashboard` 保持两级（工作台 → 能力清单）；`navigation.menus` 保持平铺。规则：
 
 - 分类父节点必须引用同模块已实现路由作为落地页（不新建页面），并满足 `validateBindings` 的同模块 ParentID、无环、图标目录与 Order 约束；父节点顺序必须在子项之前。
 - 父节点落地页不可加载（access 拒绝或 availability 不可用）时，Manifest 会连带隐藏整棵子树（既有门禁语义）。新增分类父节点时应选择同组内普遍可访问的已实现路由作为落地页。
@@ -358,6 +358,6 @@ const setupErrorMessageIDs: Record<string, string> = {
 5. `pnpm generate:check`、`pnpm typecheck`、`pnpm test`、`pnpm lint` 和 `pnpm lint:modules` 均通过；其中 `pnpm lint` 已包含 i18n 与 architecture，但不包含 `lint:modules`、typecheck、test、build、E2E 或 generate check；
 6. `pnpm e2e -- --workers=1` 覆盖真实状态门禁。至少检查 setup/login/logout/session、denied/unavailable/degraded 与 management 请求数量；Auth/Ops 桌面、移动和主题截图在 Playwright `test-results/` 中人工复核。未启动浏览器测试或未查看截图时必须明确标为未验证。
 
-## 全站交互组件单轨治理（092）
+## 全站交互组件单轨治理
 
-092 supersedes the 091 component-source boundary for implementation details. The current path is `HeroUI v3 / React Aria → @webui/sdk/ui → business composite → page`: pages and Shell do not import HeroUI/RAC directly, and generic interaction tags or hand-written `combobox/listbox/menu/radio/tab/tree` roles are forbidden outside the centralized UI layer. `SearchControl`, `NumberField`, `DateField`, `DateTimeField`, `FilePicker`, `Check`, `RadioGroup`, `SegmentedControl`, `Tabs`, `Disclosure`, `CommandList` and `ActionMenu` are the shared contracts; `FilterBarField` uses the `text | date | datetime | select | switch` discriminated union. `lint-architecture` and `interaction-rules.test.mjs` provide the negative/positive source fixtures.
+The component dependency path is `HeroUI v3 / React Aria → @webui/sdk/ui → business composite → page`: pages and Shell do not import HeroUI/RAC directly, and generic interaction tags or hand-written `combobox/listbox/menu/radio/tab/tree` roles are forbidden outside the centralized UI layer. `SearchControl`, `NumberField`, `DateField`, `DateTimeField`, `FilePicker`, `Check`, `RadioGroup`, `SegmentedControl`, `Tabs`, `Disclosure`, `CommandList` and `ActionMenu` are the shared contracts; `FilterBarField` uses the `text | date | datetime | select | switch` discriminated union. `lint-architecture` and `interaction-rules.test.mjs` provide the negative/positive source fixtures.

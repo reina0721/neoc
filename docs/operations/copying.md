@@ -7,22 +7,25 @@
 只从已验证的 release tag/commit 导出 tracked files，不复制工作目录、`.git`、本地配置、`.data`、凭据、缓存或构建产物：
 
 ```bash
-git archive --format=tar --output=go-scaffold-template.tar <release-tag>
+git archive --format=tar --output=neo-c.tar <source-ref>
 mkdir <target-directory>
-tar -xf go-scaffold-template.tar -C <target-directory>
+tar -xf neo-c.tar -C <target-directory>
 ```
 
-`.scaffold/identity.yaml` 是迁移清单，不是长期 generator authority。复制者必须逐项确定并审阅：目标 module path、应用名/描述、binary、环境变量前缀、配置文件名、OCI source、CI repository guard 和来源记录。
+## 配置派生产品身份
 
-## 迁移规则
+在源码副本中编辑 `.scaffold/identity.yaml`，设置目标仓库、显示名、环境变量前缀和配置文件名。生成器根据仓库推导 Go module，根据显示名推导可执行文件名。随后在副本根目录运行：
 
-1. 先记录 source repository、tag、完整 commit、复制日期和 archive checksum 到 `docs/scaffold-baseline.md`。
-2. 按 manifest 的 owner 范围做受控替换；不要对历史证据或第三方文本执行盲目全局替换。
-3. 迁移 `go.mod` 与全部当前 Go import，并同步 architecture/boundary tests 中的 module identity。
-4. 同步 `cmd/app`、Dockerfile、GoReleaser、CI、README、`.gitignore` 与配置示例的运行身份。
-5. 选择保留 Todo 或完整移除 Todo。新业务模块必须位于 `internal/console/modules/<name>`；`internal/console` 只提取最小 capability 并装配模块。
-6. 初始化新的 Git 仓库且不继承 source remote；提交 identity migration 后，为目标项目配置自己的 remote，再制作需要绑定 source commit 的本地 RC。GoReleaser 不得依赖源仓库 remote，也不得靠硬编码 source owner/name 推断目标身份。
-7. 禁止 `replace`、`go.work` 或相对路径连接 source checkout；运行 manifest 中的全部验证，并扫描 source module、应用名、环境前缀和配置名残留。
+```bash
+go run ./internal/tools/identity-gen --write
+go generate ./internal/transport/http/api
+go run ./internal/tools/identity-gen --check
+go mod tidy -diff
+go test ./...
+go build ./...
+```
+
+生成器同步 Go module 和项目内导入，以及运行时和交付文件中的身份字段。审阅生成差异及文档示例后，为派生项目配置自己的 Git remote。随派生源码保留 `LICENSE` 与 `NOTICE`。独立副本的构建依赖应由自己的 module 解析。
 
 ### 在源码副本中摘除 Todo
 

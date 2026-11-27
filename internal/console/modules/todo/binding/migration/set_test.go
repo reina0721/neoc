@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	todomigration "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/migration"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	todomigration "github.com/reina0721/neoc/internal/console/modules/todo/binding/migration"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 func TestSQLiteTodoMigrationRequiresOwnerSubject(t *testing.T) {

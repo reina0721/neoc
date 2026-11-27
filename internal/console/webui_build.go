@@ -7,8 +7,8 @@ import (
 	"io"
 	"io/fs"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/webuihost"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/webuihost"
 )
 
 // RunWebUIBuild 按应用配置（配置缺失时使用默认值）执行托管前构建脚本。

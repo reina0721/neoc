@@ -2,7 +2,7 @@
 
 质量、生成和交付脚本使用 `.scaffold/layout.json` 的路径声明；运行时监听地址仍属于应用配置，不由项目布局清单承载。
 
-本目录是当前构建、迁移、发布、复制、安全、调度、消息、排障和运行维护的使用入口，承接 [项目手册](../README.md) 的验证与运维部分。`docs/changes/**` 保存施工证据，不替代这里的现行操作说明。
+本目录汇集构建、迁移、发布、复制、安全、调度、消息、排障和运行维护说明。其它使用入口见[项目手册](../README.md)。
 
 ## 运行路径
 
@@ -23,7 +23,3 @@
 - execution、schedule、messaging 的业务接入语义分别回到 [execution 能力](../development/execution-capability.md)、[定时调度能力](../development/scheduled-task-capability.md) 和 [消息系统适配能力](../development/messaging-capability.md)。
 
 所有命令都从仓库根目录运行。Linux、容器、PostgreSQL/MySQL 和 keyless release 的最终证据来自 CI；没有对应日志时不得用 cross-build 或未运行的 workflow 代替。
-
-## 权威边界
-
-本目录只描述当前可操作的运维方式。历史任务中的未验证门禁、目标设计和发布计划保留在 [任务级变更记录](../changes/README.md)，不能作为当前运维步骤直接执行。

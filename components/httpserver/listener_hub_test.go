@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func TestListenerHubSwitchesSameAddressWithoutRebind(t *testing.T) {

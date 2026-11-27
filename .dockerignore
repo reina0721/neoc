@@ -17,6 +17,8 @@ profile.*
 *.out
 *.test
 *.exe
+# identity:begin docker-config-filename
 config.yaml
 config.yml
 config.json
+# identity:end docker-config-filename

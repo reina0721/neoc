@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkghttpx "github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkghttpx "github.com/reina0721/neoc/pkg/httpx"
 )
 
 const (

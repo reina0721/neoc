@@ -1,4 +1,6 @@
-# go-scaffold-template 全量配置示例。
+# identity:begin config-title
+# Neo-C 全量配置示例。
+# identity:end config-title
 #
 # 本文件是带注释的字段参考，不是第二套启动权威。
 # 首次本地启动推荐：
@@ -6,11 +8,13 @@
 #   go run ./cmd/app db migrate up
 #   go run ./cmd/app
 #
-# 如果手工复制本文件为 config.yaml，仍需先执行 db migrate up 再启动 Service。
 # 详细关系见 docs/configuration/README.md 与 docs/getting-started/local-development.md。
+# identity:begin config-runtime-defaults
+# 如果手工复制本文件为 config.yaml，仍需先执行 db migrate up 再启动 Service。
 #
 # 环境变量使用 APP_ 前缀，并以双下划线分隔嵌套字段。
 # 例如 APP_DATABASE__DRIVER、APP_DATABASE__DSN、APP_LOGGER__LEVEL。
+# identity:end config-runtime-defaults
 
 logger:
   # 运行环境：development（开发）或 production（生产）。
@@ -56,11 +60,11 @@ database:
   # SQLite 默认路径可直接用于本地启动；目录和文件权限、foreign keys、busy timeout 与 WAL 由包内治理。
   dsn: .data/app.db
 
-  # PostgreSQL/MySQL 的 DSN 不应写入配置文件，改用环境变量，例如：
+  # PostgreSQL/MySQL 的 DSN 通过环境变量注入，变量名由文件顶部的前缀和 DATABASE__DSN 拼接。
   # PostgreSQL:
-  #   $env:APP_DATABASE__DSN = 'postgres://<user>:<password>@localhost:5432/<database>?sslmode=disable'
+  #   postgres://<user>:<password>@localhost:5432/<database>?sslmode=disable
   # MySQL:
-  #   $env:APP_DATABASE__DSN = '<user>:<password>@tcp(localhost:3306)/<database>?parseTime=true'
+  #   <user>:<password>@tcp(localhost:3306)/<database>?parseTime=true
 
   pool:
     # 最大打开连接数；0 使用 database 包默认值，负数非法。
@@ -90,7 +94,7 @@ cache:
   redis:
     address: 127.0.0.1:6379
     username: ""
-    # 密码不要写入配置文件，使用 APP_CACHE__REDIS__PASSWORD。
+    # 通过环境变量注入密码，变量名后缀为 CACHE__REDIS__PASSWORD。
     password: ""
     database: 0
     dialTimeout: 5s
@@ -125,8 +129,8 @@ storage:
     endpoint: ""
     region: us-east-1
     bucket: ""
-    # 凭据不要写入配置文件，使用 APP_STORAGE__S3__ACCESSKEYID 和
-    # APP_STORAGE__S3__SECRETACCESSKEY。
+    # 通过环境变量注入凭据，变量名后缀为 STORAGE__S3__ACCESSKEYID 和
+    # STORAGE__S3__SECRETACCESSKEY。
     accessKeyId: ""
     secretAccessKey: ""
     usePathStyle: false
@@ -137,7 +141,7 @@ storage:
     endpoint: ""
     region: us-east-1
     bucket: ""
-    # 使用 APP_STORAGE__MINIO__ACCESSKEYID 和 APP_STORAGE__MINIO__SECRETACCESSKEY。
+    # 通过环境变量注入凭据，变量名后缀为 STORAGE__MINIO__ACCESSKEYID 和 STORAGE__MINIO__SECRETACCESSKEY。
     accessKeyId: ""
     secretAccessKey: ""
     usePathStyle: true
@@ -177,7 +181,9 @@ scheduler:
   occurrenceRetention: 24h0m0s
   coordination:
     # namespace + application identity + Task ID 组成 Redis 协调键；日志不输出原始 token。
-    namespace: go-scaffold-template:scheduler
+    # identity:begin config-scheduler-namespace
+    namespace: neo-c:scheduler
+    # identity:end config-scheduler-namespace
     leaseTTL: 30s
     # renewInterval 必须至少留下两个续租安全窗口，即 renewInterval * 3 <= leaseTTL。
     renewInterval: 10s
@@ -221,7 +227,7 @@ auth:
     leeway: 30s
     maxResponseBodyBytes: 1048576
 
-# 本地身份、凭据与会话由 IAM 独立拥有；setupToken 应通过 APP_IAM__LOCAL__SETUPTOKEN 注入。
+# IAM 拥有本地身份、凭据与会话。通过环境变量注入 setupToken，变量名后缀为 IAM__LOCAL__SETUPTOKEN。
 iam:
   local:
     setupToken: ""
@@ -307,7 +313,9 @@ management:
   metricsAccess: public
 
 observability:
-  serviceName: go-scaffold-template
+  # identity:begin config-observability-service
+  serviceName: "neo-c"
+  # identity:end config-observability-service
   tracing:
     enabled: false
     endpoint: ""

@@ -4,13 +4,13 @@ package organization
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	organizationhandler "github.com/rin721/go-scaffold-template/internal/console/modules/organization/handler"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/modules"
+	organizationhandler "github.com/reina0721/neoc/internal/console/modules/organization/handler"
+	"github.com/reina0721/neoc/internal/console/modules/organization/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/organization/repo"
+	"github.com/reina0721/neoc/internal/console/modules/organization/service"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 const moduleID module.ID = "organization"

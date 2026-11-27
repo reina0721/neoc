@@ -21,7 +21,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
+	pkgdatabase "github.com/reina0721/neoc/pkg/database"
 )
 
 const defaultMigrationTable = "schema_migrations"

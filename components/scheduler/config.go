@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 const (

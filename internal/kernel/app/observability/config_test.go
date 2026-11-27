@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 func TestDefaultConfigDisablesTracing(t *testing.T) {
@@ -16,7 +16,7 @@ func TestDefaultConfigDisablesTracing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode() error = %v", err)
 	}
-	if resolved.ServiceName != "go-scaffold-template" || resolved.Tracing.Enabled {
+	if resolved.ServiceName != defaultServiceName || resolved.Tracing.Enabled {
 		t.Fatalf("defaults = %#v", resolved)
 	}
 }

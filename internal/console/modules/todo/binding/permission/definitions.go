@@ -2,8 +2,8 @@
 package permission
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 )
 
 const (

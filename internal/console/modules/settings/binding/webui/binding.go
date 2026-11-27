@@ -2,8 +2,8 @@
 package webui
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	"github.com/reina0721/neoc/internal/console/modules"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 func Binding() webuicontract.Binding {

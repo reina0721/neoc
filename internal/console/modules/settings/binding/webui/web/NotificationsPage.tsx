@@ -1,19 +1,17 @@
 import { useEffect, useState } from "react";
 import { PageHeader, PageSection, Switch } from "@webui/sdk/ui";
 import { useWebUITranslation } from "@webui/sdk/i18n";
+import { projectNotificationStorageKey } from "./identity.gen";
 import styles from "./settings.module.css";
 
-// NotificationsPage exposes notification preferences. There is no backend
-// notification service yet, so preferences are persisted only in localStorage
-// and the page states that boundary explicitly (recorded as a future direction).
+// 通知偏好由当前设备保存。
 type Prefs = { emailDigest: boolean; inApp: boolean; showSummaries: boolean; dailySummary: boolean };
 
-const storageKey = "community-go-webui-notification-prefs";
 const defaults: Prefs = { emailDigest: true, inApp: true, showSummaries: true, dailySummary: false };
 
 function readPrefs(): Prefs {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    const value: unknown = JSON.parse(localStorage.getItem(projectNotificationStorageKey) ?? "null");
     return value && typeof value === "object" ? { ...defaults, ...(value as Partial<Prefs>) } : defaults;
   } catch {
     return defaults;
@@ -27,7 +25,7 @@ export default function NotificationsPage() {
   const update = (patch: Partial<Prefs>) => {
     setPrefs((current) => {
       const next = { ...current, ...patch };
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      localStorage.setItem(projectNotificationStorageKey, JSON.stringify(next));
       return next;
     });
   };

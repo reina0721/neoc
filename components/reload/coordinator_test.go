@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 type testGenerationFactory struct {

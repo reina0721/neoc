@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/model"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/service"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 type Handler struct{ service *service.Service }

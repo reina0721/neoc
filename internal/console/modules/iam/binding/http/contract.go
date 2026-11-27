@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/http/contract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/iam/binding/http/contract"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 type Handler struct {

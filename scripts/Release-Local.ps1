@@ -25,7 +25,8 @@ try {
     goreleaser release --snapshot --clean '--skip=sign,publish,announce'
     if ($LASTEXITCODE -ne 0) { throw 'GoReleaser snapshot failed' }
 
-    $temporaryKeyDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("go-scaffold-cosign-" + [guid]::NewGuid())
+    $temporaryKeyPrefix = 'release-cosign-'
+    $temporaryKeyDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ($temporaryKeyPrefix + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $temporaryKeyDirectory | Out-Null
     try {
         $random = [byte[]]::new(32)
@@ -43,7 +44,7 @@ try {
         if (Test-Path -LiteralPath $temporaryKeyDirectory) {
             $resolvedKeyDirectory = (Resolve-Path -LiteralPath $temporaryKeyDirectory -ErrorAction Stop).Path
             $resolvedTempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\')
-            $expectedPrefix = $resolvedTempRoot + '\go-scaffold-cosign-'
+            $expectedPrefix = Join-Path $resolvedTempRoot $temporaryKeyPrefix
             if (-not $resolvedKeyDirectory.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
                 throw "Refusing to remove unexpected temporary directory: $resolvedKeyDirectory"
             }

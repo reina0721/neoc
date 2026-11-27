@@ -13,8 +13,8 @@ import (
 	"reflect"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 const acceptLanguageHeader = "Accept-Language"

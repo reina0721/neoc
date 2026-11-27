@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 func TestGenerateWebUIRegistryIncludesMockArtifacts(t *testing.T) {

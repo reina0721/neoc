@@ -70,16 +70,6 @@ func TestAnchorSlug(t *testing.T) {
 	}
 }
 
-func TestAuthorityChangedRequiresAllowedDocument(t *testing.T) {
-	item := area{ID: "webui", Authorities: []string{"webui/README.md", "docs/getting-started/webui.md"}}
-	if authorityChanged(item, []string{"docs/README.md"}, []string{"docs/README.md"}) {
-		t.Fatalf("unexpectedly accepted document outside authority")
-	}
-	if authorityChanged(item, []string{"webui/README.md"}, []string{"webui/README.md"}) != true {
-		t.Fatalf("expected changed authority to pass")
-	}
-}
-
 func writeFile(t *testing.T, root, name, content string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(name))

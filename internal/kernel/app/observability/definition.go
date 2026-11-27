@@ -4,8 +4,8 @@ package observability
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 const (

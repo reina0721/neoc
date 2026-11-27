@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/internal/console/modules/migration"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/database"
 )
 
 func TestProductMigrationRejectsRetiredBaselines(t *testing.T) {

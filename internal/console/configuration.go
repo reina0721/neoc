@@ -1,10 +1,10 @@
 package console
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	composed "github.com/rin721/go-scaffold-template/internal/kernel/composition"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/webuihost"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	composed "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/webuihost"
 )
 
 // configurationBindings 返回统一正式配置中由应用模块拥有的 section。

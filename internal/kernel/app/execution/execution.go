@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	pkgexecution "github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/logging"
+	pkgexecution "github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/health"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 const (

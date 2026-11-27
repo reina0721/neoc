@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/pkg/database"
+	"github.com/reina0721/neoc/pkg/fault"
 	"gorm.io/gorm"
 )
 

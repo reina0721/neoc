@@ -3,8 +3,8 @@
 package wiring
 
 import (
-	todo_i18n "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/i18n"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
+	todo_i18n "github.com/reina0721/neoc/internal/console/modules/todo/binding/i18n"
+	"github.com/reina0721/neoc/pkg/i18n"
 )
 
 // I18nSources 返回所选模块的内置翻译资源。

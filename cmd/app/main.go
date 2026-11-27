@@ -10,14 +10,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/rin721/go-scaffold-template/internal/console"
+	"github.com/reina0721/neoc/internal/console"
 )
 
-const (
-	applicationName        = "go-scaffold-template"
-	applicationDescription = "基于 Go 工程底座的 Console 后端与 CLI"
-	environmentPrefix      = "APP_"
-)
+const applicationDescription = "基于 Go 工程底座的 Console 后端与 CLI"
 
 var (
 	buildVersion = "dev"

@@ -17,7 +17,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/rin721/go-scaffold-template/pkg/secrets"
+	"github.com/reina0721/neoc/pkg/secrets"
 )
 
 // Source 表示一个配置来源。

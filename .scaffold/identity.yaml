@@ -1,45 +1,5 @@
 schema_version: 1
-# 以下迁移清单适用于独立派生 Console 产品的团队。
-ownership: console-source-fork
-source:
-  repository: github.com/rin721/go-scaffold-template
-  module: github.com/rin721/go-scaffold-template
-  application_name: go-scaffold-template
-  application_description: 基于 Go 工程底座的 Console 后端与 CLI
-  binary_name: go-scaffold-template
-  environment_prefix: APP_
-  config_filename: config.yaml
-required_identity_changes:
-  - id: module
-    owners:
-      - go.mod
-      - cmd/**/*.go
-      - components/**/*.go
-      - internal/**/*.go
-      - pkg/**/*.go
-  - id: application
-    owners:
-      - cmd/app/main.go
-      - Dockerfile
-      - .goreleaser.yaml
-      - .github/workflows/*.yml
-  - id: configuration
-    owners:
-      - cmd/app/main.go
-      - .gitignore
-      - config.example.yaml
-      - README.md
-  - id: provenance
-    owners:
-      - docs/scaffold-baseline.md
-verification:
-  forbidden_source_dependencies:
-    - replace directive pointing to the source checkout
-    - go.work or relative workspace dependency
-    - Git remote inherited from the source repository
-  required_commands:
-    - go mod tidy -diff
-    - go test ./...
-    - go test -race ./...
-    - go vet ./...
-    - go build ./...
+display_name: Neo-C
+repository: reina0721/neoc
+environment_prefix: APP_
+config_filename: config.yaml

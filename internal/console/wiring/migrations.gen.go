@@ -3,12 +3,12 @@
 package wiring
 
 import (
-	auth_migration "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/migration"
-	iam_migration "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/migration"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	navigation_migration "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/binding/migration"
-	organization_migration "github.com/rin721/go-scaffold-template/internal/console/modules/organization/binding/migration"
-	todo_migration "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/migration"
+	auth_migration "github.com/reina0721/neoc/internal/console/modules/auth/binding/migration"
+	iam_migration "github.com/reina0721/neoc/internal/console/modules/iam/binding/migration"
+	"github.com/reina0721/neoc/internal/console/modules/migration"
+	navigation_migration "github.com/reina0721/neoc/internal/console/modules/navigation/binding/migration"
+	organization_migration "github.com/reina0721/neoc/internal/console/modules/organization/binding/migration"
+	todo_migration "github.com/reina0721/neoc/internal/console/modules/todo/binding/migration"
 )
 
 // MigrationRegistrations 返回各模块显式声明的迁移集合。

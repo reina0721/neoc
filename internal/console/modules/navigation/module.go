@@ -4,12 +4,12 @@ package navigation
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	navigationhandler "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/handler"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/console/modules"
+	navigationhandler "github.com/reina0721/neoc/internal/console/modules/navigation/handler"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/repo"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/service"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 const moduleID module.ID = "navigation"

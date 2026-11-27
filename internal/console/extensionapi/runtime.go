@@ -4,9 +4,9 @@ package extensionapi
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/console/modules"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 // AuthorizeAction 把产品选定的授权实现交给需要业务授权的扩展。

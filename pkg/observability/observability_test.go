@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/observability"
+	"github.com/reina0721/neoc/pkg/observability"
 )
 
 type metricsFixture struct{ handler http.Handler }

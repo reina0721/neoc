@@ -4,16 +4,16 @@ package todo
 import (
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	configbinding "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/config"
-	todohandler "github.com/rin721/go-scaffold-template/internal/console/modules/todo/handler"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/modules"
+	configbinding "github.com/reina0721/neoc/internal/console/modules/todo/binding/config"
+	todohandler "github.com/reina0721/neoc/internal/console/modules/todo/handler"
+	"github.com/reina0721/neoc/internal/console/modules/todo/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/repo"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/i18n"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 // ID 标识 Todo 在应用目录与运行贡献中的归属。

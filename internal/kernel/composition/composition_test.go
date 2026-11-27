@@ -2,7 +2,7 @@ package composition
 
 import (
 	"bytes"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/idgen"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/kernel"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgcli "github.com/reina0721/neoc/pkg/cli"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 func TestKernelNewDoesNotComposeCapabilities(t *testing.T) {

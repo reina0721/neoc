@@ -3,8 +3,8 @@
 package webui
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	"github.com/reina0721/neoc/internal/console/modules"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 // Binding 返回 OpenAPI 契约可视化页面的 WebUI 声明：`/openapi` 单路由承载工作台，

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 // RuntimeComponent 是 Kernel 执行 FrozenPlan 时使用的组件状态机边界。

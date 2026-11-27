@@ -3,9 +3,9 @@ package kernel
 import (
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 func newTestLoggingManager(t *testing.T) *kernellogging.Manager {

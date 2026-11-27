@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/adapter/casbin"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
+	"github.com/reina0721/neoc/internal/console/modules/iam/adapter/casbin"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
 )
 
 // fixtureEvaluator 构造覆盖 owner/reader/writer 角色与多角色合并的固定快照。

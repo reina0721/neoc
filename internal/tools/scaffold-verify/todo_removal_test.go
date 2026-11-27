@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/reina0721/neoc/pkg/cli"
 )
 
 // TestTodoSourceRemoval 分别摘除 Todo 的选入清单和完整源码，验证余下产品都能生成并运行。
@@ -129,13 +129,13 @@ func assertUnknownCommand(t *testing.T, directory string, environment []string, 
 func isolatedAppEnvironment(directory string, environment []string) ([]string, string) {
 	setupToken := rand.Text()
 	return append(environment,
-		"APP_DATABASE__DSN="+filepath.ToSlash(filepath.Join(directory, "isolated.db")),
-		"APP_IAM__LOCAL__SETUPTOKEN="+setupToken,
-		"APP_WEBUI__HOSTING__ENABLED=false",
-		"APP_HTTP__ADDR=127.0.0.1:0",
-		"APP_MANAGEMENT__ADDR=127.0.0.1:0",
-		"APP_LOGGER__ENCODING=json",
-		"APP_LOGGER__LEVEL=debug",
+		processEnvironmentPrefix+"DATABASE__DSN="+filepath.ToSlash(filepath.Join(directory, "isolated.db")),
+		processEnvironmentPrefix+"IAM__LOCAL__SETUPTOKEN="+setupToken,
+		processEnvironmentPrefix+"WEBUI__HOSTING__ENABLED=false",
+		processEnvironmentPrefix+"HTTP__ADDR=127.0.0.1:0",
+		processEnvironmentPrefix+"MANAGEMENT__ADDR=127.0.0.1:0",
+		processEnvironmentPrefix+"LOGGER__ENCODING=json",
+		processEnvironmentPrefix+"LOGGER__LEVEL=debug",
 	), setupToken
 }
 
@@ -199,7 +199,7 @@ func copyProductSource(t *testing.T, directory string, omitted ...string) {
 func withoutAppEnvironment(environment []string) []string {
 	clean := make([]string, 0, len(environment))
 	for _, variable := range environment {
-		if !strings.HasPrefix(strings.ToUpper(variable), "APP_") {
+		if !strings.HasPrefix(strings.ToUpper(variable), processEnvironmentPrefix) {
 			clean = append(clean, variable)
 		}
 	}

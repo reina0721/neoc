@@ -2,13 +2,10 @@ import { useEffect, useState } from "react";
 import { PageHeader, PageSection, RadioGroup } from "@webui/sdk/ui";
 import { useWebUITranslation } from "@webui/sdk/i18n";
 import { selfPreferences, updateSelfPreferences } from "./api";
+import { projectLanguageStorageKey } from "./identity.gen";
 import styles from "./settings.module.css";
 
-// LanguagePage lets the user choose the interface language. Since 090
-// (BE-090-005) the server persists the language preference for cross-device
-// consistency; the page also writes the host language key
-// (community-go-webui-language, same as the topbar selector) and reloads, so
-// the host i18n remains the single language authority for the current device.
+// 服务端保存跨设备语言偏好，宿主根据本地偏好解析当前设备的界面语言。
 const languageOptions: Array<{ value: string; label: string }> = [
   { value: "zh-CN", label: "webui.settings.language.zhCN" },
   { value: "en-US", label: "webui.settings.language.enUS" },
@@ -16,18 +13,14 @@ const languageOptions: Array<{ value: string; label: string }> = [
 
 export default function LanguagePage() {
   const { t } = useWebUITranslation("webui.settings");
-  // Same language resolution as the host i18n: without an explicit local choice,
-  // fall back to the browser language (zh-CN/en-US) so the radio group always
-  // has a single selected entry (084 fix).
-  const [current, setCurrent] = useState(() => localStorage.getItem("community-go-webui-language") ?? (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("en") ? "en-US" : "zh-CN"));
-  // The server preference is the cross-device authority: when the load
-  // succeeds and no explicit local language choice exists, use the server value.
+  // 本地偏好缺失时先使用浏览器语言，直到读取到服务端偏好。
+  const [current, setCurrent] = useState(() => localStorage.getItem(projectLanguageStorageKey) ?? (typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("en") ? "en-US" : "zh-CN"));
   const [syncState, setSyncState] = useState<"loading" | "synced" | "offline">("loading");
   useEffect(() => {
     let cancelled = false;
     selfPreferences().then((server) => {
       if (cancelled) return;
-      if (!localStorage.getItem("community-go-webui-language")) {
+      if (!localStorage.getItem(projectLanguageStorageKey)) {
         setCurrent(server.language);
       }
       setSyncState("synced");
@@ -36,7 +29,7 @@ export default function LanguagePage() {
   }, []);
   const choose = (value: string) => {
     setCurrent(value);
-    localStorage.setItem("community-go-webui-language", value);
+    localStorage.setItem(projectLanguageStorageKey, value);
     updateSelfPreferences({ language: value }).catch(() => setSyncState("offline"));
     window.location.reload();
   };

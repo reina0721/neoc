@@ -3,12 +3,12 @@
 package wiring
 
 import (
-	auth_permission "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/permission"
-	iam_permission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/permission"
-	navigation_permission "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/binding/permission"
-	organization_permission "github.com/rin721/go-scaffold-template/internal/console/modules/organization/binding/permission"
-	todo_extension "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/console"
-	todo_permission "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/permission"
+	auth_permission "github.com/reina0721/neoc/internal/console/modules/auth/binding/permission"
+	iam_permission "github.com/reina0721/neoc/internal/console/modules/iam/binding/permission"
+	navigation_permission "github.com/reina0721/neoc/internal/console/modules/navigation/binding/permission"
+	organization_permission "github.com/reina0721/neoc/internal/console/modules/organization/binding/permission"
+	todo_extension "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
+	todo_permission "github.com/reina0721/neoc/internal/console/modules/todo/binding/permission"
 )
 
 // Permissions 返回待由组合根校验归属的模块权限声明。

@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,7 +14,7 @@ import (
 
 func TestAppLayerDoesNotImportKernelOrComposition(t *testing.T) {
 	root := appRoot(t)
-	modulePrefix := strings.Join([]string{"github.com", "rin721", "go-scaffold-template", "internal", "kernel"}, "/")
+	modulePrefix := appModulePath(t) + "/internal/kernel"
 	forbidden := map[string]struct{}{
 		modulePrefix:                  {},
 		modulePrefix + "/composition": {},
@@ -48,6 +49,7 @@ func TestRemovedCapabilityDirectoryDoesNotReturn(t *testing.T) {
 
 func TestAppExportsHideThirdPartySelectors(t *testing.T) {
 	root := appRoot(t)
+	modulePrefix := appModulePath(t) + "/"
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return walkErr
@@ -81,7 +83,7 @@ func TestAppExportsHideThirdPartySelectors(t *testing.T) {
 						return true
 					}
 					importPath := imports[identifier.Name]
-					if appThirdPartyImport(importPath) {
+					if appThirdPartyImport(importPath, modulePrefix) {
 						leaked = importPath
 						return false
 					}
@@ -151,12 +153,24 @@ func appExportedReceiver(receiver *ast.FieldList) bool {
 	return ok && identifier.IsExported()
 }
 
-func appThirdPartyImport(importPath string) bool {
-	if importPath == "" || strings.HasPrefix(importPath, "github.com/rin721/go-scaffold-template/") {
+func appThirdPartyImport(importPath, modulePrefix string) bool {
+	if importPath == "" || strings.HasPrefix(importPath, modulePrefix) {
 		return false
 	}
 	first, _, _ := strings.Cut(importPath, "/")
 	return strings.Contains(first, ".")
+}
+
+func appModulePath(t *testing.T) string {
+	t.Helper()
+	command := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Path}}")
+	command.Dir = appRoot(t)
+	command.Env = append(os.Environ(), "GOWORK=off")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("读取 App 所在 Go module：%v\n%s", err, output)
+	}
+	return strings.TrimSpace(string(output))
 }
 
 func appRoot(t *testing.T) string {

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/service"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/httpcontract"
+	"github.com/reina0721/neoc/internal/console/modules/iam/service"
+	"github.com/reina0721/neoc/internal/console/modules/organization/httpcontract"
 )
 
 // TestIAMRBACSQLiteRuntimeFlow 验证真实 SQLite runtime 的授权闭环：

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/components/reload"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 // 文件句柄模拟 Worker 持有的输出资源。重复关闭会由操作系统返回错误。

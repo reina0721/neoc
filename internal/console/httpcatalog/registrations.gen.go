@@ -3,12 +3,12 @@
 package httpcatalog
 
 import (
-	auth_http "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/http/contract"
-	iam_http "github.com/rin721/go-scaffold-template/internal/console/modules/iam/binding/http/contract"
-	navigation_http "github.com/rin721/go-scaffold-template/internal/console/modules/navigation/binding/http"
-	organization_http "github.com/rin721/go-scaffold-template/internal/console/modules/organization/binding/http"
-	todo_http "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/http"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	auth_http "github.com/reina0721/neoc/internal/console/modules/auth/binding/http/contract"
+	iam_http "github.com/reina0721/neoc/internal/console/modules/iam/binding/http/contract"
+	navigation_http "github.com/reina0721/neoc/internal/console/modules/navigation/binding/http"
+	organization_http "github.com/reina0721/neoc/internal/console/modules/organization/binding/http"
+	todo_http "github.com/reina0721/neoc/internal/console/modules/todo/binding/http"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 // Registrations 返回可脱离运行资源读取的 Console HTTP 声明。

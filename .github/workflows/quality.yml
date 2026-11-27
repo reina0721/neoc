@@ -79,10 +79,8 @@ jobs:
     name: Windows documentation quality gates
     runs-on: windows-latest
     steps:
-      - name: Checkout full history
+      - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -90,27 +88,21 @@ jobs:
           cache-dependency-path: go.sum
       - name: Run documentation quality gates
         shell: pwsh
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: ./scripts/Verify-Docs.ps1 -BaseRef $env:BASE_REF
+        run: ./scripts/Verify-Docs.ps1
 
   docs-linux:
     name: Linux documentation quality gates
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout full history
+      - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Run documentation quality gates
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: bash scripts/verify-docs.sh "$BASE_REF"
+        run: bash scripts/verify-docs.sh
 
   openapi-breaking:
     name: OpenAPI breaking gate
@@ -132,7 +124,9 @@ jobs:
         run: |
           mkdir -p tmp/openapi
           git show "${BASE_SHA}:api/openapi.yaml" > tmp/openapi/base.yaml
-          go tool oasdiff breaking tmp/openapi/base.yaml api/openapi.yaml --fail-on ERR
+          # 在工具自己的依赖图中执行，避免应用依赖版本影响 OpenAPI 比对。
+          oasdiff_version="$(go list -m -f '{{.Version}}' github.com/oasdiff/oasdiff)"
+          go run "github.com/oasdiff/oasdiff@${oasdiff_version}" breaking tmp/openapi/base.yaml api/openapi.yaml --fail-on ERR
 
   security:
     name: Security gates

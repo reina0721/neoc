@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/auth"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	httpbinding "github.com/rin721/go-scaffold-template/internal/console/modules/ops/binding/http"
-	opsmodel "github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/internal/console/modules/auth"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	httpbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/http"
+	opsmodel "github.com/reina0721/neoc/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 type opsAccessAdapter struct{ auth auth.Module }

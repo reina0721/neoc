@@ -9,10 +9,10 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 func TestDecodeDeliveryValidatesEnvelopeAndMapsDeliveryCount(t *testing.T) {

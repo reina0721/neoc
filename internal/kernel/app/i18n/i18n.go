@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
 )
 
 const (

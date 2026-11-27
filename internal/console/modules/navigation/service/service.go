@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/navigation/repo"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/model"
+	"github.com/reina0721/neoc/internal/console/modules/navigation/repo"
+	"github.com/reina0721/neoc/pkg/clock"
 )
 
 type CatalogSnapshot struct {

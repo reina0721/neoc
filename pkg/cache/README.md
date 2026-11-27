@@ -51,8 +51,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/rin721/go-scaffold-template/pkg/cache"
-	"github.com/rin721/go-scaffold-template/pkg/cache/redisstore"
+	"github.com/reina0721/neoc/pkg/cache"
+	"github.com/reina0721/neoc/pkg/cache/redisstore"
 )
 
 type Profile struct {

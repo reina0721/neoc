@@ -75,7 +75,7 @@ func TestGenerateSecretAndURIRoundTrip(t *testing.T) {
 	if len(secret) < 16 {
 		t.Fatalf("secret too short: %q", secret)
 	}
-	uri := URI("community-go", "owner", secret)
+	uri := URI("Test Issuer", "owner", secret)
 	if !strings.HasPrefix(uri, "otpauth://totp/") || !strings.Contains(uri, "secret=") {
 		t.Fatalf("invalid uri %q", uri)
 	}

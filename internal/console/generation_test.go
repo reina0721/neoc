@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/pkg/idgen"
 	"io"
 	"net"
 	"net/http"
@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	scheduleapp "github.com/rin721/go-scaffold-template/internal/kernel/app/schedule"
-	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
+	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	"github.com/reina0721/neoc/pkg/clock"
+	pkgdatabase "github.com/reina0721/neoc/pkg/database"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 func TestApplicationGenerationKeepsTerminalCleanupFailure(t *testing.T) {
@@ -580,8 +580,8 @@ func TestServiceRuntimeReloadsInSameProcessAndStopsGracefully(t *testing.T) {
 		t.Fatalf("logging.New() error = %v", err)
 	}
 	application, err := New(Config{
-		Name: "go-scaffold-template", Description: "runtime acceptance",
-		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_RELOAD_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
+		Name: "runtime-test", Description: "runtime acceptance",
+		ConfigPath: configPath, EnvironmentPrefix: "TEST_RELOAD_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -635,7 +635,7 @@ func TestServiceRuntimeSeparatesBusinessAndManagementSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	application, err := New(Config{Name: "go-scaffold-template", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_OPS_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID()})
+	application, err := New(Config{Name: "management-test", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "TEST_OPS_ACCEPTANCE_", Logging: manager, Clock: clock.System(), IDGenerator: idgen.UUID()})
 	if err != nil {
 		t.Fatal(err)
 	}

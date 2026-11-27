@@ -4,8 +4,8 @@ package i18nbinding
 import (
 	"embed"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/pkg/i18n"
 )
 
 //go:embed locales/messages.*

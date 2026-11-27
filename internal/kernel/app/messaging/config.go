@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 const (

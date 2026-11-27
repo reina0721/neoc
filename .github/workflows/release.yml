@@ -12,7 +12,9 @@ permissions:
 jobs:
   release:
     name: Build signed draft release
-    if: github.repository == 'rin721/go-scaffold-template'
+    # identity:begin release-repository
+    if: github.repository == 'reina0721/neoc'
+    # identity:end release-repository
     runs-on: ubuntu-latest
     environment: release
     steps:

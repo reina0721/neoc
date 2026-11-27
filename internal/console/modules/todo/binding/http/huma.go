@@ -5,10 +5,10 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	todopermission "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/permission"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	todopermission "github.com/reina0721/neoc/internal/console/modules/todo/binding/permission"
+	"github.com/reina0721/neoc/internal/console/modules/todo/httpcontract"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 type listTodosInput struct {

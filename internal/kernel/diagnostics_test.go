@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func TestComposeProcessDiagnosticsMapsTypedResponsibilitiesAndPendingUnits(t *testing.T) {

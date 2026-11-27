@@ -4,17 +4,17 @@ import (
 	"context"
 	"fmt"
 
-	kernelalerting "github.com/rin721/go-scaffold-template/internal/kernel/app/alerting"
-	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
-	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
-	executionapp "github.com/rin721/go-scaffold-template/internal/kernel/app/execution"
-	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
-	rabbitmqapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging/rabbitmq"
-	storageapp "github.com/rin721/go-scaffold-template/internal/kernel/app/storage"
-	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	kernelalerting "github.com/reina0721/neoc/internal/kernel/app/alerting"
+	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
+	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
+	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
+	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	rabbitmqapp "github.com/reina0721/neoc/internal/kernel/app/messaging/rabbitmq"
+	storageapp "github.com/reina0721/neoc/internal/kernel/app/storage"
+	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/pkg/i18n"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 func (generation *applicationGeneration) prepareSharedResources(ctx context.Context) error {

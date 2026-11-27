@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgcli "github.com/reina0721/neoc/pkg/cli"
 )
 
 const (
@@ -14,8 +14,6 @@ const (
 	initCommandName   = "init"
 	outputFlagName    = "output"
 	forceFlagName     = "force"
-	// DefaultConfigPath 是进程入口与 config init 共用的默认配置路径。
-	DefaultConfigPath = "config.yaml"
 )
 
 // ConfigCommands 返回调用 DefaultManager 的 config init 启动前命令契约。

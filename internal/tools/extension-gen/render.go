@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/projectlayout"
+	"github.com/reina0721/neoc/internal/projectlayout"
 )
 
 type generatedOutput struct {

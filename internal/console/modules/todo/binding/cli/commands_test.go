@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
-	"github.com/rin721/go-scaffold-template/pkg/cli"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	"github.com/reina0721/neoc/pkg/cli"
+	"github.com/reina0721/neoc/pkg/fault"
 )
 
 func TestCommandsUseApplicationModeAndExternalWrite(t *testing.T) {

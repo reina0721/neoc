@@ -1,8 +1,8 @@
 # OpenAPI WebUI 模块
 
-本模块承载 WebUI「API 文档」模块（`/openapi`）：**工作台式骨架的 API 文档与在线调试（R075-009）**，控件基座 HeroUI，呈现融入后台设计语言。
+本模块通过 `/openapi` 提供 API 文档和在线调试工作台，界面使用 HeroUI 平台组件。
 
-- 数据源：`webui/src/generated/openapi-spec.ts`（`webui generate` 从 `api/openapi.yaml` 生成的 JSON 快照，见 [075 变更记录](../../../../../../docs/changes/075-openapi-webui-render/README.md)）；页面直接 import，mock 浏览零请求，`mock.ts` 为空路由表。
+- 数据源：`webui generate` 从 `api/openapi.yaml` 生成 `webui/src/generated/openapi-spec.ts`。页面直接 import 快照，mock 浏览零请求，`mock.ts` 为空路由表。
 - 页面与路由：**单路由 `/openapi` 工作台**（`OpenAPIPage` 工作台壳）：
   - `ApiTree` 左资源区（Disclosure 递归接口树：分组/方法徽标叶子、顶部搜索、可折叠）；
   - `WorkspaceTabs` 顶部多标签（HeroUI Tabs 受控、关闭/横滑/激活高亮）；

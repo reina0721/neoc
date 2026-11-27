@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgdatabase "github.com/reina0721/neoc/pkg/database"
 )
 
 const (

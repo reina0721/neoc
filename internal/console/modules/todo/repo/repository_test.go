@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	migrationbinding "github.com/rin721/go-scaffold-template/internal/console/modules/todo/binding/migration"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/repo"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/todo/service"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
-	"github.com/rin721/go-scaffold-template/pkg/fault"
+	migrationbinding "github.com/reina0721/neoc/internal/console/modules/todo/binding/migration"
+	"github.com/reina0721/neoc/internal/console/modules/todo/model"
+	"github.com/reina0721/neoc/internal/console/modules/todo/repo"
+	"github.com/reina0721/neoc/internal/console/modules/todo/service"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
+	"github.com/reina0721/neoc/pkg/fault"
 )
 
 func TestRepositorySQLiteContract(t *testing.T) {

@@ -99,7 +99,7 @@ scheduler:
   shutdownTimeout: 30s
   occurrenceRetention: 24h
   coordination:
-    namespace: go-scaffold-template:scheduler
+    namespace: neo-c:scheduler
     leaseTTL: 30s
     renewInterval: 10s
     acquireTimeout: 2s

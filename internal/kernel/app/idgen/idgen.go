@@ -2,8 +2,8 @@
 package idgen
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgidgen "github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgidgen "github.com/reina0721/neoc/pkg/idgen"
 )
 
 const ID app.ID = "idgen"

@@ -4,8 +4,8 @@ package clibinding
 import (
 	"context"
 	"fmt"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
-	"github.com/rin721/go-scaffold-template/pkg/cli"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	"github.com/reina0721/neoc/pkg/cli"
 )
 
 type Executor interface {

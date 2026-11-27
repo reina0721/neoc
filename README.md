@@ -1,18 +1,18 @@
-# go-console · Go 工程底座与 Console 产品
+# Neo-C · Go 工程底座与 Console 产品
 
 构建期仓库布局由 `.scaffold/layout.json` 统一声明；WebUI、代码生成、工具和 release 脚本不得各自复制路径约定。
 
-当前仓库 remote 是 `reina0721/community-go`，根 Go module 和构建产物仍使用 `go-scaffold-template` 身份；这个身份差异已记录在[项目范围与当前状态](docs/repository-scope.md)，最终身份迁移不在本次文档治理中。根 Go 工程使用显式 composition root 串联配置、日志、数据库、迁移、HTTP、management、后台任务、定时调度、消息系统和业务模块；当前默认应用包含 IAM、Organization、Navigation 与 Todo 垂直切片。
+Neo-C 的仓库和 Go module 使用 `github.com/reina0721/neoc`，可执行文件名为 `neo-c`。显示名、仓库、环境变量前缀 `APP_` 和默认配置文件 `config.yaml` 统一声明于 [项目身份清单](.scaffold/identity.yaml)，Go module 与可执行文件名由清单推导。根 Go 工程使用显式 composition root 串联配置、日志、数据库、迁移、HTTP、management、后台任务、定时调度、消息系统和业务模块。当前默认应用包含 IAM、Organization、Navigation 与 Todo 垂直切片。
 
 ## 当前项目目标语境（Agent 必读）
 
-当前项目处于**首个正式版本发布前**。本仓库维护单一 Go module。其他工程可直接使用公开的进程宿主与可选组件。Console 是第一个完整产品，拥有账号、组织、导航和管理接口。一个独立模块的 Worker 验证只选后台任务也能运行。包的分工和依赖方向见[架构说明](docs/architecture/README.md)。
+Neo-C 处于**开发阶段**，尚未正式发布。本仓库维护单一 Go module。其他工程可直接使用公开的进程宿主与可选组件。Console 是第一个完整产品，拥有账号、组织、导航和管理接口。一个独立模块的 Worker 验证只选后台任务也能运行。包的分工和依赖方向见[架构说明](docs/architecture/README.md)。
 
 - `origin/main` 是共享开发基线，不等于正式 release；只有后续经明确确认产生的首个正式 tag/release 才冻结首发 migration、API 和配置兼容基线。
-- 首发前发现模块归属、schema 或命名错误时，优先形成干净、单轨的当前 baseline，不为未发布历史增加永久兼容层；Git 与 `docs/changes/` 保存演进证据。
+- 开发期间以单一当前基线维护模块归属、schema、命名和装配方式。演进记录由 Git 保存，主题文档描述当前设计和用法。
 - “首发前可重整 baseline”不授权删除本地数据库、配置或其他用户数据。任何重建都必须先只读确认目标、说明损失与恢复方式，并获得当次明确授权。
 - Todo 是当前默认保留、可完整删除的学习型业务垂直切片，不是 Kernel 或任何其它业务模块的底座依赖。是否移除 Todo 属于产品范围决策，不能由 migration 或实现便利性暗中决定。
-- 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、身份差异和交付状态以[项目范围与当前状态](docs/repository-scope.md)为当前 authority。
+- 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、项目身份和交付状态见[项目范围与当前状态](docs/repository-scope.md)。
 
 每项业务的实现与选择清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。添加模块的 `extension.json` 后，在仓库根运行 `go generate ./internal/transport/http/api`，同时更新产品接线与 HTTP 契约。可选业务可以只移除清单，也可以整目录摘除。接入示例见[应用模块开发指南](docs/development/application-module-development.md#产品扩展目录)。
 
@@ -60,7 +60,6 @@ Invoke-RestMethod http://127.0.0.1:9090/readyz
 | API 路由与契约生成结果 | [API 文档](api/README.md) |
 | 构建、迁移、发布、复制、安全、排障和运行维护 | [运维文档](docs/operations/README.md) |
 | 当前运行能力、外部资源和验证状态 | [运行能力矩阵](docs/operations/runtime-capabilities.md) |
-| 研究快照与任务证据 | [研究档案](docs/research/README.md)、[变更记录](docs/changes/README.md) |
 
 ## 架构摘要
 
@@ -73,11 +72,8 @@ Invoke-RestMethod http://127.0.0.1:9090/readyz
 ## 文档权威边界
 
 - 当前怎么启动、配置、开发和运维，以根 README 与 [项目手册](docs/README.md) 下的主题文档为准。
-- `docs/changes/**` 保存任务级研究、计划、实施和验证证据，不替代当前主题文档。
-- `docs/research/**` 保存阶段性研究快照，不把目标设计写成已经实现的能力。
 - `pkg/**/README.md` 与 `internal/**/README.md` 是局部包说明，由主题文档链接进入，不作为全局阅读入口。
-- `old-backend/` 是本次文档治理明确排除的目录，不属于当前 authority、链接图或质量门禁。
-- 新增或修改能力时，必须按[文档治理规范](docs/development/documentation-governance.md)评估对应主题，并提交文档影响记录；局部 README 只保留本包或本模块的实现边界和到 authority 的链接。
+- 新增或修改能力时，按[文档治理规范](docs/development/documentation-governance.md)同步更新对应主题。局部 README 说明本包或本模块的实现边界并链接主题文档。
 
 ## License
 

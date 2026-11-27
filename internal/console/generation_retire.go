@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/components/reload"
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/components/reload"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 func (g *applicationGeneration) Abort(ctx context.Context) error { return g.abort(ctx) }

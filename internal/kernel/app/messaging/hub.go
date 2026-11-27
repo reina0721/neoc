@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	"github.com/reina0721/neoc/pkg/health"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 // Hub 是进程稳定的 Application Generation 消息准入切换点。

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/pkg/coordination"
+	"github.com/reina0721/neoc/pkg/coordination"
 )
 
 type coordinationAccess struct{ backend Access }

@@ -4,11 +4,11 @@
 
 ## 当前 authority 规则
 
-入口固定为：根 `README.md` → `docs/README.md` → 当前主题文档 → 局部 README。`docs/changes/` 保存任务证据，`docs/research/` 保存快照研究，二者不能成为当前行为的唯一说明。
+从根 `README.md` 进入 `docs/README.md`，再按主题阅读现行说明和局部 README。Git 保存演进记录。
 
 一个主题只能有一个当前 authority。局部 README 说明目录职责、契约、资源所有权、命令和验证，并回链主题 authority；不得复制另一篇文档的完整正文。
 
-`old-backend/` 是仓库范围外的排除目录：docs guard 不扫描其内部，不要求其 README 或索引，也禁止当前 authority 把它作为实现入口。
+文档质量检查以 `docs/documentation.yaml` 声明的入口、必需文档和索引为准。
 
 ## 变更触发矩阵
 
@@ -22,29 +22,11 @@
 | API、协议或生成物 | API authority、调用示例、模块 binding、变更决策 | code-first 来源、兼容性和生成验证 |
 | 生命周期、外部资源或后台任务 | architecture、operations、诊断、日志/错误文档 | owner、取消、超时、关闭、重试和外部验证 |
 | 构建、CI、容器或 release | development/build、operations、质量入口、项目范围 | 实际命令、平台、产物和未执行门禁 |
-| 纯文档或研究 | 对应 authority、research/change 记录 | 当前事实与历史证据边界 |
-
-## 文档影响记录
-
-从变更 051 起，包含非文档实现的 change 目录必须有 `documentation-impact.yaml`。每个被路径映射命中的主题写一项：
-
-```yaml
-schema_version: 1
-change: 051-documentation-system-governance-closure
-areas:
-  - id: webui
-    decision: updated
-    documents:
-      - docs/getting-started/webui.md
-    reason: 启动或 WebUI 质量路径发生变化
-```
-
-`updated` 必须列出允许的当前 authority，且该文件必须出现在同一 diff；`reviewed-no-change` 必须写出具体、不为空的理由。不能用“以后补文档”、`TODO` 或泛化的“已检查”替代证据。
+| 纯文档或研究 | 对应主题文档 | 标明已实现和待验证的内容 |
 
 ## 完成前自检
 
 1. 运行对应的 Go、WebUI、文档或外部协议验证。
 2. 检查根入口、当前 authority、局部 README 和生成物是否同步。
-3. 更新 `documentation-impact.yaml`，确认每个命中主题都有 decision。
-4. 运行 `scripts/Verify-Docs.ps1` 或 `scripts/verify-docs.sh`。
-5. 如新事实改变目标、公共接口、依赖、模块边界、迁移或外部副作用，退回研究/计划并重新确认。
+3. 运行 `scripts/Verify-Docs.ps1` 或 `scripts/verify-docs.sh`，校验文档入口、链接和索引。
+4. 如新事实改变目标、公共接口、依赖、模块边界、迁移或外部副作用，退回研究/计划并重新确认。

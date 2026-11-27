@@ -8,15 +8,15 @@ import (
 	"io"
 	"runtime"
 
-	opsmodel "github.com/rin721/go-scaffold-template/internal/console/modules/ops/model"
-	"github.com/rin721/go-scaffold-template/internal/console/wiring"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
-	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
-	"github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	"github.com/rin721/go-scaffold-template/pkg/cli"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	opsmodel "github.com/reina0721/neoc/internal/console/modules/ops/model"
+	"github.com/reina0721/neoc/internal/console/wiring"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/internal/kernel/logging"
+	"github.com/reina0721/neoc/pkg/cli"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/idgen"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 const (

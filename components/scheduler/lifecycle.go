@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	"github.com/reina0721/neoc/pkg/health"
+	"github.com/reina0721/neoc/pkg/logger"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 // Activate 开放已准备实例的任务准入。宿主可先撤销旧代，回调失败时当前候选仍可撤销。

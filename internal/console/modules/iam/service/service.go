@@ -17,16 +17,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/adapter/totp"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/repo"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/modules/iam/adapter/totp"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
+	"github.com/reina0721/neoc/internal/console/modules/iam/repo"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	pkgalerting "github.com/reina0721/neoc/pkg/alerting"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
-
-const SessionCookieName = "__Host-community-go_iam_session"
 
 const (
 	defaultListLimit = 20
@@ -2330,9 +2328,6 @@ type ApiTokenResolution struct {
 }
 
 const apiTokenPrefix = "iam_"
-
-// mfaIssuer 是 otpauth URI 的展示名（验证器 app 内显示）。
-const mfaIssuer = "community-go"
 
 // MFARequiredError 表示登录需要第二步 TOTP 验证；ChallengeID 单次有效、短 TTL。
 type MFARequiredError struct {

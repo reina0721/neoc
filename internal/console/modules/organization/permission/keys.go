@@ -1,7 +1,7 @@
 // Package permission 定义 Organization 稳定精确权限键。
 package permission
 
-import permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+import permissioncatalog "github.com/reina0721/neoc/internal/permission"
 
 const (
 	DepartmentRead  permissioncatalog.Key = "organization:department:read"

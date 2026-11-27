@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 // newWebUIManifestHandler 把 Auth policy 接到纯 WebUI Catalog，不让 Catalog 反向依赖业务模块。

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/pkg/database"
 	"gorm.io/gorm"
 )
 
@@ -117,9 +117,9 @@ type IdempotencyRecord struct {
 // UserPreferenceRecord 是账号的跨设备偏好覆盖（BE-090-005）：只存用户显式
 // 修改的键值对（JSON 文本），缺失键由 service 层用默认值补齐后返回。
 type UserPreferenceRecord struct {
-	AccountID      string
+	AccountID       string
 	PreferencesJSON string
-	UpdatedAt      time.Time
+	UpdatedAt       time.Time
 }
 type SessionRecord struct {
 	IDHash                                                  []byte

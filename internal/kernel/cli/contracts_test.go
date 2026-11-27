@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	pkgcli "github.com/reina0721/neoc/pkg/cli"
 )
 
 func TestNewAppRejectsInvalidContractsWithoutReturningPartialApp(t *testing.T) {

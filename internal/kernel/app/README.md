@@ -14,7 +14,7 @@
 | 配置变化只能随进程重启 | `app.ManagedConfigured` | 稳定 Lease facade | `RestartRequired` |
 | 明确替换既有稳定 target | `app.ManagedConfiguredReplacement` | 复用 target 输出，不发布第二份输出 | `KernelInstanceSwap` |
 
-006 不支持运行时构造后直接暴露裸实例：Managed 组件必须输出稳定 Lease facade。`NativeAtomicReload`、排他资源 Handoff 和切换观察期是后续能力，不应以空接口或先停旧再启新代替。
+Managed 组件必须通过稳定 Lease facade 暴露实例。`NativeAtomicReload`、排他资源 Handoff 和切换观察期属于后续能力。
 
 需要这些未支持语义、复杂资源依赖、多资源原子性，或者无法证明借用对象与后台任务排空边界时，停止组件接入并回到项目研究。优先比较 `RestartRequired`、模块级受管运行单元和扩展 Kernel 契约；改变公共生命周期或依赖模型时建立独立变更，难以逆转的决策进入 ADR。
 
@@ -143,4 +143,4 @@ dependencies, err := app.DependencySet(func(values app.Values) (Dependencies, er
 
 当前 Service 在 Kernel App Plan 外接入 application-owned HTTP listener、Todo 业务模块、Auth 横切模块、Ops management 模块、Migration one-shot 模块以及 Application Generation。业务 middleware、handler、service、repository、model 和 binding 位于 `internal/console/modules/<name>`，由 `internal/console` 显式装配；本组件模型不替业务对象定义容器职责，也不允许业务代码查询 Kernel。
 
-Observability 的项目契约、稳定 Metrics identity 与 generation-owned Telemetry 分裂实现见 [027](../../../docs/changes/027-business-module-third-party-isolation/README.md)。Application Generation 通过底层 composition 选择 Definition，不直接构造 Prometheus/OTel，也不把技术类型交给 Ops。
+Observability 的 Metrics 在换代期间保持稳定 identity，Telemetry 由 Generation 持有。Application Generation 通过底层 composition 选择 Definition。配置、资源所有权和验证范围见[运行能力矩阵](../../../docs/operations/runtime-capabilities.md)。

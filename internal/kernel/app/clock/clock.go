@@ -2,8 +2,8 @@
 package clock
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	pkgclock "github.com/reina0721/neoc/pkg/clock"
 )
 
 const ID app.ID = "clock"

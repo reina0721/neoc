@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 const (

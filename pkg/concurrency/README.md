@@ -17,7 +17,7 @@ package batch
 import (
 	"context"
 
-	"github.com/rin721/go-scaffold-template/pkg/concurrency"
+	"github.com/reina0721/neoc/pkg/concurrency"
 )
 
 func Process(ctx context.Context, ids []string, handle func(context.Context, string) error) error {
@@ -38,7 +38,7 @@ func Process(ctx context.Context, ids []string, handle func(context.Context, str
 package profile
 
 import (
-	"github.com/rin721/go-scaffold-template/pkg/concurrency"
+	"github.com/reina0721/neoc/pkg/concurrency"
 )
 
 type Loader struct {

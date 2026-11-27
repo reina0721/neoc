@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/httpcontract"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
+	"github.com/reina0721/neoc/internal/console/modules/organization/httpcontract"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/httpx"
 )
 
 // MutationGuard 是 Organization 的 mutation operation 使用的 Origin/Session/CSRF

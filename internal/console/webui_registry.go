@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/projectlayout"
-	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	"github.com/reina0721/neoc/internal/projectlayout"
+	webuicontract "github.com/reina0721/neoc/internal/webui"
 )
 
 // GenerateWebUIRegistry renders the WebUI registry from the same composition Catalog.

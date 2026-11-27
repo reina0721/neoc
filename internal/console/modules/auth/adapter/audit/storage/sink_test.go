@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	authmigration "github.com/rin721/go-scaffold-template/internal/console/modules/auth/binding/migration"
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	authrepo "github.com/rin721/go-scaffold-template/internal/console/modules/auth/repo"
-	authservice "github.com/rin721/go-scaffold-template/internal/console/modules/auth/service"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	authmigration "github.com/reina0721/neoc/internal/console/modules/auth/binding/migration"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	authrepo "github.com/reina0721/neoc/internal/console/modules/auth/repo"
+	authservice "github.com/reina0721/neoc/internal/console/modules/auth/service"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/database"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 type noopAudit struct{}

@@ -6,17 +6,15 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/rin721/go-scaffold-template/components/scheduler"
-	"github.com/rin721/go-scaffold-template/internal/kernel/app"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
 )
 
 const (
 	ID         app.ID = "scheduler"
 	ConfigPath        = "scheduler"
 )
-
-const consoleCoordinationNamespace = "go-scaffold-template:scheduler"
 
 func defaultConfig() scheduler.Config {
 	value := scheduler.DefaultConfig()

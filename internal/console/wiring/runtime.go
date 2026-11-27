@@ -2,12 +2,12 @@
 package wiring
 
 import (
-	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/pkg/clock"
-	"github.com/rin721/go-scaffold-template/pkg/execution"
-	"github.com/rin721/go-scaffold-template/pkg/i18n"
-	"github.com/rin721/go-scaffold-template/pkg/idgen"
+	"github.com/reina0721/neoc/internal/console/extensionapi"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/clock"
+	"github.com/reina0721/neoc/pkg/execution"
+	"github.com/reina0721/neoc/pkg/i18n"
+	"github.com/reina0721/neoc/pkg/idgen"
 )
 
 // RuntimeDependencies 提供生成接线可借用的具名能力。

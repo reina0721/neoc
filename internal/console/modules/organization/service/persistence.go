@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/organization/model"
+	"github.com/reina0721/neoc/internal/console/modules/organization/model"
 )
 
 // Repository 是组织用例在事务之外使用的查询与单次写入端口。

@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
 
 type engineJobID string

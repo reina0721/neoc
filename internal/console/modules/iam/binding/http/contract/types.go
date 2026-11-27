@@ -3,9 +3,9 @@ package contract
 import (
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam/model"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/internal/console/modules/iam/model"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 type OriginInput struct {

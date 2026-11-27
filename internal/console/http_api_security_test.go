@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"testing"
 
-	authmodel "github.com/rin721/go-scaffold-template/internal/console/modules/auth/model"
-	"github.com/rin721/go-scaffold-template/internal/transport/http"
-	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
+	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
+	"github.com/reina0721/neoc/internal/transport/http"
+	"github.com/reina0721/neoc/internal/transport/http/humabinding"
 )
 
 // stubOperationAuthorizer 是可编程 operation authorizer。

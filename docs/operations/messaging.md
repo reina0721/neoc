@@ -65,7 +65,7 @@ required Route 不可用会令 `messagingHealth=fail` 并使 readiness 失败；
 ./scripts/verify-messaging-rabbitmq.ps1
 ```
 
-脚本要求本机 Docker，创建固定且经过校验的临时容器 `go-scaffold-messaging-rabbitmq-43-test`，使用随机临时凭据，安装
+脚本要求本机 Docker，创建固定且经过校验的临时容器 `messaging-rabbitmq-43-test`，使用随机临时凭据，安装
 测试专用 quorum delayed-retry/DLX Policy，然后真实验证 confirm、unroutable、counted reject、non-counting nack、
 delivery-limit/DLX、断连恢复和 Consumer quiesce 后 Publisher 保留。脚本最终只清理自己创建且名称核验通过的容器。
 

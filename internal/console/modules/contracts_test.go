@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
-	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
-	"github.com/rin721/go-scaffold-template/pkg/supervisor"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
+	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func TestValidateContributionsAcceptsParticipant(t *testing.T) {

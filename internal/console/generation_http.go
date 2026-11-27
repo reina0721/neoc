@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	"github.com/rin721/go-scaffold-template/internal/webuihost"
-	"github.com/rin721/go-scaffold-template/pkg/httpx"
-	"github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/webuihost"
+	"github.com/reina0721/neoc/pkg/httpx"
+	"github.com/reina0721/neoc/pkg/logger"
 )
 
 func (generation *applicationGeneration) prepareHTTP(

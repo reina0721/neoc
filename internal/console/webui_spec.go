@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/projectlayout"
+	"github.com/reina0721/neoc/internal/projectlayout"
 	"go.yaml.in/yaml/v3"
 )
 

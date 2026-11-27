@@ -19,10 +19,10 @@ import (
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
-	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
-	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
+	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
+	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 const (
@@ -32,7 +32,6 @@ const (
 	headerCausationID    = "x-causation-id"
 	headerTraceID        = "x-trace-id"
 	headerDeliveryCount  = "x-delivery-count"
-	consumerTagPrefix    = "go-scaffold"
 	maxHeaderValueLength = 512
 )
 
@@ -447,7 +446,7 @@ func (p *provider) connect() (*session, error) {
 	dialer := &net.Dialer{Timeout: p.dependencies.Recovery.ConnectTimeout}
 	configuration := amqp.Config{
 		Heartbeat: p.config.Heartbeat, TLSClientConfig: p.tlsConfig,
-		Properties: amqp.Table{"connection_name": "go-scaffold.messaging." + p.name},
+		Properties: amqp.Table{"connection_name": connectionNamePrefix + p.name},
 	}
 	var transport net.Conn
 	configuration.Dial = func(network, address string) (net.Conn, error) {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sort"
 
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
+	permissioncatalog "github.com/reina0721/neoc/internal/permission"
 	"gorm.io/gorm"
 )
 

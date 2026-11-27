@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/migration"
-	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
-	"github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/reina0721/neoc/internal/console/modules/migration"
+	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	"github.com/reina0721/neoc/pkg/cli"
 )
 
 // Executor 把命令解析结果交给 invocation-scoped composition。

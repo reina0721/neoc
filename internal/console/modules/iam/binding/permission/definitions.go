@@ -1,8 +1,8 @@
 // Package permission 声明 IAM 自有的稳定权限键。
 package permission
 
-import permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
-import iampermission "github.com/rin721/go-scaffold-template/internal/console/modules/iam/permission"
+import permissioncatalog "github.com/reina0721/neoc/internal/permission"
+import iampermission "github.com/reina0721/neoc/internal/console/modules/iam/permission"
 
 const (
 	SelfRead             = iampermission.SelfRead

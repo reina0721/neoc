@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules/iam"
-	organizationmodel "github.com/rin721/go-scaffold-template/internal/console/modules/organization/model"
-	organizationservice "github.com/rin721/go-scaffold-template/internal/console/modules/organization/service"
-	"github.com/rin721/go-scaffold-template/pkg/database"
+	"github.com/reina0721/neoc/internal/console/modules/iam"
+	organizationmodel "github.com/reina0721/neoc/internal/console/modules/organization/model"
+	organizationservice "github.com/reina0721/neoc/internal/console/modules/organization/service"
+	"github.com/reina0721/neoc/pkg/database"
 )
 
 // organizationAccountDirectoryAdapter 是 Organization 到 IAM AccountDirectory

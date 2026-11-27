@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/pkg/health"
-	pkgmessaging "github.com/rin721/go-scaffold-template/pkg/messaging"
+	"github.com/reina0721/neoc/pkg/health"
+	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
 )
 
 func TestHubRestoresPreviousAdmissionWhenCandidateActivationFails(t *testing.T) {

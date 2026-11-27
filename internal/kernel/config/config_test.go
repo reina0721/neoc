@@ -17,12 +17,12 @@ type databaseConfig struct {
 }
 
 func TestLoaderMergesSourcesAndRedactsSecrets(t *testing.T) {
-	t.Setenv("GO_SCAFFOLD_TEST_DATABASE__PINGTIMEOUT", "9s")
+	t.Setenv("TEST_CONFIG_DATABASE__PINGTIMEOUT", "9s")
 	loader := New(
 		MapSource("defaults", map[string]any{
 			"database": map[string]any{"dsn": "postgres://user:secret@example.invalid/app", "pingTimeout": "5s"},
 		}),
-		EnvSource("GO_SCAFFOLD_TEST_"),
+		EnvSource("TEST_CONFIG_"),
 	)
 	snapshot, err := loader.Load(t.Context())
 	if err != nil {
@@ -140,9 +140,9 @@ func TestSnapshotSectionDigestTracksOnlySection(t *testing.T) {
 
 func TestEnvironmentOverrideKeepsEffectiveSectionDigestStableAcrossFileChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	t.Setenv("GO_SCAFFOLD_TEST_DATABASE__DSN", "environment.db")
+	t.Setenv("TEST_CONFIG_DATABASE__DSN", "environment.db")
 	writeDatabaseDSN(t, path, "file-v1.db")
-	loader := New(FileSource(path), EnvSource("GO_SCAFFOLD_TEST_"))
+	loader := New(FileSource(path), EnvSource("TEST_CONFIG_"))
 	first, err := loader.Load(t.Context())
 	if err != nil {
 		t.Fatalf("Load(first) error = %v", err)

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rin721/go-scaffold-template/internal/console"
+	"github.com/reina0721/neoc/internal/console"
 )
 
 func TestProcessGeneratedConfigurationSupportsMigrationAndServiceStartup(t *testing.T) {
@@ -25,7 +25,7 @@ func TestProcessGeneratedConfigurationSupportsMigrationAndServiceStartup(t *test
 	storagePath := filepath.Join(directory, "storage")
 	businessAddress := reserveLoopbackAddress(t)
 	managementAddress := reserveLoopbackAddress(t)
-	environmentPrefix := "GO_SCAFFOLD_029_"
+	environmentPrefix := "TEST_GENERATED_CONFIG_"
 	t.Setenv(environmentPrefix+"DATABASE__DSN", filepath.ToSlash(databasePath))
 	t.Setenv(environmentPrefix+"STORAGE__LOCAL__BASEPATH", filepath.ToSlash(storagePath))
 	t.Setenv(environmentPrefix+"HTTP__ADDR", businessAddress)
@@ -62,7 +62,7 @@ func TestProcessGeneratedConfigurationSupportsMigrationAndServiceStartup(t *test
 		"todo:", "titleMaxRunes: 120", "defaultListLimit: 20", "maxListLimit: 100", "iam:", "maxFailedAttempts: 5",
 		"http:", "addr: 127.0.0.1:8080",
 		"management:", "addr: 127.0.0.1:9090", "metricsAccess: public",
-		"observability:", "serviceName: go-scaffold-template", "sampleRatio: 0.1",
+		"observability:", "serviceName: " + applicationName, "sampleRatio: 0.1",
 		"webui:", "hosting:", "enabled: true", "dir: webui/dist", "buildScript: webui/scripts/build-webui.mjs", "buildRuntime: node",
 	} {
 		if !bytes.Contains(content, []byte(expected)) {
@@ -225,12 +225,13 @@ http:
 		t.Fatalf("write service config: %v", err)
 	}
 	// 本测试没有 webui/dist 产物且不验证静态托管，显式关闭托管模式。
-	t.Setenv("GO_SCAFFOLD2_TEST_011_WEBUI__HOSTING__ENABLED", "false")
-	runTestMigration(t, configPath, "GO_SCAFFOLD2_TEST_011_")
+	const environmentPrefix = "TEST_DEFAULT_CAPABILITIES_"
+	t.Setenv(environmentPrefix+"WEBUI__HOSTING__ENABLED", "false")
+	runTestMigration(t, configPath, environmentPrefix)
 
 	process := newTestProcess(t, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
 	process.configPath = configPath
-	process.environmentPrefix = "GO_SCAFFOLD2_TEST_011_"
+	process.environmentPrefix = environmentPrefix
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- process.run(ctx, nil) }()
@@ -269,7 +270,7 @@ http:
 				if missingTypeResponse.StatusCode != http.StatusUnsupportedMediaType || decodeErr != nil ||
 					missingTypePayload.Status != missingTypeResponse.StatusCode ||
 					missingTypePayload.Code != "unsupported_media_type" ||
-					missingTypePayload.Type != "urn:go-scaffold-template:problem:unsupported_media_type" {
+					missingTypePayload.Type != "urn:"+applicationName+":problem:unsupported_media_type" {
 					cancel()
 					<-done
 					t.Fatalf("missing Content-Type response = %d %#v, decodeErr=%v", missingTypeResponse.StatusCode, missingTypePayload, decodeErr)
@@ -391,7 +392,7 @@ http:
 	var stderr bytes.Buffer
 	process := newTestProcess(t, strings.NewReader(""), &stdout, &stderr)
 	process.configPath = configPath
-	process.environmentPrefix = "GO_SCAFFOLD2_TEST_014_"
+	process.environmentPrefix = "TEST_TODO_CLI_"
 	if err := process.run(t.Context(), []string{"db", "migrate", "up"}); err != nil {
 		t.Fatalf("db migrate up error = %v, stderr=%s", err, stderr.String())
 	}
@@ -436,7 +437,7 @@ http:
 	assertFileCanBeRenamed(t, databasePath)
 
 	// 本测试没有 webui/dist 产物且不验证静态托管，显式关闭托管模式。
-	t.Setenv("GO_SCAFFOLD2_TEST_014_WEBUI__HOSTING__ENABLED", "false")
+	t.Setenv(process.environmentPrefix+"WEBUI__HOSTING__ENABLED", "false")
 
 	serviceContext, cancelService := context.WithCancel(t.Context())
 	serviceDone := make(chan error, 1)
@@ -587,7 +588,7 @@ func TestExecuteUsesCLIExitCodeAndReportsError(t *testing.T) {
 	if exitCode != console.ExitUsage {
 		t.Fatalf("exit code = %d, want %d", exitCode, console.ExitUsage)
 	}
-	if !strings.Contains(stderr.String(), "go-scaffold-template: run application CLI") {
+	if !strings.Contains(stderr.String(), applicationName+": run application CLI") {
 		t.Fatalf("stderr = %q, want application context", stderr.String())
 	}
 }

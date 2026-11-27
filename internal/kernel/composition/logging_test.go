@@ -3,10 +3,10 @@ package composition
 import (
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/kernel"
-	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
+	"github.com/reina0721/neoc/internal/kernel"
+	"github.com/reina0721/neoc/internal/kernel/config"
+	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
+	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
 func newTestRuntime(t *testing.T, source config.Source) *kernel.Kernel {

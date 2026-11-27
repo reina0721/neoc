@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rin721/go-scaffold-template/internal/console/modules"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
+	"github.com/reina0721/neoc/internal/console/modules"
+	dbmigrate "github.com/reina0721/neoc/pkg/database/migrate"
 )
 
 // Completion 是模块在版本 SQL 之外拥有的确定性数据完成门禁。
