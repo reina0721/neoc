@@ -9,30 +9,27 @@ import (
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
+	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
 	pkgobservability "github.com/rin721/go-scaffold-template/pkg/observability"
 )
 
 // applicationBlueprint 冻结只依赖代码声明的应用目录；它不持有配置、资源或运行期 Handler。
 type applicationBlueprint struct {
-	features        []applicationFeature
-	permissions     permissioncatalog.Catalog
-	webuiCatalog    webuicontract.Catalog
-	policies        []authmodel.Policy
-	httpDefinitions []humabinding.Definition
-	operations      []pkgobservability.Operation
+	permissions       permissioncatalog.Catalog
+	developmentGrants []string
+	webuiCatalog      webuicontract.Catalog
+	policies          []authmodel.Policy
+	httpDefinitions   []humabinding.Definition
+	operations        []pkgobservability.Operation
+	messages          pkgi18n.Catalog
 }
 
 func newApplicationBlueprint() (*applicationBlueprint, error) {
-	selection := catalog.SelectedFeatures()
-	features, err := applicationFeatures(selection)
-	if err != nil {
-		return nil, fmt.Errorf("compose application runtime features: %w", err)
-	}
-	definitions, err := httptransport.BuildHumaOperationCatalog(catalog.HTTPRegistrations(selection)...)
+	definitions, err := httptransport.BuildHumaOperationCatalog(catalog.HTTPRegistrations()...)
 	if err != nil {
 		return nil, fmt.Errorf("compose application HTTP catalog: %w", err)
 	}
-	permissions, err := applicationPermissionCatalog(features)
+	permissions, grants, err := applicationPermissions(generatedPermissions())
 	if err != nil {
 		return nil, fmt.Errorf("compose application permission catalog: %w", err)
 	}
@@ -44,16 +41,20 @@ func newApplicationBlueprint() (*applicationBlueprint, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compose application WebUI catalog: %w", err)
 	}
+	messages, err := pkgi18n.BuildCatalog(generatedI18nSources()...)
+	if err != nil {
+		return nil, fmt.Errorf("compose application message catalog: %w", err)
+	}
 	operations := make([]pkgobservability.Operation, len(definitions))
 	for index, operation := range definitions {
 		operations[index] = pkgobservability.Operation{ID: operation.ID, Method: operation.Method, Path: operation.Path}
 	}
 	return &applicationBlueprint{
-		features:    features,
-		permissions: permissions, webuiCatalog: webuiCatalog,
+		permissions: permissions, developmentGrants: grants, webuiCatalog: webuiCatalog,
 		policies:        append([]authmodel.Policy(nil), policies...),
 		httpDefinitions: append([]humabinding.Definition(nil), definitions...),
 		operations:      append([]pkgobservability.Operation(nil), operations...),
+		messages:        messages,
 	}, nil
 }
 

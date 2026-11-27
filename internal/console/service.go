@@ -60,7 +60,7 @@ func (a *Application) newServiceRuntime() (*serviceRuntime, error) {
 		config.FileSource(a.config.ConfigPath),
 		config.EnvSource(a.config.EnvironmentPrefix),
 	)
-	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings(a.blueprint.features)...)
+	bindings, err := kernelcomposition.ConfigurationBindings(a.blueprint.configurationBindings()...)
 	if err != nil {
 		return nil, fmt.Errorf("compose service configuration bindings: %w", err)
 	}

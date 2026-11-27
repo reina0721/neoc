@@ -1,35 +1,20 @@
 // Package i18n 定义由 Kernel 治理的 I18n App 组件。
-//
-// 本组件基于 pkg/i18n 完成底层封装与装配。032 约定：组件内集中声明本应用的默认配置
-// （默认语言、缺失行为、LocalesDir=./locales 与默认消息文件），不直接复用 pkg/i18n 的
-// DefaultConfig() 作为应用默认值；属于应用环境/装配的配置由本组件或使用者显式声明。
 package i18n
 
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/rin721/go-scaffold-template/internal/kernel/app"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
 )
 
-// 应用层默认配置（032 统一集中声明）。
 const (
-	ID         app.ID = "i18n"
-	ConfigPath        = "i18n"
-)
-
-// 应用层默认值：不依赖 pkg/i18n 的默认常量/DefaultConfig，按应用实际需求声明。
-//
-// LocalesDir 是 i18n 消息文件目录的统一声明。默认不强制加载某个消息文件（避免启动因
-// 文件缺失失败），业务接入时把语言文件放入 ./locales 并按需在消息配置里声明。
-const (
-	LocalesDir = "./locales"
-
-	defaultLanguage        = "zh-CN"
-	defaultMissingBehavior = pkgi18n.MissingBehaviorError
+	ID                     app.ID = "i18n"
+	ConfigPath                    = "i18n"
+	defaultLanguage               = "zh-CN"
+	defaultMissingBehavior        = pkgi18n.MissingBehaviorError
 )
 
 // Config 是 I18n App 的 typed 配置契约。
@@ -43,8 +28,8 @@ type translator struct {
 	delegate app.Lease[pkgi18n.Translator]
 }
 
-// Definition 返回无安装副作用的 I18n 组件声明。
-func Definition() (app.Definition[pkgi18n.Translator], error) {
+// Definition 返回使用启动期消息目录的 I18n 组件声明。
+func Definition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], error) {
 	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return app.Definition[pkgi18n.Translator]{}, err
@@ -52,7 +37,7 @@ func Definition() (app.Definition[pkgi18n.Translator], error) {
 	return app.ManagedConfigured(
 		ID,
 		source,
-		app.FixedDependencies(struct{}{}),
+		app.FixedDependencies(catalog),
 		build,
 		app.Leased(newTranslator),
 		app.KernelInstanceSwap,
@@ -87,7 +72,7 @@ func (t *translator) MustTranslate(language string, message pkgi18n.Message) str
 	return text
 }
 
-func build(ctx context.Context, cfg Config, _ struct{}) (pkgi18n.Translator, error) {
+func build(ctx context.Context, cfg Config, catalog pkgi18n.Catalog) (pkgi18n.Translator, error) {
 	if ctx == nil {
 		return nil, app.ErrNilContext
 	}
@@ -95,6 +80,7 @@ func build(ctx context.Context, cfg Config, _ struct{}) (pkgi18n.Translator, err
 		return nil, err
 	}
 	packageConfig := cfg.packageConfig()
+	packageConfig.Catalog = catalog
 	current, err := pkgi18n.New(&packageConfig)
 	if err != nil {
 		return nil, fmt.Errorf("create i18n translator: %w", err)
@@ -144,7 +130,6 @@ func (c Config) packageConfig() pkgi18n.Config {
 	return pkgi18n.Config{
 		DefaultLanguage: c.DefaultLanguage,
 		MessageFiles:    append([]string(nil), c.MessageFiles...),
-		MessageFS:       os.DirFS("."),
 		MissingBehavior: c.MissingBehavior,
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "migration",
+  "facets": {
+    "configuration": true,
+    "cli": true
+  }
+}

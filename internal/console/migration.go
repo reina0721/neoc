@@ -8,12 +8,8 @@ import (
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
-	authmigration "github.com/rin721/go-scaffold-template/internal/module/auth/binding/migration"
-	iammigration "github.com/rin721/go-scaffold-template/internal/module/iam/binding/migration"
 	"github.com/rin721/go-scaffold-template/internal/module/migration"
 	migrationconfig "github.com/rin721/go-scaffold-template/internal/module/migration/binding/config"
-	navigationmigration "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/migration"
-	organizationmigration "github.com/rin721/go-scaffold-template/internal/module/organization/binding/migration"
 	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
 )
@@ -32,27 +28,17 @@ func (e migrationExecutor) MigrationUp(ctx context.Context) (migration.Status, e
 	})
 }
 
-// applicationMigrationCatalog 是当前应用中“哪些模块贡献 migration set”的唯一显式汇总点。
-func applicationMigrationCatalog(features []applicationFeature) (migration.Catalog, error) {
-	registrations := []migration.Registration{
-		{ModuleID: "auth", Source: "internal/module/auth/binding/migration", Set: authmigration.Set()},
-		{ModuleID: "iam", Source: "internal/module/iam/binding/migration", Set: iammigration.Set()},
-		{ModuleID: "organization", Source: "internal/module/organization/binding/migration", Set: organizationmigration.Set()},
-		{ModuleID: "navigation", Source: "internal/module/navigation/binding/migration", Set: navigationmigration.Set()},
-	}
-	for _, feature := range features {
-		registrations = append(registrations, feature.migrations...)
-	}
+func applicationMigrationCatalog() (migration.Catalog, error) {
 	// 这些表标记已退休的产品基线，预检独立于可摘除功能的选择。
-	return migration.BuildCatalog([]string{"schema_migrations", "webui_sessions", "webui_users"}, registrations...)
+	return migration.BuildCatalog([]string{"schema_migrations", "webui_sessions", "webui_users"}, generatedMigrationRegistrations()...)
 }
 
-func applicationMigrationService(snapshot config.Snapshot, databaseConfig pkgdatabase.Config, features []applicationFeature) (*migration.Service, error) {
+func applicationMigrationService(snapshot config.Snapshot, databaseConfig pkgdatabase.Config) (*migration.Service, error) {
 	moduleConfig, err := migrationconfig.Decode(snapshot)
 	if err != nil {
 		return nil, err
 	}
-	catalog, err := applicationMigrationCatalog(features)
+	catalog, err := applicationMigrationCatalog()
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +65,7 @@ func (a *Application) executeMigration(
 	}
 	logging := a.config.Logging.Logger()
 	logMigrationStarted(logging, operationName)
-	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings(a.blueprint.features)...)
+	bindings, err := kernelcomposition.ConfigurationBindings(a.blueprint.configurationBindings()...)
 	if err != nil {
 		logMigrationFailed(logging, operationName, "compose-config", err)
 		return migration.Status{}, fmt.Errorf("compose migration configuration bindings: %w", err)
@@ -102,7 +88,7 @@ func (a *Application) executeMigration(
 		logMigrationFailed(logging, operationName, "decode-database", err)
 		return migration.Status{}, fmt.Errorf("decode migration database configuration: %w", err)
 	}
-	service, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig(), a.blueprint.features)
+	service, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig())
 	if err != nil {
 		logMigrationFailed(logging, operationName, "compose-service", err)
 		return migration.Status{}, err

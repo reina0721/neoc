@@ -47,7 +47,7 @@ func main() {
 func fail(err error) { _, _ = fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
 func run(outputOpenAPI, outputInventory, packageName string) error {
-	registrations := catalog.HTTPRegistrations(catalog.SelectedFeatures())
+	registrations := catalog.HTTPRegistrations()
 	openAPI, err := httptransport.BuildHumaOpenAPI30(registrations...)
 	if err != nil {
 		return fmt.Errorf("build Huma OpenAPI: %w", err)

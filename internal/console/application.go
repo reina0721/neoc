@@ -11,8 +11,6 @@ import (
 	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	iamcli "github.com/rin721/go-scaffold-template/internal/module/iam/binding/cli"
-	migrationcli "github.com/rin721/go-scaffold-template/internal/module/migration/binding/cli"
 	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
 	"github.com/rin721/go-scaffold-template/pkg/cli"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -146,26 +144,10 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	commands := make([]kernelcli.Contract, 0, len(a.blueprint.features)+2)
-	for _, feature := range a.blueprint.features {
-		if feature.command == nil {
-			continue
-		}
-		command, err := feature.command(a)
-		if err != nil {
-			return fmt.Errorf("compose %s CLI contract: %w", feature.id, err)
-		}
-		commands = append(commands, command)
-	}
-	migrationContract, err := migrationcli.New(migrationExecutor{application: a})
+	commands, err := generatedCLICommands(a)
 	if err != nil {
-		return fmt.Errorf("compose migration CLI contract: %w", err)
+		return err
 	}
-	iamContract, err := iamcli.New(iamExecutor{application: a})
-	if err != nil {
-		return fmt.Errorf("compose iam CLI contract: %w", err)
-	}
-	commands = append(commands, migrationContract, iamContract)
 	bootstrap, err := kernelcomposition.ComposeBootstrap(cli.Config{
 		Name:                   a.config.Name,
 		Description:            a.config.Description,
@@ -174,7 +156,7 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		Stderr:                 a.config.Stderr,
 		DisableInteractiveHome: true,
 	}, kernelcomposition.BootstrapOptions{
-		Configuration:     applicationOwnedConfigurationBindings(a.blueprint.features),
+		Configuration:     a.blueprint.configurationBindings(),
 		Commands:          commands,
 		DefaultConfigPath: a.config.ConfigPath,
 	})

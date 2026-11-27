@@ -12,7 +12,7 @@ import (
 	"github.com/rin721/go-scaffold-template/internal/projectlayout"
 )
 
-const specLayoutFixture = `{"schemaVersion":1,"roots":{"webui":"webui","modules":"internal/module","tools":".tools/bin","release":"dist"},"webui":{"moduleFacet":"binding/webui/web","source":"webui/src","platformStyles":"webui/src/styles.css","registryOutput":"webui/src/generated/webui-registry.ts","specOutput":"webui/src/generated/openapi-spec.ts"},"generatedArtifacts":{"openapi":"api/openapi.yaml","operationInventory":"internal/transport/http/api/operation_inventory.gen.go"}}`
+const consoleLayoutFixture = `{"schemaVersion":1,"roots":{"webui":"webui","modules":"internal/module","consoleExtensions":"internal/console/extensions","tools":".tools/bin","release":"dist"},"webui":{"moduleFacet":"binding/webui/web","source":"webui/src","platformStyles":"webui/src/styles.css","registryOutput":"webui/src/generated/webui-registry.ts","specOutput":"webui/src/generated/openapi-spec.ts"},"generatedArtifacts":{"openapi":"api/openapi.yaml","operationInventory":"internal/transport/http/api/operation_inventory.gen.go"}}`
 
 const specContractFixture = `openapi: 3.0.3
 info:
@@ -45,7 +45,7 @@ func writeSpecFixtureRepository(t *testing.T) (string, projectlayout.Layout) {
 	if err := os.MkdirAll(filepath.Join(root, "internal", "module"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".scaffold", "layout.json"), []byte(specLayoutFixture), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".scaffold", "layout.json"), []byte(consoleLayoutFixture), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "webui", "src", "styles.css"), []byte(":root{}"), 0o644); err != nil {

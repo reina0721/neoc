@@ -33,16 +33,14 @@ func (a *Application) executeIAMResetPassword(ctx context.Context, username, pas
 		return fmt.Errorf("create kernel: %w", err)
 	}
 	capabilities, err := kernelcomposition.Compose(runtime, kernelcomposition.Options{
-		Logger: kernelcomposition.ConfiguredLoggerReplacement,
-		Clock:  a.config.Clock,
+		Logger:   kernelcomposition.ConfiguredLoggerReplacement,
+		Clock:    a.config.Clock,
+		Messages: a.blueprint.messages,
 	})
 	if err != nil {
 		return fmt.Errorf("compose application capabilities: %w", err)
 	}
-	bindings := append([]config.Binding{
-		kernelcomposition.HTTPConfiguration(),
-	}, applicationOwnedConfigurationBindings(a.blueprint.features)...)
-	coordinator, err := kernel.NewCoordinator(runtime, bindings...)
+	coordinator, err := kernel.NewCoordinator(runtime, a.blueprint.invocationConfigurationBindings()...)
 	if err != nil {
 		return fmt.Errorf("create configuration coordinator: %w", err)
 	}
@@ -62,7 +60,7 @@ func (a *Application) executeIAMResetPassword(ctx context.Context, username, pas
 	if err != nil {
 		return err
 	}
-	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig(), a.blueprint.features)
+	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig())
 	if err != nil {
 		return err
 	}

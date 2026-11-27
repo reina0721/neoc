@@ -26,12 +26,12 @@ tar -xf go-scaffold-template.tar -C <target-directory>
 
 ### 在源码副本中摘除 Todo
 
-默认产品随附 Todo。要裁剪后端，在 `internal/console/catalog/catalog.go` 的产品选择中移除 `todo(),`。物理移除时，同时在 `internal/console/features.go` 取走 `catalog.Todo: todoFeature` 工厂关联，删除 `internal/console/catalog/todo.go`、`internal/console/todo*.go` 与 `internal/module/todo/`。其余模块继续通过原有装配入口工作。
+在派生产品的源码副本中移除 `internal/console/extensions/todo/` 并重新生成，Console 即停止发布 Todo 的所有入口。完整源码裁剪还包括 `internal/module/todo/`。必备业务的产品约束和运行顺序由 Console 维护。
 
 在副本中重新生成 HTTP 契约、编译并用新配置验证。仅含 Go 后端的副本使用相同命令。
 
 ```powershell
-go generate ./...
+go generate ./internal/transport/http/api
 go build ./...
 ```
 

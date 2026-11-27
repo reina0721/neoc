@@ -1,10 +1,11 @@
-package console
+package todo
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
+	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
 	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 	todohandler "github.com/rin721/go-scaffold-template/internal/module/todo/handler"
 	todoservice "github.com/rin721/go-scaffold-template/internal/module/todo/service"
@@ -12,10 +13,10 @@ import (
 
 // todoAuthorizerAdapter 只负责在两个项目自有模块契约之间映射。
 type todoAuthorizerAdapter struct {
-	authorizeAction func(context.Context, authmodel.Principal, authmodel.Action, authmodel.ResourceFacts) error
+	authorizeAction extensionapi.AuthorizeAction
 }
 
-func newTodoAuthorizerAdapter(authorizeAction func(context.Context, authmodel.Principal, authmodel.Action, authmodel.ResourceFacts) error) (todoservice.Authorizer, error) {
+func newTodoAuthorizerAdapter(authorizeAction extensionapi.AuthorizeAction) (todoservice.Authorizer, error) {
 	if authorizeAction == nil {
 		return nil, fmt.Errorf("auth service for Todo is nil")
 	}

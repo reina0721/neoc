@@ -12,6 +12,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	redisserver "github.com/alicebob/miniredis/v2/server"
 	"github.com/rin721/go-scaffold-template/components/scheduler"
+	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
 	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
 	"github.com/rin721/go-scaffold-template/internal/module"
 	"github.com/rin721/go-scaffold-template/pkg/cache"
@@ -83,14 +84,15 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	factory.blueprint.features = append(factory.blueprint.features, applicationFeature{
-		id: "reports",
-		build: func(applicationFeatureRuntimeInput) (applicationFeatureRuntime, error) {
-			return applicationFeatureRuntime{Contribution: module.Contribution{
-				ID: "reports", Schedules: []schedule.Binding{binding},
-			}}, nil
-		},
-	})
+	factory.runtimeExtensions = func(deps extensionRuntimeDependencies) ([]extensionapi.Runtime, error) {
+		selected, err := generatedRuntimeExtensions(deps)
+		if err != nil {
+			return nil, err
+		}
+		return append(selected, extensionapi.Runtime{Contribution: module.Contribution{
+			ID: "reports", Schedules: []schedule.Binding{binding},
+		}}), nil
+	}
 	if err := coordinator.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -8,8 +8,8 @@ import (
 	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
 )
 
-func composeI18n(plan *app.Plan) (app.Added[pkgi18n.Translator], error) {
-	definition, err := i18napp.Definition()
+func composeI18n(plan *app.Plan, catalog pkgi18n.Catalog) (app.Added[pkgi18n.Translator], error) {
+	definition, err := i18napp.Definition(catalog)
 	if err != nil {
 		return app.Added[pkgi18n.Translator]{}, fmt.Errorf("define i18n app: %w", err)
 	}

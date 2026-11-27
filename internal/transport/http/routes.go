@@ -30,8 +30,8 @@ type OperationGate interface {
 	Enforce(context.Context, string) error
 }
 
-// NewRouteBinding 从完整 registrations 建立单轨 Huma 路由。
-func NewRouteBinding(gate OperationGate, registrations ...humabinding.Registration) (http.Handler, error) {
+// NewRouteBinding 校验实际注册的每条业务路由与静态目录一致，再交付 Huma 路由。
+func NewRouteBinding(gate OperationGate, definitions []humabinding.Definition, registrations ...humabinding.Registration) (http.Handler, error) {
 	if nilInterface(gate) {
 		return nil, fmt.Errorf("HTTP operation gate is nil")
 	}
@@ -46,12 +46,21 @@ func NewRouteBinding(gate OperationGate, registrations ...humabinding.Registrati
 		httpx.WriteProblem(w, r, &httpx.StatusError{StatusCode: http.StatusMethodNotAllowed, Code: "method_not_allowed", Message: "method not allowed"})
 	})
 	router.Use(requireSingleJSONDocument, httpx.AcceptJSONHandler())
-	api := newHumaAPI(router, gate)
+	contract := newRouteContract(definitions)
+	api := documentingHumaAPI{API: newHumaAPI(router, gate, contract.allow)}
 	for index, registration := range registrations {
 		if registration == nil {
 			return nil, fmt.Errorf("Huma registration %d is nil", index)
 		}
 		registration(api)
+		if contract.err != nil {
+			return nil, contract.err
+		}
+	}
+	for _, definition := range definitions {
+		if !contract.seen[definition.ID] {
+			return nil, fmt.Errorf("Huma operation %q declared in the static catalog is missing at runtime", definition.ID)
+		}
 	}
 	return router, nil
 }

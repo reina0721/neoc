@@ -7,14 +7,13 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,20 +21,21 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/cli"
 )
 
-// TestTodoSourceRemoval 从当前源码制作隔离副本，移除 Todo 源码、模块选择和工厂关联。
+// TestTodoSourceRemoval 从当前源码制作隔离副本，摘除 Todo 业务及其产品扩展目录。
 // 用正式 CLI、生成器和 HTTP 入口验证余下应用的完整装配。
 func TestTodoSourceRemoval(t *testing.T) {
 	if testing.Short() {
 		t.Skip("需要重新构建并启动隔离的应用副本")
 	}
 	directory := t.TempDir()
-	copyWithoutTodo(t, directory)
+	copyProductSource(t, directory, "internal/module/todo", "internal/console/extensions/todo")
 	environment := withoutAppEnvironment(os.Environ())
 	goEnvironment := append(append([]string(nil), environment...), "GOWORK=off")
 
 	const openAPI = "api/openapi.yaml"
 	const inventory = "internal/transport/http/api/operation_inventory.gen.go"
 	runCommand(t, directory, goEnvironment, "go", "generate", "./internal/transport/http/api")
+	verifyTodoMessages(t, directory, goEnvironment, "^TestOmittedTodoMessages$")
 	for _, artifact := range []string{openAPI, inventory} {
 		content := readTestFile(t, filepath.Join(directory, filepath.FromSlash(artifact)))
 		assertNoTodo(t, artifact, content)
@@ -45,6 +45,7 @@ func TestTodoSourceRemoval(t *testing.T) {
 			}
 		}
 	}
+	runCommand(t, directory, goEnvironment, "go", "test", "./internal/console", "-run", "^TestProductMigrationRejectsRetiredBaselines$", "-count=1")
 	runCommand(t, directory, goEnvironment, "go", "build", "./...")
 	application := filepath.Join(directory, "app.exe")
 	runCommand(t, directory, goEnvironment, "go", "build", "-o", application, "./cmd/app")
@@ -59,23 +60,9 @@ func TestTodoSourceRemoval(t *testing.T) {
 		}
 	}
 	assertNoTodo(t, "CLI help", runCommand(t, directory, environment, application, "--help"))
-	unknown := exec.CommandContext(t.Context(), application, "todo", "list")
-	unknown.Dir, unknown.Env = directory, environment
-	var exit *exec.ExitError
-	if err := unknown.Run(); !errors.As(err, &exit) || exit.ExitCode() != cli.ExitUsage {
-		t.Fatalf("Todo CLI 移除后期望未注册命令的退出码 %d，得到 %v", cli.ExitUsage, err)
-	}
+	assertUnknownCommand(t, directory, environment, application, "todo", "list")
 
-	setupToken := rand.Text()
-	environment = append(environment,
-		"APP_DATABASE__DSN="+filepath.ToSlash(filepath.Join(directory, "isolated.db")),
-		"APP_IAM__LOCAL__SETUPTOKEN="+setupToken,
-		"APP_WEBUI__HOSTING__ENABLED=false",
-		"APP_HTTP__ADDR=127.0.0.1:0",
-		"APP_MANAGEMENT__ADDR=127.0.0.1:0",
-		"APP_LOGGER__ENCODING=json",
-		"APP_LOGGER__LEVEL=debug",
-	)
+	environment, setupToken := isolatedAppEnvironment(directory, environment)
 	runCommand(t, directory, environment, application, "db", "migrate", "up")
 	assertMigrationStatus(t, runCommand(t, directory, environment, application, "db", "migrate", "status"))
 
@@ -86,17 +73,7 @@ func TestTodoSourceRemoval(t *testing.T) {
 	requestApp(t, client, http.MethodGet, businessURL+"/api/v1/todos", nil, nil, http.StatusNotFound)
 	requestApp(t, client, http.MethodGet, businessURL+"/api/v1/iam/session", nil, nil, http.StatusUnauthorized)
 
-	setupBody, err := json.Marshal(map[string]string{
-		"setupToken": setupToken, "username": "owner", "displayName": "Owner", "password": rand.Text(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	setup, _ := requestApp(t, client, http.MethodPost, businessURL+"/api/v1/iam/setup", setupBody, nil, http.StatusCreated)
-	cookies := setup.Cookies()
-	if len(cookies) == 0 {
-		t.Fatal("IAM 首次设置未建立会话")
-	}
+	cookies := setupAppOwner(t, client, businessURL, setupToken)
 	for _, endpoint := range []string{"/api/v1/iam/session", "/api/v1/auth/audit", "/api/v1/organization/departments", "/api/v1/navigation/menus"} {
 		requestApp(t, client, http.MethodGet, businessURL+endpoint, nil, cookies, http.StatusOK)
 	}
@@ -109,30 +86,73 @@ func TestTodoSourceRemoval(t *testing.T) {
 	}
 }
 
-func copyWithoutTodo(t *testing.T, directory string) {
+func verifyTodoMessages(t *testing.T, directory string, environment []string, testName string) {
+	t.Helper()
+	fixture := readTestFile(t, filepath.Join("testdata", "todoi18n_test.go"))
+	output := filepath.Join(directory, "internal", "console", "todo_i18n_test.go")
+	if err := os.WriteFile(output, fixture, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runCommand(t, directory, environment, "go", "test", "./internal/console", "-run", testName, "-count=1")
+}
+
+func assertUnknownCommand(t *testing.T, directory string, environment []string, application string, args ...string) {
+	t.Helper()
+	unknown := exec.CommandContext(t.Context(), application, args...)
+	unknown.Dir, unknown.Env = directory, environment
+	var exit *exec.ExitError
+	if output, err := unknown.CombinedOutput(); !errors.As(err, &exit) || exit.ExitCode() != cli.ExitUsage {
+		t.Fatalf("命令 %s 期望未注册，退出码 %d，得到 %v：%s", strings.Join(args, " "), cli.ExitUsage, err, output)
+	}
+}
+
+func isolatedAppEnvironment(directory string, environment []string) ([]string, string) {
+	setupToken := rand.Text()
+	return append(environment,
+		"APP_DATABASE__DSN="+filepath.ToSlash(filepath.Join(directory, "isolated.db")),
+		"APP_IAM__LOCAL__SETUPTOKEN="+setupToken,
+		"APP_WEBUI__HOSTING__ENABLED=false",
+		"APP_HTTP__ADDR=127.0.0.1:0",
+		"APP_MANAGEMENT__ADDR=127.0.0.1:0",
+		"APP_LOGGER__ENCODING=json",
+		"APP_LOGGER__LEVEL=debug",
+	), setupToken
+}
+
+func setupAppOwner(t *testing.T, client *http.Client, businessURL, setupToken string) []*http.Cookie {
+	t.Helper()
+	setupBody, err := json.Marshal(map[string]string{
+		"setupToken": setupToken, "username": "owner", "displayName": "Owner", "password": rand.Text(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup, _ := requestApp(t, client, http.MethodPost, businessURL+"/api/v1/iam/setup", setupBody, nil, http.StatusCreated)
+	cookies := setup.Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("IAM 首次设置未建立会话")
+	}
+	return cookies
+}
+
+// copyProductSource 保留已有生成物，检验源码目录增删后能从原状态重新生成。
+func copyProductSource(t *testing.T, directory string, omitted ...string) {
 	t.Helper()
 	root, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	source := os.DirFS(root)
-	wiringLines := map[string]string{
-		"internal/console/catalog/catalog.go": "todo(),",
-		"internal/console/features.go":        "catalog.Todo: todoFeature,",
-	}
 	for _, tree := range []string{"go.mod", "go.sum", ".scaffold", "api", "cmd", "components", "internal", "locales", "pkg"} {
 		err := fs.WalkDir(source, tree, func(name string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
-			if name == "internal/module/todo" {
-				return fs.SkipDir
-			}
-			if name == "internal/console/catalog/todo.go" || (path.Dir(name) == "internal/console" && strings.HasPrefix(entry.Name(), "todo") && path.Ext(name) == ".go") {
-				return nil
-			}
 			destination := filepath.Join(directory, filepath.FromSlash(name))
 			if entry.IsDir() {
+				if slices.Contains(omitted, name) {
+					return fs.SkipDir
+				}
 				return os.MkdirAll(destination, 0o755)
 			}
 			if !entry.Type().IsRegular() {
@@ -142,28 +162,11 @@ func copyWithoutTodo(t *testing.T, directory string) {
 			if err != nil {
 				return err
 			}
-			if removedLine, ok := wiringLines[name]; ok {
-				lines := strings.Split(string(content), "\n")
-				kept := lines[:0]
-				for _, line := range lines {
-					if strings.TrimSpace(line) != removedLine {
-						kept = append(kept, line)
-					}
-				}
-				if len(kept) != len(lines)-1 {
-					return fmt.Errorf("%s 必须恰好包含一条 %q 接线", name, removedLine)
-				}
-				content = []byte(strings.Join(kept, "\n"))
-				delete(wiringLines, name)
-			}
 			return os.WriteFile(destination, content, 0o644)
 		})
 		if err != nil {
 			t.Fatalf("复制 %s 到临时源码副本：%v", tree, err)
 		}
-	}
-	if len(wiringLines) != 0 {
-		t.Fatalf("未找到待摘除的 Todo 接线文件：%v", wiringLines)
 	}
 }
 

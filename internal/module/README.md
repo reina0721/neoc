@@ -27,7 +27,7 @@ HTTP 模块采用代码优先契约。普通业务模块在 `httpcontract` 声�
 
 各模块契约形态：**Todo** 是完整垂直切片参考。**IAM** 贡献本地账号、Session、RBAC 的 HTTP/WebUI/CLI/config/migration/permission 完成品。**Organization** 贡献组织目录 HTTP/WebUI/migration/permission，并通过自有 `AccountDirectory` port 读取账号可分配事实。**Navigation** 贡献菜单策略 HTTP/WebUI/migration/permission，通过自有 Catalog port 读取代码静态定义，不拥有 Route 或授权关系。**Ops** 的 management HTTP 是独立 management 监听，不参与公开 contract-gen。**Auth** 只提供横切认证来源、授权和审计。**Migration** 聚合各模块显式贡献的 Set Catalog，本身不拥有业务 SQL。新增业务模块按 [应用模块开发指南](../../docs/development/application-module-development.md) 只创建真实需要的 binding。
 
-应用级 Permission Catalog、HTTP Module、WebUI Registration 和 Migration Set 分别类型化聚合；禁止把它们塞入万能 `Contribution`。Permission Catalog 只声明稳定 Key/owner/message ID，不存角色关系、不执行授权；Migration Catalog 不提供跨 set 事务。所有清单仍由 composition 显式列出，禁止扫描、`init` 注册、Service Locator 或全局可变 Registry。
+应用级 Permission Catalog、HTTP Module、WebUI Registration 和 Migration Set 分别类型化聚合；禁止把它们塞入万能 `Contribution`。Permission Catalog 只声明稳定 Key/owner/message ID，不存角色关系、不执行授权；Migration Catalog 不提供跨 set 事务。Console 的扩展目录在构建期选择各类 binding，生成文件显式调用其类型化入口；运行阶段仅借用组合根交付的能力。
 
 新增业务能力先把真实存在的 Model、Repository、Service、Handler、Adapter、binding、配置、migration/运行单元与 contribution 完整收口到 `internal/module/<name>`，不为对称制造空层。只服务该模块的第三方通常进入完整路径 `internal/module/<name>/adapter/<technology>` 并完全封装技术影子；数据库 ORM 是明确例外，只能由模块 `repo` 在项目租约 callback 内使用，不能传播到业务核心或公共契约。不存在无 owner 的全局 `internal/module/adapter`。
 
@@ -37,4 +37,4 @@ HTTP 模块采用代码优先契约。普通业务模块在 `httpcontract` 声�
 
 当前 Auth/JWT 遵循“模块内 Adapter、项目 port 输出”，JWK cache lifecycle、共享刷新、取消和超时都收口在 Auth Adapter；IAM 的 Argon2id Adapter 只依赖官方密码学实现并向 Service 返回项目自有 verification result，PHC 资源策略和事务内渐进重哈希不向其他模块扩散。Observability 因跨业务复用且由进程统一选择和治理，位于 `pkg/observability -> internal/kernel/app/observability -> internal/kernel/composition`。Ops 只消费项目契约，不拥有或导出 Prometheus/OTel 具体实现；运行状态见[运行能力矩阵](../../docs/operations/runtime-capabilities.md)。
 
-禁止自动扫描、`init` 注册、Service Locator、全局可变 Registry，以及让 Handler 直接访问 Repository。
+禁止运行期自动扫描、`init` 注册、Service Locator、全局可变 Registry，以及让 Handler 直接访问 Repository。

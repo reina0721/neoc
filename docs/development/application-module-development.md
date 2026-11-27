@@ -149,6 +149,26 @@ httpcontract <- binding/http <- internal/console/catalog
 
 HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registration → composition 显式聚合 → transport 统一安装 operation metadata、Problem、OperationGate 与 chi route → application Router → Server`。registration 必须能在没有数据库、缓存、网络客户端或业务 Service 的 build mode 下构造 OpenAPI；运行期依赖只允许被 handler closure 捕获。`none`、`bearerAuth`、`webuiSession` 只描述认证 profile，Bearer header、Cookie、Origin 与 CSRF 细节由 Auth 来源或具体模块拥有，transport 不按 URL 前缀猜测。新增模块不得复制 Router、OpenAPI、operation 表或另建协议 DSL。
 
+### 产品扩展目录
+
+每个被 Console 选择的业务在 `internal/console/extensions/<业务ID>/` 下有一份 `extension.json`。直属目录即产品选择，目录名与清单 ID 一致。业务实现、权限定义、协议和 SQL 由 `internal/module/<业务ID>/` 持有。只有需要运行工厂或 CLI 的扩展才在产品目录中添加相应 Go 代码。
+
+例如，一个只发布权限的模块可以提供 `binding/permission.Definitions()`，并声明：
+
+```json
+{"schemaVersion": 1, "id": "reports", "facets": {"permissions": true}}
+```
+
+| 清单字段 | 接入契约 |
+| --- | --- |
+| `http` | 静态协议包的相对路径，取 `binding/http` 或 `binding/http/contract`，提供无资源的 `Registration()`。可选 HTTP 扩展的运行工厂还须交付业务 HTTP registration。 |
+| `configuration`、`permissions`、`migrations`、`webui`、`i18n` | 值为 `true` 时，分别从业务的对应 binding 读取 `Binding()`、`Definitions()`、`Set()`、`Binding()`、`Messages()`。未声明的入口不生成接线。 |
+| `developmentGrants` | 明确需要开发模式授权的扩展声明该项，并由产品包提供 `DevelopmentGrants()`。Blueprint 核对权限定义和开发授权的所属模块，引用其他模块的权限会在应用构造时失败。 |
+| `cli` | 可选业务的产品包提供 `NewCLI(extensionapi.OpenInvocation)`。构造命令时只绑定工厂，执行时才打开单次调用。 |
+| `runtime` | 数组按工厂形参顺序列出所需能力。可用值为 `snapshot`、`database`、`clock`、`idGenerator`、`execution`、`translator`、`authorizeAction`。生成器以普通 Go 调用执行 `NewRuntime(...)`，编译器检查形参，组合根校验返回的业务 ID。空数组表示零参数工厂，省略表示没有运行工厂。 |
+
+在根目录执行 `go generate ./internal/transport/http/api`。这个入口先从目录生成 Go 接线，再生成 OpenAPI 和 operation inventory；旧生成物仍引用已删除的模块时也可使用。提交同一变更中的清单、业务实现与生成物。检查命令为 `go run ./internal/tools/extension-gen --check`。源码摘除在隔离副本中验证；应用运行、配置重载和数据库迁移均不扫描这些目录。新增需要特殊依赖顺序的必备能力时，由 Console 负责跨模块构造、错误处理和资源交接。
+
 ### 4.1 统一 binding 契约清单
 
 业务模块按需提供以下 binding / 接入契约，每类的声明位置、接入方式、维护位置统一如下。仅按真实需要建立对应的 binding，不为了目录对称创建空层。
@@ -160,9 +180,9 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 | cli binding | `binding/cli` | cmd（command）装配 | `internal/module/<name>/binding/cli` |
 | migration binding | `binding/migration` 的独立 Set/版本表/checksum | composition 显式注册到 application Migration Catalog | `internal/module/<name>/binding/migration` |
 | permission binding | `binding/permission` 的精确 Key/owner/description message ID | composition 显式聚合 Permission Catalog，并校验 operation/WebUI 引用 | `internal/module/<name>/binding/permission` |
-| i18n binding | `binding/i18n`（模块自有语言资源 + 窄契约，如 `MessageFiles()`/`fs.FS`/catalog） | composition 显式聚合进 Non-Essential I18n 装配，再按模块注入 `pkg/i18n.Translator` | `internal/module/<name>/binding/i18n` 与模块内语言资源 |
+| i18n binding | `binding/i18n`（`Messages() i18n.Source` 与模块内嵌资源） | composition 显式聚合进 Non-Essential I18n 装配，再按模块注入 `pkg/i18n.Translator` | `internal/module/<name>/binding/i18n` 与模块内语言资源 |
 | middleware | `middleware/`（横切策略） | composition 挂载 | `internal/module/<name>/middleware` |
-| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区，085） | `internal/console` 唯一 WebUI 模块列表选中；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/module/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
+| WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区，085） | 产品清单选择 WebUI 声明；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/module/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
 | schedule binding | `module.go` 构造 `pkg/schedule.Binding` | `module.Contribution.Schedules`，由 application composition 统一聚合 | 模块 Service 与 `module.go` |
 | message binding | 模块 `binding/message` 或 `module.go` 构造 `pkg/messaging` Contract/Producer/Consumer Binding | `module.Contribution.Messages`，由 application composition 聚合 Catalog、解析 Route 并注入窄 Publisher | 模块 wire contract、payload Adapter、Service Handler 与 `module.go` |
 
@@ -282,14 +302,7 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 
 ### 8.4 i18n 接入规范
 
-i18n 是业务模块的正式 binding 契约：业务模块按统一方式提供自身的 i18n 语言资源与 `binding/i18n`，而不是仅由底层 `kernel/app/i18n` 统一处理。业务模块统一通过注入的 `pkg/i18n.Translator` 消费翻译，不自行创建 Translator，不直接读取或依赖 `pkg/i18n` 的默认配置。
-
-- **i18n binding 声明位置**：`internal/module/<name>/binding/i18n`（例如 `catalog.go`），暴露模块自有语言资源（如 `MessageFiles() []string`、`MessagesFS() fs.FS` 或静态 catalog），并在该目录下提供模块语言内容（如 `locales/messages.<lang>.yaml`，相对模块目录）。
-- **接入方式**：`internal/console` 显式聚合各业务模块的 i18n binding 语言资源到 Kernel I18n App（`internal/kernel/app/i18n`）或组装进 `i18n.messageFiles`，再按模块注入 `pkg/i18n.Translator`（如 Todo 的 `HTTPDependencies.Translator`）。Handler 只在呈现边界调用 `Translate`/`MustTranslate`。不引入动态注册/Service Locator，聚合由 composition 显式完成。
-- **统一路径**：全局 `./locales` 仍是默认语言目录与聚合源（由 `internal/kernel/app/i18n` 集中声明 `LocalesDir`）；业务模块自有的 `binding/i18n/locales/` 语言资源可被聚合进同一 Translator。语言文件按 `messages.<lang>.yaml|yml|json` 命名（lang 为 BCP 47，如 `zh-CN`、`en`）。
-- **维护位置**：新增或修改语言内容优先在业务模块自身的 i18n binding 语言资源中维护（`internal/module/<name>/binding/i18n/locales/messages.<lang>.yaml`），并在 `binding/i18n` 暴露、经 composition 聚合；全局 `./locales/messages.<lang>.yaml` 作为聚合/默认源。新增语言即新增对应消息文件并暴露。
-- **消息 ID 约定**：使用 `<domain>.<type>.<key>` 命名，例如 `todo.error.todo_not_found`；同一模块的消息 ID 前缀统一。
-- **禁止行为**：业务 handler 不得绕过注入的 Translator 直接调用 `pkg/i18n.New`，不得复用 `pkg/i18n.DefaultConfig()` 作为应用默认；不得在未提供 i18n binding 的情况下靠全局路径散落声明，不得在不同模块各自建立第二套未聚合的语言资源维护方式。
+模块在 `binding/i18n` 使用 `go:embed` 携带语言文件，提供 `Messages() i18n.Source`，并在产品清单中设置 `"i18n": true`。启动时 Blueprint 校验并冻结所选模块的语言目录，Kernel 与各代共用同一目录。Handler 使用注入的 `pkg/i18n.Translator`；消息 ID 由所属模块定义，例如 `todo.error.todo_not_found`。业务翻译随二进制交付。部署者需要覆盖文案时，通过 `i18n.messageFiles` 指定外部文件。
 
 ## 9. 研究报告最小输出
 

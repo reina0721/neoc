@@ -29,8 +29,9 @@ const (
 
 // Options 保存进程装配显式选择的底层能力。
 type Options struct {
-	Logger LoggerSelection
-	Clock  pkgclock.Clock
+	Logger   LoggerSelection
+	Clock    pkgclock.Clock
+	Messages pkgi18n.Catalog
 }
 
 // Capabilities 保存当前进程已经显式选择的稳定能力入口。
@@ -85,7 +86,7 @@ func Compose(runtime *kernel.Kernel, options Options) (Capabilities, error) {
 	if err != nil {
 		return Capabilities{}, err
 	}
-	i18nOutput, err := composeI18n(plan)
+	i18nOutput, err := composeI18n(plan, options.Messages)
 	if err != nil {
 		return Capabilities{}, err
 	}

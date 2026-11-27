@@ -21,6 +21,7 @@
 ```text
 pkg/i18n/
 ├── builder.go      # 配置补全、校验和底层 bundle 构建
+├── catalog.go      # 收集并冻结内嵌消息
 ├── config.go       # Config、MissingBehavior 等配置类型
 ├── constants.go    # 默认语言、文件扩展名、策略字符串
 ├── defaults.go     # 默认配置和默认值
@@ -34,11 +35,14 @@ pkg/i18n/
 | 字段 | 说明 | 默认值 |
 | --- | --- | --- |
 | `DefaultLanguage` | 默认语言标签，例如 `zh-CN`、`en` | `zh-CN` |
-| `MessageFiles` | 翻译资源文件路径，支持 `.json`、`.yaml`、`.yml` | 空 |
-| `MessageFS` | 资源文件所在文件系统，可传入 `embed.FS` | `os.DirFS(".")` |
+| `Catalog` | 启动期收集的内嵌消息目录 | 空 |
+| `MessageFiles` | 翻译资源文件路径，支持 `.json`、`.yaml`、`.yml`。按列表顺序覆盖同语言、同 ID 的消息 | 空 |
+| `MessageFS` | `MessageFiles` 所在的可选文件系统。为空时由操作系统解析相对工作目录或绝对路径 | 系统文件 |
 | `MissingBehavior` | 缺失翻译策略：`MissingBehaviorError` 或 `MissingBehaviorUseID` | `MissingBehaviorError` |
 
 `New(nil)` 会创建一个空翻译器。它适合测试或逐步接入，但没有资源文件时，实际翻译默认会返回缺失消息错误。
+
+产品组合根可调用 `BuildCatalog` 汇总所选模块的 `Source`。每个来源提供自己的标识和 `fs.FS`，目录从 `locales/messages.<lang>.<format>` 读取消息。同一语言和消息 ID 只能有一个内嵌声明。Catalog 在构建后固定，可在多次构造 Translator 时复用。
 
 ## 资源文件格式
 

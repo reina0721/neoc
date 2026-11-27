@@ -8,19 +8,21 @@
 2. 在仓库根目录执行：
 
    ```powershell
-   go generate ./...
+   go generate ./internal/transport/http/api
    ```
 
-   这会运行 `internal/tools/contract-gen`，由 `internal/console/catalog` 的 `HTTPRegistrations(SelectedFeatures())` 提供默认产品选中的静态声明，生成以下产物：
+   该入口先运行 `extension-gen`，将产品目录中声明的 HTTP binding 写成 `catalog.HTTPRegistrations()` 的静态接线。随后 `contract-gen` 读取这些无资源声明，生成以下产物：
 
    - `api/openapi.yaml` —— 公开契约产物；
    - `internal/transport/http/api/operation_inventory.gen.go` —— operation identity 与 policy inventory。
 
-3. 审阅生成 diff；`go generate` 后必须 clean diff（`git diff --exit-code -- api internal/transport/http/api`）。
+3. 审阅 Go 接线和 API 产物。使用 `go run ./internal/tools/extension-gen --check` 校验前者，`go test ./internal/tools/contract-gen` 逐字比对后者并检查离线依赖闭包。
 4. 生成器输出必须与既有契约语义兼容：CI 用 `oasdiff breaking` 对照上一个已提交 `api/openapi.yaml` 基线，新增公共破坏必须先采用版本/弃用策略并记录决策，不能简单更新一份副本绕过。
 5. 浏览器契约快照：`go run ./cmd/app webui generate` 从本文件渲染 `webui/src/generated/openapi-spec.ts`（JSON 对象，Admin WebUI 的 openapi 模块以「API 文档 + 在线调试」后台模块展示与执行该契约，075/007——层级分类多页面：总览 → 分类接口列表 → 接口文档/调试页 + 独立数据模型页）。该快照是同一产物的 JSON 变换，不是第二份权威；`webui generate --check` 严格比对，避免与契约漂移。
 
 ## 运行期绑定
+
+同一个 operation ID 只能对应一个 method/path，每个 method/path 也只能注册一次。生成阶段报告冲突双方。候选代将实际注册的业务路由与 Blueprint 逐项核对，检查 ID、method、path、认证方式、policy、scope 与 action。缺失、多出或变更操作会拒绝此次发布，当前代继续服务。management 监听独立装配。
 
 `internal/transport/http` 是唯一 route binding owner：Huma 从模块无资源 registration 生成 schema/校验并绑定 chi route，transport 统一执行 operation gate、Huma 校验错误到项目 Problem 的转换和问题呈现。运行时路由、静态 OpenAPI、policy 与 observability inventory 消费同一 registration authority；不再存在自研 contract DSL、dispatcher、重复 kin-openapi validation 或手工 codec/renderer。新增业务模块不复制 Router、validator 或 method/path。
 

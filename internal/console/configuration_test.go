@@ -2,46 +2,37 @@ package console
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
-	"github.com/rin721/go-scaffold-template/internal/console/catalog"
 	"github.com/rin721/go-scaffold-template/internal/permission"
 )
 
-func TestApplicationFeaturesUseProductSelection(t *testing.T) {
-	features, err := applicationFeatures(nil)
-	if err != nil || len(features) != 0 {
-		t.Fatalf("未选择业务模块却得到运行接线 %v，error = %v", features, err)
-	}
-	if _, err := applicationFeatures([]catalog.Feature{{ID: "missing-runtime"}}); err == nil || !strings.Contains(err.Error(), "missing-runtime") {
-		t.Fatalf("所选模块缺少运行工厂时未报告其 ID，error = %v", err)
-	}
-}
-
-func testApplicationFeatures(t *testing.T) []applicationFeature {
-	t.Helper()
-	features, err := applicationFeatures(catalog.SelectedFeatures())
+func TestDeclaredPermissionRequiresExplicitDevelopmentGrant(t *testing.T) {
+	const key = "iam:account:read"
+	blueprint, err := newApplicationBlueprint()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return features
+	if _, found := blueprint.permissions.Lookup(key); !found {
+		t.Fatalf("已选择的 IAM 权限 %s 未进入目录", key)
+	}
+	if slices.Contains(blueprint.developmentGrants, key) {
+		t.Fatalf("IAM 权限 %s 被隐式授予匿名用户", key)
+	}
 }
 
-func TestDeclaringFeaturePermissionDoesNotGrantAnonymousAccess(t *testing.T) {
-	const key = "example:admin"
-	features := []applicationFeature{{permissions: []permission.Definition{{
-		Key: key, OwnerModuleID: "example", DescriptionMessageID: "permission.example.admin", Risk: permission.RiskElevated,
-	}}}}
-	catalog, err := applicationPermissionCatalog(features)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := catalog.Lookup(key); !ok {
-		t.Fatal("权限目录未收录模块声明")
-	}
-	if slices.Contains(developmentGrants(features), key) {
-		t.Fatal("权限声明被隐式授予匿名用户")
+func TestExtensionPermissionsRejectIncorrectOwnership(t *testing.T) {
+	definition := permission.Definition{Key: "reports:read", OwnerModuleID: "reports", DescriptionMessageID: "permission.reports.read", Risk: permission.RiskStandard}
+	for name, registrations := range map[string][]extensionPermissions{
+		"定义归属不同":         {{owner: "another", definitions: []permission.Definition{definition}}},
+		"给其他模块的权限授予开发授权": {{owner: "reports", definitions: []permission.Definition{definition}}, {owner: "another", developmentGrants: []string{"reports:read"}}},
+		"给未声明的权限授予开发授权":  {{owner: "reports", developmentGrants: []string{"reports:write"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, grants, err := applicationPermissions(registrations); err == nil || len(grants) != 0 {
+				t.Fatalf("错误的权限归属未被拒绝：%v，%v", grants, err)
+			}
+		})
 	}
 }
 
@@ -60,7 +51,11 @@ func TestApplicationOwnedConfigurationBindingsAreCompleteAndOrdered(t *testing.T
 		{capabilityID: "application.webui.hosting", configPath: "webui"},
 	}
 
-	bindings := applicationOwnedConfigurationBindings(testApplicationFeatures(t))
+	blueprint, err := newApplicationBlueprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bindings := blueprint.configurationBindings()
 	if len(bindings) != len(want) {
 		t.Fatalf("bindings = %#v", bindings)
 	}

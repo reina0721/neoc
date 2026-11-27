@@ -15,12 +15,15 @@ todo/
 │   ├── config/             # todo 配置节
 │   ├── cli/                # 显式 actor 的 Application command
 │   ├── http/               # Huma typed input/output 与无资源 registration
+│   ├── i18n/               # 随模块交付的内嵌翻译
 │   ├── migration/          # 三 driver 最终 000001、checksum、独立版本表
 │   └── permission/         # 当前 Todo operation 的精确权限定义
 └── module.go               # 局部纯装配
 ```
 
 `httpcontract` 定义 Todo 的 HTTP DTO 与窄 `Operations` 接口。`handler` 实现这些操作，负责 DTO 映射、读取 `ActorAccess` 和呈现错误。`binding/http` 定义 Huma typed input/output、operation metadata 与无资源 registration。生成器通过产品目录消费静态声明，运行时组合根用同一声明绑定当代处理器。
+
+产品接线在 [Todo 扩展目录](../../console/extensions/todo/extension.json)。在隔离副本中摘除本模块及相应扩展目录后，使用正式生成命令即可同时移除 Todo 的协议、权限、CLI、配置、迁移和翻译。验证使用临时数据库。
 
 ## 业务操作
 

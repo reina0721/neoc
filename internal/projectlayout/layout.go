@@ -27,10 +27,11 @@ type Layout struct {
 
 // Roots 描述仓库级目录。
 type Roots struct {
-	WebUI   string `json:"webui"`
-	Modules string `json:"modules"`
-	Tools   string `json:"tools"`
-	Release string `json:"release"`
+	WebUI             string `json:"webui"`
+	Modules           string `json:"modules"`
+	ConsoleExtensions string `json:"consoleExtensions"`
+	Tools             string `json:"tools"`
+	Release           string `json:"release"`
 }
 
 // WebUILayout 描述 WebUI 与业务模块 WebUI 的关系。
@@ -129,7 +130,8 @@ func (l Layout) Validate(repositoryRoot string) error {
 	}
 	for name, value := range map[string]string{
 		"roots.webui": l.Roots.WebUI, "roots.modules": l.Roots.Modules,
-		"roots.tools": l.Roots.Tools, "roots.release": l.Roots.Release,
+		"roots.consoleExtensions": l.Roots.ConsoleExtensions,
+		"roots.tools":             l.Roots.Tools, "roots.release": l.Roots.Release,
 		"webui.moduleFacet": l.WebUI.ModuleFacet, "webui.source": l.WebUI.Source,
 		"webui.platformStyles": l.WebUI.PlatformStyles, "webui.registryOutput": l.WebUI.RegistryOutput,
 		"webui.specOutput":                      l.WebUI.SpecOutput,
@@ -140,9 +142,13 @@ func (l Layout) Validate(repositoryRoot string) error {
 			return err
 		}
 	}
-	if sameOrNested(l.Roots.WebUI, l.Roots.Modules) || sameOrNested(l.Roots.WebUI, l.Roots.Tools) || sameOrNested(l.Roots.WebUI, l.Roots.Release) ||
-		sameOrNested(l.Roots.Modules, l.Roots.Tools) || sameOrNested(l.Roots.Modules, l.Roots.Release) || sameOrNested(l.Roots.Tools, l.Roots.Release) {
-		return fmt.Errorf("project layout roots overlap")
+	roots := []string{l.Roots.WebUI, l.Roots.Modules, l.Roots.ConsoleExtensions, l.Roots.Tools, l.Roots.Release}
+	for i, root := range roots {
+		for _, other := range roots[i+1:] {
+			if sameOrNested(root, other) {
+				return fmt.Errorf("project layout roots %q and %q overlap", root, other)
+			}
+		}
 	}
 	if !isWithin(l.WebUI.Source, l.Roots.WebUI) {
 		return fmt.Errorf("webui.source %q is outside roots.webui %q", l.WebUI.Source, l.Roots.WebUI)

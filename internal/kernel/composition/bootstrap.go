@@ -15,6 +15,7 @@ import (
 	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
+	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
 )
 
 // Bootstrap 保存 one-shot 启动命令所需的最小装配结果。
@@ -78,7 +79,7 @@ func ConfigurationBindings(application ...config.Binding) ([]config.Binding, err
 	if err != nil {
 		return nil, fmt.Errorf("define bootstrap cache configuration: %w", err)
 	}
-	i18nDefinition, err := i18napp.Definition()
+	i18nDefinition, err := i18napp.Definition(pkgi18n.Catalog{})
 	if err != nil {
 		return nil, fmt.Errorf("define bootstrap i18n configuration: %w", err)
 	}

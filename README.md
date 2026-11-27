@@ -14,6 +14,8 @@
 - Todo 是当前默认保留、可完整删除的学习型业务垂直切片，不是 Kernel 或任何其它业务模块的底座依赖。是否移除 Todo 属于产品范围决策，不能由 migration 或实现便利性暗中决定。
 - 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、身份差异和交付状态以[项目范围与当前状态](docs/repository-scope.md)为当前 authority。
 
+Console 在构建期读取 `internal/console/extensions/<业务ID>/extension.json` 选择业务。增删扩展后，从仓库根运行 `go generate ./internal/transport/http/api`，提交生成的接线及协议产物。业务契约和装配示例见[应用模块开发指南](docs/development/application-module-development.md#产品扩展目录)。
+
 ## 五分钟本地启动
 
 在仓库根运行 `go test ./internal/tools/scaffold-verify -run '^TestIndependentWorker$' -count=1` 可验证仓外消费。测试在临时目录创建消费方自己的 `go.mod`，分别编译最小 Worker、[单机定时 Worker](internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 和[只使用 Redis 执行权的入口](internal/tools/scaffold-verify/testdata/rediscoordination/contenders.go)。

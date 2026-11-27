@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "iam",
+  "facets": {
+    "http": "binding/http/contract",
+    "configuration": true,
+    "permissions": true,
+    "migrations": true,
+    "webui": true,
+    "cli": true
+  }
+}

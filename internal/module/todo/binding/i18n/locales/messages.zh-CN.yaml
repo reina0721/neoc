@@ -1,7 +1,4 @@
-# Todo 模块自有 i18n 语言资源（033 i18n binding）。
-#
-# 维护位置：Todo 的 i18n 语言资源集中在模块自有的 binding/i18n 目录下维护，由
-# internal/module/todo/binding/i18n/catalog.go 暴露，并经 composition 聚合进 Kernel I18n 装配。
+# Todo 模块自有的中文消息，随选择 Todo 的程序嵌入交付。
 # 消息 ID 约定：<domain>.<type>.<key>，例如 todo.error.todo_not_found。
 
 todo.error.todo_invalid_argument:

@@ -240,12 +240,8 @@ func TestExampleConfigSatisfiesApplicationBindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
-	prepared, err := application.prepareTodo(t.Context())
-	if err != nil {
-		t.Fatalf("prepareTodo(config.example.yaml) error = %v", err)
-	}
-	if prepared.module.Service == nil || prepared.coordinator == nil {
-		t.Fatalf("prepared application = %#v", prepared)
+	if err := application.Run(t.Context(), []string{"todo", "list", "--subject", "config-reader", "--scopes", "todos:read"}); err != nil {
+		t.Fatalf("用示例配置执行 Todo 查询：%v", err)
 	}
 }
 
@@ -293,13 +289,11 @@ func TestApplicationServiceFailureUsesSingleStructuredBoundary(t *testing.T) {
 	}
 }
 
-func TestTodoOperationSupervisorOwnsOnlyRuntimeParticipants(t *testing.T) {
+func TestInvocationSupervisorOwnsOnlyRuntimeParticipants(t *testing.T) {
 	events := make([]string, 0, 3)
-	owner, err := newTodoOperationSupervisor([]supervisor.Participant{
-		&compositionParticipant{name: "kernel", events: &events},
-	})
+	owner, err := newInvocationSupervisor(&compositionParticipant{name: "kernel", events: &events}, nil)
 	if err != nil {
-		t.Fatalf("newTodoOperationSupervisor() error = %v", err)
+		t.Fatalf("newInvocationSupervisor() error = %v", err)
 	}
 	if err := owner.RunOperation(t.Context(), func(context.Context) error {
 		events = append(events, "operation")

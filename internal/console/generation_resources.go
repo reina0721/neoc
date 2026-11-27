@@ -357,8 +357,10 @@ func isolateComponentSnapshot(ctx context.Context, snapshot config.Snapshot, pat
 func databaseDefinition() (app.Definition[databaseapp.Access], error) {
 	return databaseapp.Definition()
 }
-func cacheDefinition() (app.Definition[cacheapp.Access], error)     { return cacheapp.Definition() }
-func i18nDefinition() (app.Definition[pkgi18n.Translator], error)   { return i18napp.Definition() }
+func cacheDefinition() (app.Definition[cacheapp.Access], error) { return cacheapp.Definition() }
+func i18nDefinition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], error) {
+	return i18napp.Definition(catalog)
+}
 func storageDefinition() (app.Definition[storageapp.Access], error) { return storageapp.Definition() }
 
 func releaseGenerationResources(

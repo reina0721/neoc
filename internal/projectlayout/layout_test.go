@@ -11,7 +11,7 @@ import (
 func testLayout() Layout {
 	return Layout{
 		SchemaVersion:      1,
-		Roots:              Roots{WebUI: "webui", Modules: "internal/module", Tools: ".tools/bin", Release: "dist"},
+		Roots:              Roots{WebUI: "webui", Modules: "internal/module", ConsoleExtensions: "internal/console/extensions", Tools: ".tools/bin", Release: "dist"},
 		WebUI:              WebUILayout{ModuleFacet: "binding/webui/web", Source: "webui/src", PlatformStyles: "webui/src/styles.css", RegistryOutput: "webui/src/generated/webui-registry.ts", SpecOutput: "webui/src/generated/openapi-spec.ts"},
 		GeneratedArtifacts: GeneratedArtifacts{OpenAPI: "api/openapi.yaml", OperationInventory: "internal/transport/http/api/operation_inventory.gen.go"},
 	}

@@ -3,7 +3,6 @@ package i18n
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -25,19 +24,15 @@ func resolveConfig(cfg *Config) (resolvedConfig, error) {
 
 	resolved := resolvedConfig{
 		DefaultLanguage: defaultTag,
-		MessageFS:       os.DirFS("."),
 		MissingBehavior: DefaultMissingBehavior,
 	}
 	if cfg == nil {
 		return resolved, nil
 	}
 
-	if len(cfg.MessageFiles) > 0 {
-		resolved.MessageFiles = cloneStrings(cfg.MessageFiles)
-	}
-	if cfg.MessageFS != nil {
-		resolved.MessageFS = cfg.MessageFS
-	}
+	resolved.Catalog = cfg.Catalog
+	resolved.MessageFiles = append([]string(nil), cfg.MessageFiles...)
+	resolved.MessageFS = cfg.MessageFS
 	if cfg.MissingBehavior != "" {
 		behavior, err := normalizeMissingBehavior(cfg.MissingBehavior)
 		if err != nil {
@@ -56,17 +51,32 @@ func resolveConfig(cfg *Config) (resolvedConfig, error) {
 }
 
 func buildBundle(cfg resolvedConfig) (*goi18n.Bundle, error) {
-	bundle := goi18n.NewBundle(cfg.DefaultLanguage)
-	bundle.RegisterUnmarshalFunc(messageFormatYAML, yaml.Unmarshal)
-	bundle.RegisterUnmarshalFunc(messageFormatYML, yaml.Unmarshal)
-
-	for _, path := range cfg.MessageFiles {
-		if _, err := bundle.LoadMessageFileFS(cfg.MessageFS, filepath.ToSlash(path)); err != nil {
-			return nil, fmt.Errorf("load message file %q: %w", path, err)
+	bundle := newBundle(cfg.DefaultLanguage)
+	for _, file := range cfg.Catalog.files {
+		if err := bundle.AddMessages(file.Tag, file.Messages...); err != nil {
+			return nil, fmt.Errorf("load built-in message file %q: %w", file.Path, err)
 		}
 	}
 
+	for _, path := range cfg.MessageFiles {
+		var err error
+		if cfg.MessageFS == nil {
+			_, err = bundle.LoadMessageFile(path)
+		} else {
+			_, err = bundle.LoadMessageFileFS(cfg.MessageFS, filepath.ToSlash(path))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("load message file %q: %w", path, err)
+		}
+	}
 	return bundle, nil
+}
+
+func newBundle(defaultLanguage language.Tag) *goi18n.Bundle {
+	bundle := goi18n.NewBundle(defaultLanguage)
+	bundle.RegisterUnmarshalFunc(messageFormatYAML, yaml.Unmarshal)
+	bundle.RegisterUnmarshalFunc(messageFormatYML, yaml.Unmarshal)
+	return bundle
 }
 
 func normalizeMissingBehavior(behavior MissingBehavior) (MissingBehavior, error) {
@@ -91,12 +101,6 @@ func validateMessageFile(path string) error {
 	default:
 		return fmt.Errorf("unsupported message file extension %q for %q", filepath.Ext(path), path)
 	}
-}
-
-func cloneStrings(values []string) []string {
-	cloned := make([]string, len(values))
-	copy(cloned, values)
-	return cloned
 }
 
 func isMissingMessageError(err error) bool {

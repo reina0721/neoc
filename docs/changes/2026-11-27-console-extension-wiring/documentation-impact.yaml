@@ -1,0 +1,31 @@
+schema_version: 1
+change: 2026-11-27-console-extension-wiring
+areas:
+  - id: repository
+    decision: updated
+    documents: [docs/repository-scope.md]
+    reason: 新增仓内产品目录选择及其验收边界
+  - id: startup
+    decision: updated
+    documents: [README.md]
+    reason: 开发者增删扩展后需从指定入口生成
+  - id: module
+    decision: updated
+    documents: [docs/development/application-module-development.md]
+    reason: 记录声明类型、产品目录与运行工厂接口
+  - id: capability
+    decision: updated
+    documents: [docs/architecture/README.md]
+    reason: 区分独立宿主、产品装配与代际资源所有权
+  - id: api
+    decision: updated
+    documents: [api/README.md]
+    reason: 生成 HTTP 契约前先更新产品接线
+  - id: configuration
+    decision: updated
+    documents: [docs/configuration/README.md]
+    reason: 自动装入内嵌翻译并支持部署者明确覆盖
+  - id: delivery
+    decision: updated
+    documents: [docs/operations/build-and-container.md]
+    reason: 两种质量脚本验证扩展与 API 产物新鲜度

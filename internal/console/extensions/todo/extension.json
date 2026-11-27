@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "todo",
+  "facets": {
+    "http": "binding/http",
+    "configuration": true,
+    "permissions": true,
+    "migrations": true,
+    "developmentGrants": true,
+    "i18n": true,
+    "cli": true,
+    "runtime": [
+      "snapshot",
+      "database",
+      "clock",
+      "idGenerator",
+      "execution",
+      "translator",
+      "authorizeAction"
+    ]
+  }
+}

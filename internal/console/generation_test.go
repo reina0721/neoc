@@ -22,14 +22,8 @@ import (
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
-	authmigration "github.com/rin721/go-scaffold-template/internal/module/auth/binding/migration"
-	iammigration "github.com/rin721/go-scaffold-template/internal/module/iam/binding/migration"
-	navigationmigration "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/migration"
-	organizationmigration "github.com/rin721/go-scaffold-template/internal/module/organization/binding/migration"
-	migrationbinding "github.com/rin721/go-scaffold-template/internal/module/todo/binding/migration"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
 	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
-	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
 )
 
@@ -735,7 +729,7 @@ func newGenerationTestCoordinator(t *testing.T, configPath string) (*consoleGene
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
-	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings(testApplicationFeatures(t))...)
+	bindings, err := kernelcomposition.ConfigurationBindings(factory.blueprint.configurationBindings()...)
 	if err != nil {
 		t.Fatalf("ConfigurationBindings() error = %v", err)
 	}
@@ -838,18 +832,12 @@ func prepareTodoSchema(t *testing.T, path string) {
 	cfg := pkgdatabase.DefaultConfig()
 	cfg.Driver = pkgdatabase.DriverSQLite
 	cfg.DSN = filepath.ToSlash(path)
-	for _, set := range []dbmigrate.Set{authmigration.Set(), iammigration.Set(), navigationmigration.Set(), organizationmigration.Set(), migrationbinding.Set()} {
-		runner, err := dbmigrate.New(t.Context(), dbmigrate.Config{Database: cfg, LockTimeout: 5 * time.Second}, set)
-		if err != nil {
-			t.Fatalf("New migration runner(%s/%s) error = %v", path, set.Name, err)
-		}
-		if err := runner.Up(t.Context()); err != nil {
-			_ = runner.Close()
-			t.Fatalf("Migration up(%s/%s) error = %v", path, set.Name, err)
-		}
-		if err := runner.Close(); err != nil {
-			t.Fatalf("Close migration runner(%s/%s) error = %v", path, set.Name, err)
-		}
+	service, err := applicationMigrationService(config.Snapshot{}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Up(t.Context()); err != nil {
+		t.Fatalf("初始化应用测试数据库 %s：%v", path, err)
 	}
 }
 

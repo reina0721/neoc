@@ -9,7 +9,7 @@ import (
 )
 
 func TestDefinitionContributesConfiguredTranslator(t *testing.T) {
-	definition, err := Definition()
+	definition, err := Definition(pkgi18n.Catalog{})
 	if err != nil {
 		t.Fatalf("Definition() error = %v", err)
 	}

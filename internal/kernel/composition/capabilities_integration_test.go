@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/rin721/go-scaffold-template/internal/kernel"
@@ -28,10 +29,20 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	storageV2 := filepath.Join(directory, "storage-v2")
 	storageInvalid := filepath.Join(directory, "storage-invalid")
 	storageRestart := filepath.Join(directory, "storage-restart")
+	overridePath := filepath.Join(directory, "override.zh-CN.yaml")
+	if err := os.WriteFile(overridePath, []byte("welcome: 外部文案\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	messages, err := pkgi18n.BuildCatalog(pkgi18n.Source{Owner: "fixture", Files: fstest.MapFS{
+		"locales/messages.zh-CN.yaml": {Data: []byte("welcome: 内嵌文案\n")},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	writeCapabilityConfig(t, configPath, databasePath, "disabled", "error", "[]", storageV1)
 
 	runtime := newTestRuntime(t, config.FileSource(configPath))
-	capabilities, err := Compose(runtime, Options{Clock: clock.System()})
+	capabilities, err := Compose(runtime, Options{Clock: clock.System(), Messages: messages})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}
@@ -46,6 +57,9 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = coordinator.Stop(context.Background()) })
 
+	if got, err := capabilities.I18n.Translate("zh-CN", pkgi18n.Text("welcome")); err != nil || got != "内嵌文案" {
+		t.Fatalf("内嵌文案 = %q, %v", got, err)
+	}
 	if _, err := capabilities.I18n.Translate("zh-CN", pkgi18n.Text("missing")); err == nil {
 		t.Fatal("initial I18n missing message error = nil")
 	}
@@ -61,7 +75,7 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	}
 	putStorageValue(t, capabilities.Storage, "v1.txt", "v1")
 
-	writeCapabilityConfig(t, configPath, databasePath, "disabled", "use-id", "[]", storageV2)
+	writeCapabilityConfig(t, configPath, databasePath, "disabled", "use-id", "["+yamlString(overridePath)+"]", storageV2)
 	result, err := coordinator.Reload(t.Context())
 	if err != nil {
 		t.Fatalf("Reload(v2) error = %v", err)
@@ -71,6 +85,9 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	}
 	if capabilities.I18n != initialI18n || capabilities.Storage != initialStorage {
 		t.Fatal("stable I18n or Storage facade identity changed")
+	}
+	if got, err := capabilities.I18n.Translate("zh-CN", pkgi18n.Text("welcome")); err != nil || got != "外部文案" {
+		t.Fatalf("覆盖文案 = %q, %v", got, err)
 	}
 	text, err := capabilities.I18n.Translate("zh-CN", pkgi18n.Text("missing"))
 	if err != nil || text != "missing" {
@@ -89,6 +106,9 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	}
 	if result.Applied {
 		t.Fatalf("Reload(invalid i18n) result = %#v, want not applied", result)
+	}
+	if got, err := capabilities.I18n.Translate("zh-CN", pkgi18n.Text("welcome")); err != nil || got != "外部文案" {
+		t.Fatalf("候选失败后的文案 = %q, %v", got, err)
 	}
 	if _, err := os.Stat(storageInvalid); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("invalid candidate created storage path: %v", err)

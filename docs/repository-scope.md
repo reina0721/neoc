@@ -23,6 +23,7 @@
 | 范围 | 当前状态 | 当前证据 | 不应声称 |
 | --- | --- | --- | --- |
 | 独立消费者 | 后台工程可按需选择任务监督、代际换代、本地定时调度或 Redis 执行权 | [仓外消费者验收](../internal/tools/scaffold-verify/worker_test.go)分别编译入口并检查实际依赖 | 独立发布、长期版本兼容仍待首发决策 |
+| Console 产品扩展 | 单个 Go module 内按产品目录生成业务接线。默认选中 Todo，隔离副本可以摘除它并运行其余服务 | [源码摘除验收](../internal/tools/scaffold-verify/todo_removal_test.go)、[新增扩展验收](../internal/tools/scaffold-verify/extension_test.go) | 部署时安装、独立发行业务插件属于另一个产品范围 |
 | 根 Go 工程 | 当前 root build、Go quality、CLI、API、migration 和 release 配置的事实范围 | `go.mod`、`cmd/app`、`internal/console`、`.github/workflows` | 不应把其它前端或历史目录自动视为同一运行时 |
 | Admin WebUI | 当前工作树包含 Go 托管端、模块 WebUI 声明和 HTTP manifest。完整 Admin WebUI 根目录缺失 | `internal/webuihost`、`internal/webui`、`internal/module/*/binding/webui` | 依赖前端源码和资源的生成、构建与浏览器验收需要在提供对应资源后执行 |
 | 独立前端 | 当前工作树没有独立前端根目录 | 根目录与 Go 构建入口 | 不属于本次后端交付 |

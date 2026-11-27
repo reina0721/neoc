@@ -13,6 +13,7 @@ import (
 	"github.com/rin721/go-scaffold-template/components/httpserver"
 	"github.com/rin721/go-scaffold-template/components/reload"
 	"github.com/rin721/go-scaffold-template/components/scheduler"
+	"github.com/rin721/go-scaffold-template/internal/console/extensionapi"
 	kernelalerting "github.com/rin721/go-scaffold-template/internal/kernel/app/alerting"
 	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
@@ -53,15 +54,16 @@ import (
 )
 
 type applicationGenerationFactory struct {
-	logging         *kernellogging.Manager
-	clock           clock.Clock
-	blueprint       *applicationBlueprint
-	hub             *httpserver.ListenerHub
-	managementHub   *httpserver.ListenerHub
-	scheduleHub     *scheduleapp.Hub
-	messagingHub    *messagingapp.Hub
-	opsRuntime      *opsRuntimeSource
-	applicationName string
+	logging           *kernellogging.Manager
+	clock             clock.Clock
+	blueprint         *applicationBlueprint
+	hub               *httpserver.ListenerHub
+	managementHub     *httpserver.ListenerHub
+	scheduleHub       *scheduleapp.Hub
+	messagingHub      *messagingapp.Hub
+	opsRuntime        *opsRuntimeSource
+	applicationName   string
+	runtimeExtensions func(extensionRuntimeDependencies) ([]extensionapi.Runtime, error)
 
 	loggerPool    *resourcePool[logger.Logger]
 	databasePool  *resourcePool[databaseapp.Access]
@@ -164,15 +166,16 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 	factory := &applicationGenerationFactory{
 		logging: logging, clock: currentClock, blueprint: blueprint, hub: hub, managementHub: managementHub,
 		scheduleHub: scheduleapp.NewHub(), messagingHub: messagingapp.NewHub(), applicationName: applicationName,
-		build:         opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
-		loggerPool:    newResourcePool[logger.Logger]("logger"),
-		databasePool:  newResourcePool[databaseapp.Access]("database"),
-		cachePool:     newResourcePool[cacheapp.Access]("cache"),
-		i18nPool:      newResourcePool[i18n.Translator]("i18n"),
-		storagePool:   newResourcePool[storageapp.Access]("storage"),
-		executionPool: newResourcePool[executionapp.Access]("execution"),
-		metricsPool:   newResourcePool[pkgobservability.Metrics]("observability.metrics"),
-		failures:      make(chan error, 8),
+		runtimeExtensions: generatedRuntimeExtensions,
+		build:             opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
+		loggerPool:        newResourcePool[logger.Logger]("logger"),
+		databasePool:      newResourcePool[databaseapp.Access]("database"),
+		cachePool:         newResourcePool[cacheapp.Access]("cache"),
+		i18nPool:          newResourcePool[i18n.Translator]("i18n"),
+		storagePool:       newResourcePool[storageapp.Access]("storage"),
+		executionPool:     newResourcePool[executionapp.Access]("execution"),
+		metricsPool:       newResourcePool[pkgobservability.Metrics]("observability.metrics"),
+		failures:          make(chan error, 8),
 	}
 	factory.opsRuntime = &opsRuntimeSource{}
 	return factory, nil
@@ -270,7 +273,7 @@ func (f *applicationGenerationFactory) Prepare(
 		return abort(err)
 	}
 	generation.i18n, reused, err = f.i18nPool.acquire(ctx, i18nDigest, func(ctx context.Context) (i18n.Translator, func(context.Context) error, error) {
-		definition, buildErr := i18nDefinition()
+		definition, buildErr := i18nDefinition(f.blueprint.messages)
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
@@ -339,7 +342,7 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "application.alerting")
 
-	authConfig, err := authconfig.Decode(snapshot, developmentGrants(f.blueprint.features)...)
+	authConfig, err := authconfig.Decode(snapshot, f.blueprint.developmentGrants...)
 	if err != nil {
 		return abort(err)
 	}
@@ -355,7 +358,7 @@ func (f *applicationGenerationFactory) Prepare(
 	if err != nil {
 		return abort(err)
 	}
-	migrationService, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig(), f.blueprint.features)
+	migrationService, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig())
 	if err != nil {
 		return abort(err)
 	}
@@ -430,34 +433,34 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "messaging")
 
-	features := generation.blueprint.features
-	contributions := make([]module.Contribution, 0, len(features)+5)
-	registrations := make([]humabinding.Registration, 0, len(features)+4)
+	extensions, err := f.runtimeExtensions(extensionRuntimeDependencies{
+		Snapshot: snapshot, Database: databaseAccess, Clock: f.clock, IDGenerator: idgen.UUID(),
+		Execution: generation.execution.value(), Translator: generation.i18n.value(),
+		AuthorizeAction: generation.authModule.Service.EnforceAction,
+	})
+	if err != nil {
+		return abort(err)
+	}
+	contributions := make([]module.Contribution, 0, len(extensions)+5)
+	registrations := make([]humabinding.Registration, 0, len(extensions)+4)
 	registrations = append(registrations,
 		authhttp.HumaRegistration(generation.authModule.AuditHandler),
 		iamhttp.HumaRegistration(generation.iamModule.Handler),
 	)
-	featureInput := applicationFeatureRuntimeInput{
-		Snapshot: snapshot, Database: databaseAccess, Clock: f.clock, IDGenerator: idgen.UUID(),
-		Execution: generation.execution.value(), Translator: generation.i18n.value(),
-		AuthorizeAction: generation.authModule.Service.EnforceAction,
-	}
-	for _, feature := range features {
-		if feature.build == nil {
-			continue
-		}
-		completed, err := feature.build(featureInput)
-		if err != nil {
-			return abort(fmt.Errorf("compose %s runtime: %w", feature.id, err))
-		}
-		if completed.Contribution.ID != feature.id {
-			return abort(fmt.Errorf("feature %q runtime contribution has module ID %q", feature.id, completed.Contribution.ID))
-		}
+	for _, completed := range extensions {
 		contributions = append(contributions, completed.Contribution)
 		if completed.HTTP != nil {
 			registrations = append(registrations, completed.HTTP)
 		}
-		generation.resourceStats.Built = append(generation.resourceStats.Built, string(feature.id))
+		generation.resourceStats.Built = append(generation.resourceStats.Built, string(completed.Contribution.ID))
+	}
+	registrations = append(registrations,
+		organizationhttp.HumaRegistration(generation.organizationModule.Operations, mutationGuard),
+		navigationhttp.HumaRegistration(generation.navigationModule.Operations, mutationGuard),
+	)
+	apiRoutes, err := httptransport.NewRouteBinding(operationGate, generation.blueprint.httpDefinitions, registrations...)
+	if err != nil {
+		return abort(err)
 	}
 
 	opsConfig, err := opsconfig.Decode(snapshot)
@@ -527,14 +530,6 @@ func (f *applicationGenerationFactory) Prepare(
 		}
 	}
 
-	registrations = append(registrations,
-		organizationhttp.HumaRegistration(generation.organizationModule.Operations, mutationGuard),
-		navigationhttp.HumaRegistration(generation.navigationModule.Operations, mutationGuard),
-	)
-	apiRoutes, err := httptransport.NewRouteBinding(operationGate, registrations...)
-	if err != nil {
-		return abort(err)
-	}
 	manifestHandler, err := newWebUIManifestHandler(generation.blueprint.webuiCatalog, navigationPolicyProvider(generation.navigationModule.Service, generation.blueprint.webuiCatalog), generation.authModule.Service, applicationWebUIAvailability)
 	if err != nil {
 		return abort(err)

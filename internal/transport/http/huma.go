@@ -17,7 +17,7 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 )
 
-func newHumaAPI(router chi.Router, gate OperationGate) huma.API {
+func newHumaAPI(router chi.Router, gate OperationGate, allowOperation func(*huma.Operation) bool) huma.API {
 	config := huma.DefaultConfig("go-scaffold-template HTTP API", "1.0.0-rc.1")
 	config.Info.Description = "当前模板的公开 HTTP 契约。所有失败使用 RFC 9457 Problem Details；operation 的认证与授权由项目 gate 统一执行。"
 	config.OpenAPIPath = ""
@@ -29,7 +29,7 @@ func newHumaAPI(router chi.Router, gate OperationGate) huma.API {
 		humabinding.SecurityWebUISession: {Type: "apiKey", In: "cookie", Name: "go_scaffold_session"},
 	}
 
-	adapter := &problemAdapter{Adapter: humachi.NewAdapter(router)}
+	adapter := &problemAdapter{Adapter: humachi.NewAdapter(router), allowOperation: allowOperation}
 	api := huma.NewAPI(config, adapter)
 	api.UseMiddleware(humaOperationGate(gate))
 	return api
@@ -77,12 +77,17 @@ func BuildHumaOperationCatalog(registrations ...humabinding.Registration) ([]hum
 }
 
 func buildHumaAPI(registrations []humabinding.Registration) (huma.API, error) {
-	api := newHumaAPI(chi.NewRouter(), nil)
+	baseAPI := newHumaAPI(chi.NewRouter(), nil, nil)
+	documents := newOperationDocuments(baseAPI.OpenAPI())
+	api := documentingHumaAPI{API: baseAPI, document: documents.add}
 	for index, registration := range registrations {
 		if registration == nil {
 			return nil, fmt.Errorf("Huma registration %d is nil", index)
 		}
 		registration(api)
+		if documents.err != nil {
+			return nil, fmt.Errorf("Huma registration %d: %w", index, documents.err)
+		}
 	}
 	// Huma 负责生成错误 response，但运行时由项目 Problem 契约统一呈现。
 	// 在同一 OpenAPI registry 中替换默认模型，避免文档声称另一套错误字段。
@@ -123,13 +128,17 @@ func humaOperationGate(gate OperationGate) func(huma.Context, func(huma.Context)
 	}
 }
 
-// problemAdapter 只规范化 Huma 自身的解析/校验错误。业务错误已由项目
-// ProtocolProblemError 表达，不会在这里丢失稳定 code 或 request instance。
+// problemAdapter 在注册后规范化 Huma 自身的解析/校验错误。业务错误由项目
+// ProtocolProblemError 表达，保留稳定 code 与 request instance。
 type problemAdapter struct {
 	huma.Adapter
+	allowOperation func(*huma.Operation) bool
 }
 
 func (adapter *problemAdapter) Handle(operation *huma.Operation, handler func(huma.Context)) {
+	if adapter.allowOperation != nil && !adapter.allowOperation(operation) {
+		return
+	}
 	adapter.Adapter.Handle(operation, func(ctx huma.Context) {
 		buffer := &bufferedHumaContext{embeddedHumaContext: ctx, response: &humaResponseBuffer{header: make(http.Header)}}
 		handler(buffer)

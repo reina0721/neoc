@@ -131,6 +131,8 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 	legal := []packageNode{
 		{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console/catalog"}},
+		{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/todo", modulePath + "/internal/module/auth/model"}},
+		{ImportPath: modulePath + "/internal/console/catalog", Imports: []string{modulePath + "/internal/module/iam/binding/http/contract"}},
 		{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/console"}},
 		{ImportPath: modulePath + "/internal/console", Imports: []string{
 			modulePath + "/internal/kernel/composition", modulePath + "/internal/module/todo",
@@ -152,6 +154,12 @@ func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 		t.Fatalf("legal fixture error = %v", err)
 	}
 	for _, fixture := range [][]packageNode{
+		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/iam/service"}}},
+		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/module/todo/adapter/sdk"}}},
+		{{ImportPath: modulePath + "/internal/console/extensions/todo", Imports: []string{modulePath + "/internal/console"}}},
+		{{ImportPath: modulePath + "/internal/console/catalog", Imports: []string{modulePath + "/internal/module/iam/repo"}}},
+		{{ImportPath: modulePath + "/internal/module/todo", Imports: []string{modulePath + "/internal/console/extensionapi"}}},
+		{{ImportPath: modulePath + "/internal/console/extensionapi", Imports: []string{modulePath + "/internal/module/iam"}}},
 		{{ImportPath: modulePath + "/internal/module/organization/service", Imports: []string{modulePath + "/internal/module/organization/repo"}}},
 		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/console"}}},
 		{{ImportPath: modulePath + "/components/reload", Imports: []string{modulePath + "/internal/kernel/config"}}},
@@ -320,6 +328,10 @@ func validatePackageGraph(graph []packageNode) error {
 			if imported == modulePath+"/internal/kernel/composition" && node.ImportPath != modulePath+"/internal/console" {
 				return fmt.Errorf("package %s bypasses the production composition root", node.ImportPath)
 			}
+			if (strings.HasPrefix(imported, modulePath+"/internal/console/extensions/") || imported == modulePath+"/internal/console/extensionapi") &&
+				node.ImportPath != modulePath+"/internal/console" && !strings.HasPrefix(node.ImportPath, modulePath+"/internal/console/extensions/") {
+				return fmt.Errorf("package %s imports Console product wiring %s", node.ImportPath, imported)
+			}
 			if imported == modulePath+"/internal/console" && node.ImportPath != modulePath+"/cmd/app" {
 				return fmt.Errorf("package %s bypasses the application composition root", node.ImportPath)
 			}
@@ -328,7 +340,7 @@ func validatePackageGraph(graph []packageNode) error {
 			if sourceIsModule && importedIsModule && sourceOwner != importedOwner {
 				return fmt.Errorf("application module %s imports another module owner %s through %s", sourceOwner, importedOwner, imported)
 			}
-			if importedIsModule && node.ImportPath != modulePath+"/internal/console" && node.ImportPath != modulePath+"/internal/console/catalog" &&
+			if importedIsModule && !productModuleImport(node.ImportPath, imported, importedOwner) &&
 				(!sourceIsModule || sourceOwner != importedOwner) {
 				return fmt.Errorf("package %s imports application module %s outside the composition root", node.ImportPath, imported)
 			}
@@ -552,6 +564,7 @@ func validateAdminFoundationOwnership(root string) error {
 		{path: filepath.Join(root, "internal", "module", "migration", "service.go"), rejectKernel: true},
 		{path: filepath.Join(root, "internal", "console", "http_contracts.go")},
 		{path: filepath.Join(root, "internal", "console", "catalog"), rejectKernel: true},
+		{path: filepath.Join(root, "internal", "console", "extensions")},
 		{path: filepath.Join(root, "internal", "console", "migration.go")},
 	}
 	for _, target := range targets {
@@ -848,6 +861,27 @@ func applicationModuleOwner(importPath string) (string, bool) {
 	relative := strings.TrimPrefix(importPath, prefix)
 	owner, _, _ := strings.Cut(relative, "/")
 	return owner, owner != ""
+}
+
+// productModuleImport 将业务接线限制在组合根、纯协议目录和业务自己的产品扩展中。
+func productModuleImport(source, imported, owner string) bool {
+	const console = modulePath + "/internal/console"
+	const authModel = modulePath + "/internal/module/auth/model"
+	switch source {
+	case console:
+		return !moduleAdapterPackage(imported)
+	case console + "/catalog":
+		base := modulePath + "/internal/module/" + owner + "/binding/http"
+		return imported == base || imported == base+"/contract"
+	case console + "/extensionapi":
+		return imported == authModel
+	}
+	extension, ok := strings.CutPrefix(source, console+"/extensions/")
+	if !ok {
+		return false
+	}
+	id, _, _ := strings.Cut(extension, "/")
+	return imported == authModel || (id == owner && !moduleAdapterPackage(imported))
 }
 
 func moduleAdapterPackage(importPath string) bool {

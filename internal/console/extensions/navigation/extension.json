@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "navigation",
+  "facets": {
+    "http": "binding/http",
+    "permissions": true,
+    "migrations": true,
+    "webui": true
+  }
+}

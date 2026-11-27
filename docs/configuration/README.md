@@ -41,6 +41,8 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 
 `config.example.yaml` 是带注释的字段参考，不是第二套启动权威。可以手工复制它，但复制后仍要执行 `db migrate up` 再启动 Service。
 
+模块内置翻译随二进制交付，默认配置无需填写源码路径。`i18n.messageFiles` 按配置顺序加载部署者的外部覆盖，后读文件的同语言、同 ID 文案生效。文件不可读或内容无效会返回错误。仅修改文件正文不会触发配置换代，重启可以重新读取。
+
 ## 配置节 ownership
 
 | 配置节 | Owner | 主要用途 |
@@ -49,7 +51,7 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 | `database` | Kernel Database App | 数据库 driver、DSN、连接池和 ping timeout |
 | `migration` | Migration 模块 | one-shot migration 锁等待和操作期限 |
 | `cache` | Kernel Cache App | 缓存 backend 与 Redis 参数 |
-| `i18n` | Kernel I18n App | 默认语言、消息文件（统一维护于 `./locales`）和缺失翻译策略 |
+| `i18n` | Kernel I18n App | 默认语言、选中模块的内嵌翻译、外部消息文件覆盖和缺失翻译策略 |
 | `storage` | Kernel Storage App | 本地、S3、MinIO 对象存储配置 |
 | `execution` | Kernel Execution App | 单进程幂等、同步记录与完整重试预算的命名策略 |
 | `scheduler` | Application Schedule Component | cron/fixedDelay、全局并发、关闭预算、执行权租约与任务级运维覆盖 |

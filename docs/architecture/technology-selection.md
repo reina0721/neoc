@@ -64,6 +64,12 @@ Application Generation 原先会一起重建底层资源、业务模块、路由
 
 该目标已经形成 owner/reload 矩阵，最小 `applicationBlueprint` 切片已通过 identity 和多 section reload 测试；Generation 仍拥有 runtime module、资源、participant、compatibility 与 route handoff，不允许一次性重写 Kernel。
 
+### Console 业务接线的构建期选择
+
+仓内产品已经知道哪些能力可以借给业务，目录接线需要解决的是如何让同一个业务选择到达离线契约、CLI 和当前代。构建工具只读取受控目录中的清单，使用标准库生成普通 Go 调用，再用编译器检查形参。生成器独立于生成物，删除业务源码后仍可启动。质量检查逐字比较产物，因为 Go 将生成与编译分开。[Go 代码生成说明](https://go.dev/blog/generate)
+
+Fx 管理运行期依赖图和应用生命周期，Console 的候选发布仍需要自身的消息补偿、调度准入和资源租约。当前已知依赖可以在构建期表达，引入第二个运行期生命周期所有者没有可验证收益。Wire 上游已停止维护。未来若出现目录工厂无法表达的真实依赖，用对应消费场景重新评估。[Fx 生命周期](https://uber-go.github.io/fx/lifecycle.html) · [Wire 上游状态](https://github.com/google/wire)
+
 ### 2. 把技术策略从通用 Client 中拆出
 
 HTTP 重试、熔断、限流、缓存加载和执行恢复都涉及不同的幂等、失败分类、budget 与观测。它们不能因为都叫“韧性”就共享一个万能状态机。基础 HTTP Client 只负责单次可靠 transport 和资源边界；真实下游 Adapter 决定是否重试或熔断。Execution 的命名 profile 只治理受幂等/记录托管的业务 attempt，并在内部复用 backoff/v7。没有真实外部 primary 或 failure domain 时，恢复与 breaker 状态应退役而不是预先抽象。

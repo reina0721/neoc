@@ -1,6 +1,6 @@
 # 架构说明
 
-本目录是当前架构阅读入口。项目采用显式 composition root，把启动期 immutable `applicationBlueprint`、底层能力、Application Generation、业务模块和进程生命周期连接成单轨运行模型；不依赖包扫描、运行期 Service Locator 或隐式全局状态。
+本目录是当前架构阅读入口。项目采用显式 composition root，把启动期 immutable `applicationBlueprint`、底层能力、Application Generation、业务模块和进程生命周期连接成单轨运行模型；构建期只发现受控产品目录中的声明。运行期通过普通 Go 调用装配。
 
 ## 阅读主线
 
@@ -24,14 +24,23 @@
 
 [独立 Worker](../../internal/tools/scaffold-verify/testdata/worker/worker.go) 展示最小接入，[换代验收](../../internal/tools/scaffold-verify/testdata/worker/reload_test.go) 展示按需添加组件。[单机调度 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 将同一 Scheduler 交给 Supervisor；Console 通过 Kernel 适配器和 Generation 承担跨组件发布顺序。分布式任务可显式选择 `pkg/coordination/redislease`，由创建 Redis 客户端的一方关闭连接池。
 
+### 用消费场景确定分层
+
+| 层次 | 消费场景和保证 | 所有者与替换边界 |
+| --- | --- | --- |
+| 工程运行底座 | 最小 Worker 与 Console 共用进程就绪、取消和有界停止。定时 Worker 与 Console 还共用调度运行时。 | 调用方选择组件。时钟是构造参数，Kernel 的 Logger 替换使用同一 Plan 的类型化绑定，调度由显式选择的宿主管理。 |
+| Console 产品装配 | 一份模块声明分别供离线协议、启动配置、一次性 CLI 和长期服务使用。只有实际发布的入口需要运行工厂。 | Blueprint 持有代码声明和内嵌语言目录。单次命令持有各自的资源，Generation 持有当代租约和处理器，扩展只借用所需能力。 |
+
+目录顺序可以决定无依赖声明的稳定输出。身份到组织的账号查询端口，以及 HTTP、消息和调度之间的准入与退役顺序由 Console 明确编排。调用期的 `context.Context` 负责取消、截止时间和请求元数据。仓外 Worker 的编译依赖检查、Console 的新增与摘除测试、候选代失败后的旧监听和旧租约测试分别验证这些边界。
+
 ## 当前运行结构
 
 - `cmd/app` 只负责进程 I/O、基线日志、参数分支和信号入口。
 - `internal/console` 是 Console 产品的 composition root，显式装配 Bootstrap CLI、migration one-shot 与长期 Service。
-- `Application.New` 一次构造并校验 `applicationBlueprint`，冻结 permission/WebUI/operation policy/HTTP definition；长期 Service 的所有 Generation 与 one-shot CLI 都只引用该 Blueprint。
+- `Application.New` 一次构造并校验 `applicationBlueprint`，冻结权限目录、开发默认授权、语言资源、WebUI 与 HTTP 操作策略；长期 Service 的所有 Generation 与 one-shot CLI 都只引用该 Blueprint。
 - 长期 Service 通过 Application Generation 管理配置快照、资源复用、runtime module/Handler、listener、HTTP route、定时任务、消息 Consumer 准入、compatibility、ready 状态和优雅停止。
 - 进程入口选择一次业务时钟。一次性命令从 Kernel 取得该值，Service 将同一个值传入每次构造的 Generation。业务时钟没有关闭权或换代过程；数据库等动态资源继续按租约与候选状态治理。
-- 业务模块位于 `internal/module/<name>`，通过 typed contribution 交给 composition 聚合，不扫描、不隐式注册。
+- 业务模块位于 `internal/module/<name>`，用类型化端口交付业务贡献。扩展目录中的工厂在产品侧连接业务端口，目录发现仅发生在构建期。
 - `pkg/<name>` 只暴露项目自有能力契约；第三方具体类型留在 Adapter 或 Kernel App 实现内。
 
 ## 关键边界
@@ -40,7 +49,7 @@
 | --- | --- |
 | 进程入口 | `cmd/app` 不装配业务对象；所有模式进入 `internal/console.Application`。 |
 | 配置 owner | `internal/console/configuration.go` 集中应用配置节，Kernel composition 补齐底层配置节；未知配置在资源副作用前失败。 |
-| 产品选择 | `internal/console/catalog.SelectedFeatures()` 选择可摘除业务，`internal/console/features.go` 将已选项与可用工厂匹配。组合根冻结声明，并在各入口构造已选业务的 CLI 或当代处理器。 |
+| 产品选择 | `internal/console/extensions/<业务ID>/extension.json` 声明该业务参与的入口。生成器按类型生成静态协议与产品接线，组合根在调用或换代时注入工厂需要的能力。 |
 | HTTP 契约 | `catalog.HTTPRegistrations` 向离线生成器提供与应用蓝图同源的无资源声明，`internal/transport/http` 绑定运行路由。 |
 | 模块贡献 | `module.Contribution` 只输出 Participant、Schedule Binding 和 Message Contribution；composition 校验后集中安装。 |
 | 技术与承载架构 | 先按[技术选型与架构复核基线](technology-selection.md)比较成熟候选和实际收益；现有 Kernel/Generation 形态不是不可调整前提。 |

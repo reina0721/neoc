@@ -19,6 +19,9 @@ const (
 // Config 定义 Translator 构造参数。
 type Config struct {
 	DefaultLanguage string
+	// Catalog 是随程序发布的只读消息目录，外部文件可覆盖其中的同语言消息。
+	Catalog Catalog
+	// MessageFiles 按顺序加载。MessageFS 为空时，路径由操作系统解析。
 	MessageFiles    []string
 	MessageFS       fs.FS
 	MissingBehavior MissingBehavior
@@ -26,6 +29,7 @@ type Config struct {
 
 type resolvedConfig struct {
 	DefaultLanguage language.Tag
+	Catalog         Catalog
 	MessageFiles    []string
 	MessageFS       fs.FS
 	MissingBehavior MissingBehavior
