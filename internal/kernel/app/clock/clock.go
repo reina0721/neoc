@@ -2,19 +2,13 @@
 package clock
 
 import (
-	"fmt"
-
 	"github.com/rin721/go-scaffold-template/internal/kernel/app"
 	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
 )
 
 const ID app.ID = "clock"
 
-// System 返回当前进程选择的系统时钟组件。
-func System() app.Definition[pkgclock.Clock] {
-	definition, err := app.Value(ID, pkgclock.System())
-	if err != nil {
-		panic(fmt.Sprintf("define system clock: %v", err))
-	}
-	return definition
+// Definition 将应用选定的时钟声明为无生命周期的直接输出。
+func Definition(currentClock pkgclock.Clock) (app.Definition[pkgclock.Clock], error) {
+	return app.Value(ID, currentClock)
 }

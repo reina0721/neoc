@@ -3,54 +3,53 @@ package composition
 import (
 	authhttp "github.com/rin721/go-scaffold-template/internal/module/auth/binding/http"
 	authpermission "github.com/rin721/go-scaffold-template/internal/module/auth/binding/permission"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 	authwebui "github.com/rin721/go-scaffold-template/internal/module/auth/binding/webui"
+	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 	iamhttp "github.com/rin721/go-scaffold-template/internal/module/iam/binding/http"
 	iampermission "github.com/rin721/go-scaffold-template/internal/module/iam/binding/permission"
 	iamwebui "github.com/rin721/go-scaffold-template/internal/module/iam/binding/webui"
 	navigationhttp "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/http"
 	navigationpermission "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/permission"
 	navigationwebui "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/webui"
-	opswebui "github.com/rin721/go-scaffold-template/internal/module/ops/binding/webui"
 	openapiwebui "github.com/rin721/go-scaffold-template/internal/module/openapi/binding/webui"
+	opswebui "github.com/rin721/go-scaffold-template/internal/module/ops/binding/webui"
 	organizationhttp "github.com/rin721/go-scaffold-template/internal/module/organization/binding/http"
 	organizationpermission "github.com/rin721/go-scaffold-template/internal/module/organization/binding/permission"
 	organizationwebui "github.com/rin721/go-scaffold-template/internal/module/organization/binding/webui"
-	todohttp "github.com/rin721/go-scaffold-template/internal/module/todo/binding/http"
-	todopermission "github.com/rin721/go-scaffold-template/internal/module/todo/binding/permission"
-	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
 	settingswebui "github.com/rin721/go-scaffold-template/internal/module/settings/binding/webui"
-	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
+	permissioncatalog "github.com/rin721/go-scaffold-template/internal/permission"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	webuicontract "github.com/rin721/go-scaffold-template/internal/webui"
 )
 
-// applicationHTTPRegistrations 返回当前应用接入的全部 HTTP operation（装配汇总点）。
-//
-// 这是 composition 内“哪些模块提供 HTTP 公开契约”的唯一汇总：policy 汇总
-// policy、observability inventory、OpenAPI 与运行时路由都从相同 registration
-// 模型消费，避免静态契约与真实 handler 漂移。新增 HTTP 业务模块时在此追加一项，
-// 并同时扩展 generation 中的运行时依赖装配。
-func applicationHTTPRegistrations() []humabinding.Registration {
-	return []humabinding.Registration{
+// HTTPRegistrations 为离线生成器提供与应用相同的静态 HTTP 声明，不构造运行资源。
+func HTTPRegistrations() []humabinding.Registration {
+	return httpRegistrations(applicationFeatures())
+}
+
+func httpRegistrations(features []applicationFeature) []humabinding.Registration {
+	registrations := []humabinding.Registration{
 		authhttp.HumaRegistration(nil),
 		iamhttp.HumaRegistration(nil),
 		organizationhttp.HumaRegistration(nil, nil),
 		navigationhttp.HumaRegistration(nil, nil),
-		todohttp.HumaRegistration(nil),
 	}
-}
-
-func applicationHTTPCatalog() ([]humabinding.Definition, error) {
-	return httptransport.BuildHumaOperationCatalog(applicationHTTPRegistrations()...)
+	for _, feature := range features {
+		if feature.http != nil {
+			registrations = append(registrations, feature.http)
+		}
+	}
+	return registrations
 }
 
 // applicationPermissionCatalog 是当前应用中“哪些模块贡献权限定义”的唯一显式汇总点。
-func applicationPermissionCatalog() (permissioncatalog.Catalog, error) {
+func applicationPermissionCatalog(features []applicationFeature) (permissioncatalog.Catalog, error) {
 	definitions := append(authpermission.Definitions(), iampermission.Definitions()...)
 	definitions = append(definitions, organizationpermission.Definitions()...)
 	definitions = append(definitions, navigationpermission.Definitions()...)
-	definitions = append(definitions, todopermission.Definitions()...)
+	for _, feature := range features {
+		definitions = append(definitions, feature.permissions...)
+	}
 	return permissioncatalog.BuildCatalog(definitions...)
 }
 

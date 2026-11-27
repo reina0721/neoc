@@ -6,19 +6,20 @@ import (
 	"fmt"
 
 	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
-	authservice "github.com/rin721/go-scaffold-template/internal/module/auth/service"
 	todohandler "github.com/rin721/go-scaffold-template/internal/module/todo/handler"
 	todoservice "github.com/rin721/go-scaffold-template/internal/module/todo/service"
 )
 
 // todoAuthorizerAdapter 只负责在两个项目自有模块契约之间映射。
-type todoAuthorizerAdapter struct{ auth *authservice.Service }
+type todoAuthorizerAdapter struct {
+	authorizeAction func(context.Context, authmodel.Principal, authmodel.Action, authmodel.ResourceFacts) error
+}
 
-func newTodoAuthorizerAdapter(auth *authservice.Service) (todoservice.Authorizer, error) {
-	if auth == nil {
+func newTodoAuthorizerAdapter(authorizeAction func(context.Context, authmodel.Principal, authmodel.Action, authmodel.ResourceFacts) error) (todoservice.Authorizer, error) {
+	if authorizeAction == nil {
 		return nil, fmt.Errorf("auth service for Todo is nil")
 	}
-	return todoAuthorizerAdapter{auth: auth}, nil
+	return todoAuthorizerAdapter{authorizeAction: authorizeAction}, nil
 }
 
 func (a todoAuthorizerAdapter) Enforce(
@@ -31,7 +32,7 @@ func (a todoAuthorizerAdapter) Enforce(
 	if !ok || principal.Subject != actor.Subject {
 		return todoservice.ErrPermissionDenied
 	}
-	if err := a.auth.EnforceAction(ctx, principal, authmodel.Action(action), authmodel.ResourceFacts{
+	if err := a.authorizeAction(ctx, principal, authmodel.Action(action), authmodel.ResourceFacts{
 		Type: "todo", ID: resource.ID, OwnerSubject: resource.OwnerSubject,
 	}); err != nil {
 		if errors.Is(err, authmodel.ErrPermissionDenied) || errors.Is(err, authmodel.ErrUnauthenticated) {

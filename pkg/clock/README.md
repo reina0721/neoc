@@ -2,7 +2,7 @@
 
 `pkg/clock` 提供系统时钟、固定测试时钟和稳定时间格式化。
 
-需要时间的组件应通过 `Clock` 注入，避免在测试和重载流程中直接依赖 `time.Now`。
+应用装配选择 `Clock`，需要当前时间的组件通过构造函数显式接收它。
 
 ## 推荐入口
 
@@ -16,6 +16,7 @@
 package audit
 
 import (
+	"errors"
 	"time"
 
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -25,18 +26,22 @@ type Recorder struct {
 	clock clock.Clock
 }
 
-func NewRecorder(c clock.Clock) *Recorder {
-	if c == nil {
-		c = clock.System()
+func NewRecorder(currentClock clock.Clock) (*Recorder, error) {
+	if currentClock == nil {
+		return nil, errors.New("recorder clock is required")
 	}
-	return &Recorder{clock: c}
+	return &Recorder{clock: currentClock}, nil
 }
 
 func (r *Recorder) Timestamp() string {
 	return clock.RFC3339Millis(r.clock.Now())
 }
 
-func fixedRecorder() *Recorder {
+func systemRecorder() (*Recorder, error) {
+	return NewRecorder(clock.System())
+}
+
+func fixedRecorder() (*Recorder, error) {
 	return NewRecorder(clock.Fixed(time.Date(2026, 8, 10, 1, 2, 3, 456_000_000, time.UTC)))
 }
 ```
@@ -47,4 +52,4 @@ func fixedRecorder() *Recorder {
 - `Fixed` 适合测试确定性时间；生产代码不应把固定时钟作为隐藏全局默认值。
 - 业务组件优先通过构造函数接收 `clock.Clock`，不要在业务函数内部直接调用 `time.Now()`，这样测试和配置重载流程才能稳定复现时间行为。
 
-当前进程统一装配时，`internal/kernel/app/clock.System()` 通过 `app.Value` 输出同一个普通 `clock.Clock` 接口，composition 将它放入 `Capabilities.Clock`。该组件没有运行期配置、生命周期或 `Access.Use`；替换实现只需在 composition 选择另一个输出相同接口的 Definition。
+默认应用在进程装配入口显式选择 `clock.System()`。源码使用者可以在这一处选择另一个 `clock.Clock`，测试可以在创建应用时直接传入 `clock.Fixed(...)`。一次性命令通过 `Capabilities.Clock` 接收所选值，长期服务在构造各代时继续注入该值。时钟没有运行期配置或待释放资源。底层声明见 [Kernel App 组件开发](../../internal/kernel/app/README.md#fixed-direct-示例)。

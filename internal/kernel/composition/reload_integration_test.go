@@ -18,6 +18,7 @@ import (
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
 	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
 )
@@ -46,7 +47,7 @@ func TestHostReloadsRealSQLiteAndKeepsCrossComponentTransactionAtomic(t *testing
 	if err != nil {
 		t.Fatalf("kernel.New() error = %v", err)
 	}
-	capabilities, err := Compose(runtimeKernel, Options{Logger: ConfiguredLoggerReplacement})
+	capabilities, err := Compose(runtimeKernel, Options{Logger: ConfiguredLoggerReplacement, Clock: clock.System()})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}

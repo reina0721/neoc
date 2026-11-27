@@ -63,7 +63,7 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 | `alerting` | Kernel Alerting App（`application.alerting`） | 安全告警 webhook 通道（默认关闭；webhookUrl/signingKey 属配置秘密） |
 | `webui` | 应用 WebUI 托管组件（`internal/webuihost`） | 托管开关、托管目录（默认 `webui/dist`）、托管前构建脚本路径与运行时 |
 
-Bootstrap CLI、migration one-shot、Todo CLI 和长期 Service 都必须识别同一套官方应用配置节。某个运行模式可以只创建自己需要的资源，但不能把其他官方配置节当作未知字段拒绝。
+Bootstrap CLI、migration one-shot、已选业务的 CLI 和长期 Service 共享同一组应用配置节。摘除 Todo 后，新生成的配置会同时移除 Todo 节和产品为本地匿名用户授予的两项 Todo 权限。`auth.anonymousScopes` 的显式列表完整替代产品默认值，开发匿名模式会拒绝空列表。模块的权限目录只声明可用权限，匿名授权须由产品单独选择。
 
 ## WebUI 托管
 

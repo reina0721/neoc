@@ -1,0 +1,319 @@
+package scaffoldverify_test
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/rin721/go-scaffold-template/pkg/cli"
+)
+
+// TestTodoSourceRemoval 从当前源码制作隔离副本，只移除 Todo 源码与一条模块选择。
+// 用正式 CLI、生成器和 HTTP 入口验证余下应用的完整装配。
+func TestTodoSourceRemoval(t *testing.T) {
+	if testing.Short() {
+		t.Skip("需要重新构建并启动隔离的应用副本")
+	}
+	directory := t.TempDir()
+	copyWithoutTodo(t, directory)
+	environment := withoutAppEnvironment(os.Environ())
+	goEnvironment := append(append([]string(nil), environment...), "GOWORK=off")
+
+	const openAPI = "api/openapi.yaml"
+	const inventory = "internal/transport/http/api/operation_inventory.gen.go"
+	runCommand(t, directory, goEnvironment, "go", "run", "./internal/tools/contract-gen", "-output-openapi", openAPI, "-output-inventory", inventory)
+	for _, artifact := range []string{openAPI, inventory} {
+		content := readTestFile(t, filepath.Join(directory, filepath.FromSlash(artifact)))
+		assertNoTodo(t, artifact, content)
+		for _, endpoint := range []string{"/api/v1/iam/session", "/api/v1/auth/audit", "/api/v1/organization/departments", "/api/v1/navigation/menus"} {
+			if !bytes.Contains(content, []byte(endpoint)) {
+				t.Fatalf("%s 中缺少仍应交付的接口 %s", artifact, endpoint)
+			}
+		}
+	}
+	runCommand(t, directory, goEnvironment, "go", "build", "./...")
+	application := filepath.Join(directory, "app.exe")
+	runCommand(t, directory, goEnvironment, "go", "build", "-o", application, "./cmd/app")
+
+	configPath := filepath.Join(directory, "config.yaml")
+	runCommand(t, directory, environment, application, "config", "init")
+	configuration := readTestFile(t, configPath)
+	assertNoTodo(t, "生成的配置", configuration)
+	for _, section := range []string{"auth:", "iam:", "database:"} {
+		if !bytes.HasPrefix(configuration, []byte(section)) && !bytes.Contains(configuration, []byte("\n"+section)) {
+			t.Fatalf("生成的配置中缺少 %s", section)
+		}
+	}
+	assertNoTodo(t, "CLI help", runCommand(t, directory, environment, application, "--help"))
+	unknown := exec.CommandContext(t.Context(), application, "todo", "list")
+	unknown.Dir, unknown.Env = directory, environment
+	var exit *exec.ExitError
+	if err := unknown.Run(); !errors.As(err, &exit) || exit.ExitCode() != cli.ExitUsage {
+		t.Fatalf("Todo CLI 移除后期望未注册命令的退出码 %d，得到 %v", cli.ExitUsage, err)
+	}
+
+	setupToken := rand.Text()
+	environment = append(environment,
+		"APP_DATABASE__DSN="+filepath.ToSlash(filepath.Join(directory, "isolated.db")),
+		"APP_IAM__LOCAL__SETUPTOKEN="+setupToken,
+		"APP_WEBUI__HOSTING__ENABLED=false",
+		"APP_HTTP__ADDR=127.0.0.1:0",
+		"APP_MANAGEMENT__ADDR=127.0.0.1:0",
+		"APP_LOGGER__ENCODING=json",
+	)
+	runCommand(t, directory, environment, application, "db", "migrate", "up")
+	assertMigrationStatus(t, runCommand(t, directory, environment, application, "db", "migrate", "status"))
+
+	listeners := launchApp(t, directory, environment, application)
+	client := &http.Client{Timeout: 5 * time.Second}
+	businessURL, managementURL := "http://"+listeners.Business, "http://"+listeners.Management
+	requestApp(t, client, http.MethodGet, managementURL+"/readyz", nil, nil, http.StatusOK)
+	requestApp(t, client, http.MethodGet, businessURL+"/api/v1/todos", nil, nil, http.StatusNotFound)
+	requestApp(t, client, http.MethodGet, businessURL+"/api/v1/iam/session", nil, nil, http.StatusUnauthorized)
+
+	setupBody, err := json.Marshal(map[string]string{
+		"setupToken": setupToken, "username": "owner", "displayName": "Owner", "password": rand.Text(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup, _ := requestApp(t, client, http.MethodPost, businessURL+"/api/v1/iam/setup", setupBody, nil, http.StatusCreated)
+	cookies := setup.Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("IAM 首次设置未建立会话")
+	}
+	for _, endpoint := range []string{"/api/v1/iam/session", "/api/v1/auth/audit", "/api/v1/organization/departments", "/api/v1/navigation/menus"} {
+		requestApp(t, client, http.MethodGet, businessURL+endpoint, nil, cookies, http.StatusOK)
+	}
+	_, permissions := requestApp(t, client, http.MethodGet, businessURL+"/api/v1/iam/permissions", nil, cookies, http.StatusOK)
+	assertNoTodo(t, "IAM 权限目录", permissions)
+	for _, permission := range []string{"iam:account:read", "organization:department:read", "navigation:menu:read"} {
+		if !bytes.Contains(permissions, []byte(permission)) {
+			t.Fatalf("IAM 权限目录缺少仍应存在的权限 %s", permission)
+		}
+	}
+}
+
+func copyWithoutTodo(t *testing.T, directory string) {
+	t.Helper()
+	root, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := os.DirFS(root)
+	const selection = "internal/composition/features.go"
+	for _, tree := range []string{"go.mod", "go.sum", ".scaffold", "api", "cmd", "internal", "locales", "pkg"} {
+		err := fs.WalkDir(source, tree, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if name == "internal/module/todo" {
+				return fs.SkipDir
+			}
+			if path.Dir(name) == "internal/composition" && strings.HasPrefix(entry.Name(), "todo") && path.Ext(name) == ".go" {
+				return nil
+			}
+			destination := filepath.Join(directory, filepath.FromSlash(name))
+			if entry.IsDir() {
+				return os.MkdirAll(destination, 0o755)
+			}
+			if !entry.Type().IsRegular() {
+				return nil
+			}
+			content, err := fs.ReadFile(source, name)
+			if err != nil {
+				return err
+			}
+			if name == selection {
+				lines := strings.Split(string(content), "\n")
+				kept := lines[:0]
+				for _, line := range lines {
+					if strings.TrimSpace(line) != "todoFeature()," {
+						kept = append(kept, line)
+					}
+				}
+				if len(kept) != len(lines)-1 {
+					return fmt.Errorf("%s 必须恰好包含一条 Todo 模块选择", selection)
+				}
+				content = []byte(strings.Join(kept, "\n"))
+			}
+			return os.WriteFile(destination, content, 0o644)
+		})
+		if err != nil {
+			t.Fatalf("复制 %s 到临时源码副本：%v", tree, err)
+		}
+	}
+}
+
+func withoutAppEnvironment(environment []string) []string {
+	clean := make([]string, 0, len(environment))
+	for _, variable := range environment {
+		if !strings.HasPrefix(strings.ToUpper(variable), "APP_") {
+			clean = append(clean, variable)
+		}
+	}
+	return clean
+}
+
+func runCommand(t *testing.T, directory string, environment []string, name string, arguments ...string) []byte {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	command := exec.CommandContext(ctx, name, arguments...)
+	command.Dir, command.Env = directory, environment
+	output, err := command.Output()
+	if err != nil {
+		var stderr []byte
+		if exit, ok := err.(*exec.ExitError); ok {
+			stderr = exit.Stderr
+		}
+		t.Fatalf("%s %s 失败：%v\n%s\n%s", filepath.Base(name), strings.Join(arguments, " "), err, output, stderr)
+	}
+	return output
+}
+
+func readTestFile(t *testing.T, filename string) []byte {
+	t.Helper()
+	content, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return content
+}
+
+func assertNoTodo(t *testing.T, subject string, content []byte) {
+	t.Helper()
+	if bytes.Contains(bytes.ToLower(content), []byte("todo")) {
+		t.Fatalf("%s 中仍含 Todo 声明", subject)
+	}
+}
+
+func assertMigrationStatus(t *testing.T, output []byte) {
+	t.Helper()
+	var status struct {
+		Compatible bool
+		Sets       []struct {
+			ModuleID   string `json:"moduleId"`
+			Compatible bool
+		}
+	}
+	if err := json.Unmarshal(output, &status); err != nil {
+		t.Fatalf("读取 migration status：%v\n%s", err, output)
+	}
+	seen := make(map[string]bool, len(status.Sets))
+	for _, set := range status.Sets {
+		seen[set.ModuleID] = set.Compatible
+	}
+	if !status.Compatible || !seen["auth"] || !seen["iam"] || !seen["organization"] || !seen["navigation"] {
+		t.Fatalf("移除 Todo 后 migration set 不符合预期：%s", output)
+	}
+	assertNoTodo(t, "migration status", output)
+}
+
+type listenerAddresses struct {
+	Message    string `json:"msg"`
+	Business   string `json:"bound_address"`
+	Management string `json:"management_bound_address"`
+}
+
+func launchApp(t *testing.T, directory string, environment []string, application string) listenerAddresses {
+	t.Helper()
+	logFile, err := os.Create(filepath.Join(directory, "service.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := logFile.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	command := exec.CommandContext(ctx, application)
+	command.Dir, command.Env = directory, environment
+	command.Stdout, command.Stderr = logFile, logFile
+	if err := command.Start(); err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	finished := make(chan struct{})
+	var exitError error
+	go func() {
+		exitError = command.Wait()
+		close(finished)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-finished
+	})
+
+	timeout := time.NewTimer(20 * time.Second)
+	defer timeout.Stop()
+	retry := time.NewTicker(25 * time.Millisecond)
+	defer retry.Stop()
+	for {
+		select {
+		case <-finished:
+			t.Fatalf("服务在 ready 前退出：%v\n%s", exitError, readTestFile(t, logFile.Name()))
+		case <-timeout.C:
+			t.Fatalf("等待服务 ready 超时\n%s", readTestFile(t, logFile.Name()))
+		case <-retry.C:
+			scanner := bufio.NewScanner(bytes.NewReader(readTestFile(t, logFile.Name())))
+			var addresses listenerAddresses
+			for scanner.Scan() {
+				var event listenerAddresses
+				if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
+					continue
+				}
+				if event.Message == "application generation started" {
+					addresses = event
+				}
+				if event.Message == "application ready" && addresses.Business != "" && addresses.Management != "" {
+					return addresses
+				}
+			}
+			if err := scanner.Err(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func requestApp(t *testing.T, client *http.Client, method, url string, payload []byte, cookies []*http.Cookie, expectedStatus int) (*http.Response, []byte) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), method, url, bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", request.URL.Scheme+"://"+request.URL.Host)
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(response.Body)
+	closeErr := response.Body.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("读取 HTTP 响应：read=%v close=%v", err, closeErr)
+	}
+	if response.StatusCode != expectedStatus {
+		t.Fatalf("%s %s 返回 %d，期望 %d：%s", method, request.URL.Path, response.StatusCode, expectedStatus, body)
+	}
+	return response, body
+}

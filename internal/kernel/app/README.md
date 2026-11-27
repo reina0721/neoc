@@ -20,23 +20,24 @@
 
 ## Fixed Direct 示例
 
-Clock 的完整 Definition 只有一个选择：
+Clock 声明把应用选定的 `pkg/clock.Clock` 直接交给 `app.Value`。
 
 ```go
-func System() app.Definition[clock.Clock] {
-	definition, err := app.Value(ID, clock.System())
-	if err != nil {
-		panic(err) // 只允许固定常量与内建非 nil 值的不变量失败。
-	}
-	return definition
+func Definition(currentClock pkgclock.Clock) (app.Definition[pkgclock.Clock], error) {
+	return app.Value(ID, currentClock)
 }
 ```
 
-composition 显式加入并取得普通接口：
+底层装配把 `Options.Clock` 传入此步骤，由 `Added.Output` 取得普通接口。
 
 ```go
-added, err := app.Add(plan, clockapp.System())
-clock := added.Output
+func addClock(plan *app.Plan, selected pkgclock.Clock) (app.Added[pkgclock.Clock], error) {
+	definition, err := clockapp.Definition(selected)
+	if err != nil {
+		return app.Added[pkgclock.Clock]{}, err
+	}
+	return app.Add(plan, definition)
+}
 ```
 
 这里没有 `Access.Use`、ConfigPath、Defaults、CLI 或空生命周期方法。
@@ -127,7 +128,7 @@ dependencies, err := app.DependencySet(func(values app.Values) (Dependencies, er
 
 ## 当前组件
 
-- `app/clock`：System Clock，Fixed Direct。
+- `app/clock` 将应用选定的 `pkg/clock.Clock` 声明为 Fixed Direct 组件。
 - `app/idgen`：UUID Generator，Fixed Direct。
 - `app/validation`：Default Validator，Fixed Direct。
 - `app/logger`：配置化 Logger Replacement，没有独立 Access；只通过 typed target 在提交/停止时切换或恢复 baseline Manager。

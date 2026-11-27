@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rin721/go-scaffold-template/internal/module/organization"
 	migrationbinding "github.com/rin721/go-scaffold-template/internal/module/organization/binding/migration"
 	"github.com/rin721/go-scaffold-template/internal/module/organization/model"
 	"github.com/rin721/go-scaffold-template/internal/module/organization/repo"
@@ -16,6 +17,18 @@ import (
 	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
 	"github.com/rin721/go-scaffold-template/pkg/idgen"
 )
+
+func TestModuleRequiresAccountDirectory(t *testing.T) {
+	// 这里只装配存储接口，任何真实 I/O 都会越过构造边界。
+	_, err := organization.New(organization.Dependencies{
+		Database:    resourceAccess{},
+		Clock:       clock.Fixed(time.Unix(0, 0)),
+		IDGenerator: idgen.UUID(),
+	})
+	if !errors.Is(err, service.ErrAccountDirectoryRequired) {
+		t.Fatalf("装配未注入 AccountDirectory 的 Organization，得到 %v，期望 %v", err, service.ErrAccountDirectoryRequired)
+	}
+}
 
 func TestDepartmentTreeCycleAndReferenceRules(t *testing.T) {
 	organization, resource := newService(t, accountDirectory{})

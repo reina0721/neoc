@@ -36,10 +36,8 @@ import (
 	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
 	"github.com/rin721/go-scaffold-template/internal/module/organization"
 	organizationhttp "github.com/rin721/go-scaffold-template/internal/module/organization/binding/http"
-	"github.com/rin721/go-scaffold-template/internal/module/todo"
-	configbinding "github.com/rin721/go-scaffold-template/internal/module/todo/binding/config"
-	todohttp "github.com/rin721/go-scaffold-template/internal/module/todo/binding/http"
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
+	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/internal/webuihost"
 	pkgalerting "github.com/rin721/go-scaffold-template/pkg/alerting"
 	"github.com/rin721/go-scaffold-template/pkg/clock"
@@ -54,6 +52,7 @@ import (
 
 type applicationGenerationFactory struct {
 	logging         *kernellogging.Manager
+	clock           clock.Clock
 	blueprint       *applicationBlueprint
 	hub             *httpx.ListenerHub
 	managementHub   *httpx.ListenerHub
@@ -99,7 +98,6 @@ type applicationGeneration struct {
 	scheduler *immutableComponent[scheduleapp.Access]
 	messaging *immutableComponent[messagingapp.Output]
 
-	module             todo.HTTPModule
 	authModule         auth.Module
 	iamModule          iam.HTTPModule
 	organizationModule organization.HTTPModule
@@ -128,12 +126,15 @@ type applicationGeneration struct {
 	terminalErr         error
 }
 
-func newApplicationGenerationFactory(logging *kernellogging.Manager, applicationName string, provided ...*applicationBlueprint) (*applicationGenerationFactory, error) {
+func newApplicationGenerationFactory(logging *kernellogging.Manager, applicationName string, currentClock clock.Clock, provided ...*applicationBlueprint) (*applicationGenerationFactory, error) {
 	if logging == nil {
 		return nil, fmt.Errorf("application generation logging manager is nil")
 	}
 	if applicationName == "" {
 		return nil, fmt.Errorf("application generation application name is empty")
+	}
+	if nilDependency(currentClock) {
+		return nil, fmt.Errorf("application generation clock is nil")
 	}
 	var blueprint *applicationBlueprint
 	if len(provided) > 1 {
@@ -158,7 +159,7 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 		return nil, err
 	}
 	factory := &applicationGenerationFactory{
-		logging: logging, blueprint: blueprint, hub: hub, managementHub: managementHub,
+		logging: logging, clock: currentClock, blueprint: blueprint, hub: hub, managementHub: managementHub,
 		scheduleHub: scheduleapp.NewHub(), messagingHub: messagingapp.NewHub(), applicationName: applicationName,
 		build:         opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
 		loggerPool:    newResourcePool[logger.Logger]("logger"),
@@ -338,7 +339,7 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "application.alerting")
 
-	authConfig, err := authconfig.Decode(snapshot)
+	authConfig, err := authconfig.Decode(snapshot, developmentGrants(f.blueprint.features)...)
 	if err != nil {
 		return abort(err)
 	}
@@ -354,7 +355,7 @@ func (f *applicationGenerationFactory) Prepare(
 	if err != nil {
 		return abort(err)
 	}
-	migrationService, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig())
+	migrationService, err := applicationMigrationService(snapshot, databaseConfig.PackageConfig(), f.blueprint.features)
 	if err != nil {
 		return abort(err)
 	}
@@ -366,7 +367,7 @@ func (f *applicationGenerationFactory) Prepare(
 		return abort(err)
 	}
 	identity, err := composeIdentityAccess(ctx, identityAccessInput{
-		Database: databaseAccess, Logger: generation.logger.value(),
+		Database: databaseAccess, Logger: generation.logger.value(), Clock: f.clock,
 		IAMConfig: iamConfig, AuthConfig: authConfig,
 		Permissions: generation.blueprint.permissions, Policies: generation.blueprint.policyCopy(),
 		AllowedOrigins: httpConfig.CORS.AllowedOrigins,
@@ -380,7 +381,7 @@ func (f *applicationGenerationFactory) Prepare(
 	operationGate := identity.OperationGate
 	mutationGuard := identity.MutationGuard
 
-	generation.organizationModule, err = organization.NewHTTP(organization.Dependencies{Database: databaseAccess, Clock: clock.System(), IDGenerator: idgen.UUID(), AccountDirectory: identity.AccountDirectory})
+	generation.organizationModule, err = organization.NewHTTP(organization.Dependencies{Database: databaseAccess, Clock: f.clock, IDGenerator: idgen.UUID(), AccountDirectory: identity.AccountDirectory})
 	if err != nil {
 		return abort(err)
 	}
@@ -389,20 +390,11 @@ func (f *applicationGenerationFactory) Prepare(
 	if err != nil {
 		return abort(err)
 	}
-	generation.navigationModule, err = navigation.NewHTTP(navigation.Dependencies{Database: databaseAccess, Clock: clock.System(), Catalog: navigationCatalog})
+	generation.navigationModule, err = navigation.NewHTTP(navigation.Dependencies{Database: databaseAccess, Clock: f.clock, Catalog: navigationCatalog})
 	if err != nil {
 		return abort(err)
 	}
 	generation.navigationModule.Service.WithOperationAudit(navigationOperationAuditAdapter{writer: identity.Auth.OperationAudit})
-	authorizer, err := newTodoAuthorizerAdapter(generation.authModule.Service)
-	if err != nil {
-		return abort(err)
-	}
-
-	todoConfig, err := configbinding.Decode(snapshot)
-	if err != nil {
-		return abort(err)
-	}
 	if err := generation.navigationModule.Service.Compatible(ctx); err != nil {
 		return abort(fmt.Errorf("verify navigation catalog compatibility: %w", err))
 	}
@@ -424,7 +416,7 @@ func (f *applicationGenerationFactory) Prepare(
 	generation.recordResource("execution", reused)
 
 	messagingDefinition, err := messagingapp.Definition(messagingapp.Dependencies{
-		Generation: generation.id, Logger: generation.logger.value(), Clock: clock.System(),
+		Generation: generation.id, Logger: generation.logger.value(), Clock: f.clock,
 		Execution: generation.execution.value(), ExecutionHealth: generation.execution.value().Health,
 		Telemetry: generation.telemetry.output,
 		Factories: []messagingapp.Factory{rabbitmqapp.Factory()},
@@ -438,18 +430,35 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "messaging")
 
-	generation.module, err = todo.NewHTTP(todo.HTTPDependencies{
-		Dependencies: todo.Dependencies{
-			Database: databaseAccess, Clock: clock.System(), IDGenerator: idgen.UUID(),
-			Config: todoConfig, Authorizer: authorizer,
-			Executor: todoExecutionAdapter(generation.execution.value()),
-		},
-		Translator: generation.i18n.value(), Actors: todoActorAccessAdapter{},
-	})
-	if err != nil {
-		return abort(err)
+	features := generation.blueprint.features
+	contributions := make([]module.Contribution, 0, len(features)+5)
+	registrations := make([]humabinding.Registration, 0, len(features)+4)
+	registrations = append(registrations,
+		authhttp.HumaRegistration(generation.authModule.AuditHandler),
+		iamhttp.HumaRegistration(generation.iamModule.Handler),
+	)
+	featureInput := applicationFeatureRuntimeInput{
+		Snapshot: snapshot, Database: databaseAccess, Clock: f.clock, IDGenerator: idgen.UUID(),
+		Execution: generation.execution.value(), Translator: generation.i18n.value(),
+		AuthorizeAction: generation.authModule.Service.EnforceAction,
 	}
-	generation.resourceStats.Built = append(generation.resourceStats.Built, "todo")
+	for _, feature := range features {
+		if feature.build == nil {
+			continue
+		}
+		completed, err := feature.build(featureInput)
+		if err != nil {
+			return abort(fmt.Errorf("compose %s runtime: %w", feature.id, err))
+		}
+		if completed.Contribution.ID != feature.id {
+			return abort(fmt.Errorf("feature %q runtime contribution has module ID %q", feature.id, completed.Contribution.ID))
+		}
+		contributions = append(contributions, completed.Contribution)
+		if completed.HTTP != nil {
+			registrations = append(registrations, completed.HTTP)
+		}
+		generation.resourceStats.Built = append(generation.resourceStats.Built, string(feature.id))
+	}
 
 	opsConfig, err := opsconfig.Decode(snapshot)
 	if err != nil {
@@ -468,17 +477,21 @@ func (f *applicationGenerationFactory) Prepare(
 		return abort(err)
 	}
 
-	if err := module.ValidateContributions(generation.authModule.Contribution, generation.iamModule.Contribution, generation.organizationModule.Contribution, generation.navigationModule.Contribution, generation.module.Contribution, generation.opsModule.Contribution); err != nil {
+	contributions = append(contributions,
+		generation.authModule.Contribution, generation.iamModule.Contribution,
+		generation.organizationModule.Contribution, generation.navigationModule.Contribution, generation.opsModule.Contribution,
+	)
+	if err := module.ValidateContributions(contributions...); err != nil {
 		return abort(fmt.Errorf("validate application module contributions: %w", err))
 	}
-	messages, err := module.MessageBindings(generation.authModule.Contribution, generation.iamModule.Contribution, generation.organizationModule.Contribution, generation.navigationModule.Contribution, generation.module.Contribution, generation.opsModule.Contribution)
+	messages, err := module.MessageBindings(contributions...)
 	if err != nil {
 		return abort(fmt.Errorf("collect application module messages: %w", err))
 	}
 	if err := generation.messaging.output.Control.Freeze(messages); err != nil {
 		return abort(fmt.Errorf("freeze messaging candidate: %w", err))
 	}
-	schedules, err := module.ScheduleBindings(generation.authModule.Contribution, generation.iamModule.Contribution, generation.organizationModule.Contribution, generation.navigationModule.Contribution, generation.module.Contribution, generation.opsModule.Contribution)
+	schedules, err := module.ScheduleBindings(contributions...)
 	if err != nil {
 		return abort(fmt.Errorf("collect application module schedules: %w", err))
 	}
@@ -488,7 +501,7 @@ func (f *applicationGenerationFactory) Prepare(
 	}
 	schedulerDefinition, err := scheduleapp.Definition(scheduleapp.Dependencies{
 		ApplicationName: f.applicationName, Generation: generation.id,
-		Logger: generation.logger.value(), Clock: clock.System(), Execution: generation.execution.value(), Coordination: coordinationManager,
+		Logger: generation.logger.value(), Clock: f.clock, Execution: generation.execution.value(), Coordination: coordinationManager,
 		Telemetry: generation.telemetry.output, Bindings: schedules,
 		ReportFailure: generation.reportScheduleFailure,
 	})
@@ -505,22 +518,20 @@ func (f *applicationGenerationFactory) Prepare(
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "organization")
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "navigation")
 	generation.resourceStats.Built = append(generation.resourceStats.Built, "ops")
-	participants := append(append([]supervisor.Participant(nil), generation.module.Contribution.Participants...), generation.authModule.Contribution.Participants...)
-	participants = append(participants, generation.opsModule.Contribution.Participants...)
-	for _, participant := range participants {
-		if err := participant.Start(ctx); err != nil {
-			return abort(fmt.Errorf("start generation participant %s: %w", participant.Name(), err))
+	for _, contribution := range contributions {
+		for _, participant := range contribution.Participants {
+			if err := participant.Start(ctx); err != nil {
+				return abort(fmt.Errorf("start generation participant %s: %w", participant.Name(), err))
+			}
+			generation.participants = append(generation.participants, participant)
 		}
-		generation.participants = append(generation.participants, participant)
 	}
 
-	apiRoutes, err := httptransport.NewRouteBinding(operationGate,
-		authhttp.HumaRegistration(generation.authModule.AuditHandler),
-		iamhttp.HumaRegistration(generation.iamModule.Handler),
-		todohttp.HumaRegistration(generation.module.Operations),
+	registrations = append(registrations,
 		organizationhttp.HumaRegistration(generation.organizationModule.Operations, mutationGuard),
 		navigationhttp.HumaRegistration(generation.navigationModule.Operations, mutationGuard),
 	)
+	apiRoutes, err := httptransport.NewRouteBinding(operationGate, registrations...)
 	if err != nil {
 		return abort(err)
 	}
@@ -543,7 +554,7 @@ func (f *applicationGenerationFactory) Prepare(
 		managementFacade = generation.opsModule.ManagementHTTP
 	}
 	router, err := applicationRouter(kernelcomposition.Capabilities{
-		Logger: generation.logger.value(), Clock: clock.System(), IDGenerator: idgen.UUID(), Validator: validation.New(),
+		Logger: generation.logger.value(), Clock: f.clock, IDGenerator: idgen.UUID(), Validator: validation.New(),
 		Database: generation.database.value(), Cache: generation.cache.value(),
 		I18n: generation.i18n.value(), Storage: generation.storage.value(),
 	}, httpConfig, webuiHandler, apiRoutes, staticHandler, managementFacade)

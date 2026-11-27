@@ -11,7 +11,7 @@
    go generate ./...
    ```
 
-   这会运行 `internal/tools/contract-gen`，从所有已注册的模块契约渲染：
+   这会运行 `internal/tools/contract-gen`，由 `composition.HTTPRegistrations()` 提供默认产品选中的静态声明，生成以下产物：
 
    - `api/openapi.yaml` —— 公开契约产物；
    - `internal/transport/http/api/operation_inventory.gen.go` —— operation identity 与 policy inventory。

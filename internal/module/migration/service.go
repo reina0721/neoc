@@ -195,16 +195,12 @@ func (s *Service) Compatible(ctx context.Context) error {
 
 // DefaultPreflight 拒绝任何已注册的退休 baseline 标记，且绝不自动修改用户数据库。
 func DefaultPreflight(ctx context.Context, config database.Config, catalog Catalog) error {
-	tables := make([]string, 0)
-	owners := make(map[string]string)
-	for _, registration := range catalog.registrations {
-		for _, table := range registration.RetiredTables {
-			tables = append(tables, table)
-			owners[table] = string(registration.ModuleID)
-		}
-	}
-	if len(tables) == 0 {
+	if len(catalog.retiredTables) == 0 {
 		return nil
+	}
+	tables := make([]string, 0, len(catalog.retiredTables))
+	for table := range catalog.retiredTables {
+		tables = append(tables, table)
 	}
 	sort.Strings(tables)
 	presence, err := dbmigrate.ReadTablePresence(ctx, config, tables)
@@ -213,7 +209,10 @@ func DefaultPreflight(ctx context.Context, config database.Config, catalog Catal
 	}
 	for _, table := range tables {
 		if presence[table] {
-			return fmt.Errorf("%w: module %q retired table %q exists", ErrPreReleaseBaselineResetRequired, owners[table], table)
+			if owner := catalog.retiredTables[table]; owner != "" {
+				return fmt.Errorf("%w: module %q retired table %q exists", ErrPreReleaseBaselineResetRequired, owner, table)
+			}
+			return fmt.Errorf("%w: application retired table %q exists", ErrPreReleaseBaselineResetRequired, table)
 		}
 	}
 	return nil

@@ -1,11 +1,42 @@
 package configbinding
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 )
+
+func TestDevelopmentScopesRespectExplicitConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		auth map[string]any
+		want []string
+	}{
+		{"使用产品默认授权", map[string]any{}, []string{"management:read", "example:read", "example:write"}},
+		{"显式缩减授权", map[string]any{"anonymousScopes": []any{"example:read"}}, []string{"example:read"}},
+		{"显式空列表拒绝启动", map[string]any{"anonymousScopes": []any{}}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			configured := snapshot(t, map[string]any{
+				"logger": map[string]any{"environment": "development"},
+				"http":   map[string]any{"addr": "127.0.0.1:8080"},
+				"auth":   tc.auth,
+			})
+			resolved, err := Decode(configured, "example:read", "example:write")
+			if tc.want == nil {
+				if err == nil {
+					t.Fatal("空列表继承了默认授权")
+				}
+				return
+			}
+			if err != nil || !slices.Equal(resolved.AnonymousScopes, tc.want) {
+				t.Fatalf("anonymousScopes = %v, want %v, err = %v", resolved.AnonymousScopes, tc.want, err)
+			}
+		})
+	}
+}
 
 func TestDecodeAcceptsLoopbackDevelopmentAndStrictJWT(t *testing.T) {
 	development := snapshot(t, map[string]any{

@@ -8,8 +8,12 @@ import (
 	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
 )
 
-func composeClock(plan *app.Plan) (app.Added[pkgclock.Clock], error) {
-	added, err := app.Add(plan, clockapp.System())
+func composeClock(plan *app.Plan, currentClock pkgclock.Clock) (app.Added[pkgclock.Clock], error) {
+	definition, err := clockapp.Definition(currentClock)
+	if err != nil {
+		return app.Added[pkgclock.Clock]{}, fmt.Errorf("define clock app: %w", err)
+	}
+	added, err := app.Add(plan, definition)
 	if err != nil {
 		return app.Added[pkgclock.Clock]{}, fmt.Errorf("compose clock app: %w", err)
 	}

@@ -21,16 +21,7 @@ pkg/<name>
 
 ## 两类输出
 
-Clock、ID Generator、Validator 使用 `app.Value`，输出普通项目接口：
-
-```go
-clockAdded, err := app.Add(plan, clockapp.System())
-if err != nil {
-	return err
-}
-clock := clockAdded.Output
-now := clock.Now()
-```
+Clock、ID Generator、Validator 使用 `app.Value` 输出普通项目接口。一次性命令的底层装配把应用显式提供的 `Options.Clock` 注册为直接输出，并通过 `Capabilities.Clock` 传给调用方。声明示例见 [Kernel App 组件开发](app/README.md#fixed-direct-示例)。
 
 它们没有配置、Defaults、CLI、生命周期或换代，因此也没有 `Access.Use`。需要这些能力的后续底层组件通过 `Binding/Input` 声明依赖；业务模块消费者只接收普通接口或由 composition 注入后的窄契约，不查询 Kernel。
 
@@ -137,6 +128,8 @@ Service 使用 `GenerationCoordinator -> GenerationFactory -> typed resource poo
 4. ListenerHub 在候选期 bind 新地址或复用同一物理 listener，候选 Server 先 Serve-ready 但没有 admission；
 5. commit 切换 route 与 process logger target，旧 route 停止接收新连接；旧 Server 排空后按 Storage、I18n、Cache、Database、Logger 反向释放引用；
 6. candidate 失败反向 Abort 且 current 不变；提交后清理失败形成 cleanup debt、撤销 readiness 并 fail-closed。
+
+Generation 工厂向每代构造过程传入应用入口选定的时钟。时钟独立于配置快照和资源池。
 
 `GenerationDiagnostics` 动态读取 current/retiring generation 的 configured、bound 与 retiring address、active connections/requests，并记录 typed resource 的 build/reuse、changed sections、failure phase/owner/type。长期 Service 的 `RestartPolicy` 恒为空；诊断不保存配置值、原始错误文本或凭据。
 

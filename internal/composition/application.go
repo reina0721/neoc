@@ -14,8 +14,8 @@ import (
 	iamcli "github.com/rin721/go-scaffold-template/internal/module/iam/binding/cli"
 	migrationcli "github.com/rin721/go-scaffold-template/internal/module/migration/binding/cli"
 	opsmodel "github.com/rin721/go-scaffold-template/internal/module/ops/model"
-	todocli "github.com/rin721/go-scaffold-template/internal/module/todo/binding/cli"
 	"github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 	pkglogger "github.com/rin721/go-scaffold-template/pkg/logger"
 )
 
@@ -39,6 +39,7 @@ type Config struct {
 	Stdout            io.Writer
 	Stderr            io.Writer
 	Logging           *logging.Manager
+	Clock             clock.Clock
 	Build             BuildInfo
 }
 
@@ -90,7 +91,7 @@ func Run(ctx context.Context, cfg EntryConfig, args []string) (runErr error) {
 		Name: cfg.Name, Description: cfg.Description,
 		ConfigPath: cfg.ConfigPath, EnvironmentPrefix: cfg.EnvironmentPrefix,
 		Stdin: cfg.Stdin, Stdout: cfg.Stdout, Stderr: cfg.Stderr,
-		Logging: manager, Build: cfg.Build,
+		Logging: manager, Clock: clock.System(), Build: cfg.Build,
 	})
 	if err != nil {
 		return err
@@ -111,6 +112,9 @@ func New(cfg Config) (*Application, error) {
 	}
 	if cfg.Logging == nil {
 		return nil, fmt.Errorf("application logging manager is nil")
+	}
+	if nilDependency(cfg.Clock) {
+		return nil, fmt.Errorf("application clock is nil")
 	}
 	if cfg.Build.Version == "" && cfg.Build.Commit == "" && cfg.Build.BuildTime == "" && cfg.Build.GoVersion == "" {
 		cfg.Build = BuildInfo{Version: "dev", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true}
@@ -142,9 +146,16 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	todoContract, err := todocli.New(todoExecutor{application: a})
-	if err != nil {
-		return fmt.Errorf("compose todo CLI contract: %w", err)
+	commands := make([]kernelcli.Contract, 0, len(a.blueprint.features)+2)
+	for _, feature := range a.blueprint.features {
+		if feature.command == nil {
+			continue
+		}
+		command, err := feature.command(a)
+		if err != nil {
+			return fmt.Errorf("compose %s CLI contract: %w", feature.id, err)
+		}
+		commands = append(commands, command)
 	}
 	migrationContract, err := migrationcli.New(migrationExecutor{application: a})
 	if err != nil {
@@ -154,6 +165,7 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("compose iam CLI contract: %w", err)
 	}
+	commands = append(commands, migrationContract, iamContract)
 	bootstrap, err := kernelcomposition.ComposeBootstrap(cli.Config{
 		Name:                   a.config.Name,
 		Description:            a.config.Description,
@@ -162,8 +174,8 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 		Stderr:                 a.config.Stderr,
 		DisableInteractiveHome: true,
 	}, kernelcomposition.BootstrapOptions{
-		Configuration:     applicationOwnedConfigurationBindings(),
-		Commands:          []kernelcli.Contract{todoContract, migrationContract, iamContract},
+		Configuration:     applicationOwnedConfigurationBindings(a.blueprint.features),
+		Commands:          commands,
 		DefaultConfigPath: a.config.ConfigPath,
 	})
 	if err != nil {

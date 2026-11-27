@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
+	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 )
 
 const (
@@ -44,12 +45,12 @@ type Config struct {
 	JWT              JWT      `mapstructure:"jwt"`
 }
 
-// Default 返回可修改的 development-loopback 安全默认值。
-func Default() Config {
+// Default 返回回环开发环境的授权默认值，附加权限由产品显式提供。
+func Default(developmentGrants ...string) Config {
 	return Config{
 		Mode:             ModeDevelopmentAnonymous,
 		AnonymousSubject: "development-loopback",
-		AnonymousScopes:  []string{"management:read", "todos:read", "todos:write"},
+		AnonymousScopes:  append([]string{string(authmodel.ScopeManagementRead)}, developmentGrants...),
 		JWT: JWT{
 			Algorithms: []string{"RS256"}, ScopesClaim: "scope",
 			RequestTimeout: 5 * time.Second, RefreshInterval: 15 * time.Minute,
@@ -60,19 +61,24 @@ func Default() Config {
 }
 
 // Binding 返回 Auth module 对默认配置和 candidate validation 的唯一声明。
-func Binding() config.Binding {
+func Binding(developmentGrants ...string) config.Binding {
+	grants := append([]string(nil), developmentGrants...)
 	return config.Binding{
-		CapabilityID: capabilityID, ConfigPath: configPath, Contract: defaults{},
+		CapabilityID: capabilityID, ConfigPath: configPath, Contract: defaults{grants: grants},
 		Validate: func(snapshot config.Snapshot) error {
-			_, err := Decode(snapshot)
+			_, err := Decode(snapshot, grants...)
 			return err
 		},
 	}
 }
 
 // Decode 从完整 Snapshot 解码并执行跨 logger/http section 的安全校验。
-func Decode(snapshot config.Snapshot) (Config, error) {
-	resolved := Default()
+func Decode(snapshot config.Snapshot, developmentGrants ...string) (Config, error) {
+	resolved := Default(developmentGrants...)
+	// 显式列表完整替代默认授权，包括空列表；切片解码不能继承未被覆盖的默认项。
+	if _, exists := snapshot.Value(configPath + ".anonymousScopes"); exists {
+		resolved.AnonymousScopes = nil
+	}
 	if err := snapshot.DecodeSection(configPath, &resolved); err != nil {
 		return Config{}, fmt.Errorf("decode auth configuration: %w", err)
 	}
@@ -161,16 +167,16 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-type defaults struct{}
+type defaults struct{ grants []string }
 
-func (defaults) Defaults(ctx context.Context) (config.Object, config.Control, error) {
+func (d defaults) Defaults(ctx context.Context) (config.Object, config.Control, error) {
 	if ctx == nil {
 		return nil, config.Continue, fmt.Errorf("auth defaults context is nil")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, config.Continue, err
 	}
-	value := Default()
+	value := Default(d.grants...)
 	maxBody, err := config.Number(fmt.Sprintf("%d", value.JWT.MaxResponseBodyBytes))
 	if err != nil {
 		return nil, config.Continue, err

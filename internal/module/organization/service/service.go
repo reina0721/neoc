@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -20,6 +21,9 @@ const (
 type AccountDirectory interface {
 	RequireAssignableAccount(context.Context, string) error
 }
+
+// ErrAccountDirectoryRequired 表示装配方未为 Organization 提供账号目录。
+var ErrAccountDirectoryRequired = errors.New("organization AccountDirectory dependency is required")
 
 // OperationOutcome 是操作审计的低基数结果分类（模块自有窄类型）。
 type OperationOutcome string
@@ -81,7 +85,10 @@ type Service struct {
 }
 
 func New(store *repo.Store, currentClock clock.Clock, ids idgen.Generator, accounts AccountDirectory) (*Service, error) {
-	if store == nil || currentClock == nil || ids == nil || accounts == nil {
+	if accounts == nil {
+		return nil, ErrAccountDirectoryRequired
+	}
+	if store == nil || currentClock == nil || ids == nil {
 		return nil, fmt.Errorf("organization service dependencies are incomplete")
 	}
 	return &Service{store: store, clock: currentClock, ids: ids, accounts: accounts}, nil

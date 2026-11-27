@@ -6,16 +6,15 @@ import (
 
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
 	iamrepo "github.com/rin721/go-scaffold-template/internal/module/iam/repo"
-	"github.com/rin721/go-scaffold-template/internal/module/todo/repo"
 	"github.com/rin721/go-scaffold-template/pkg/database"
 )
 
-// databaseAccessAdapter 把 Kernel-owned Access 转成 Todo Adapter 使用方拥有的窄契约。
+// databaseAccessAdapter 把 Kernel 租约转换成各业务模块的数据库访问契约。
 type databaseAccessAdapter struct{ access databaseapp.Access }
 
-func adaptDatabaseAccess(access databaseapp.Access) (repo.Access, error) {
+func adaptDatabaseAccess(access databaseapp.Access) (databaseAccessAdapter, error) {
 	if access == nil {
-		return nil, fmt.Errorf("application database access is nil")
+		return databaseAccessAdapter{}, fmt.Errorf("application database access is nil")
 	}
 	return databaseAccessAdapter{access: access}, nil
 }
@@ -39,5 +38,4 @@ func (a databaseAccessAdapter) WithinTx(
 	})
 }
 
-var _ repo.Access = databaseAccessAdapter{}
 var _ iamrepo.Access = databaseAccessAdapter{}

@@ -16,6 +16,7 @@ import (
 	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
 	"github.com/rin721/go-scaffold-template/internal/module/migration"
 	"github.com/rin721/go-scaffold-template/internal/webuihost"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
 	"github.com/rin721/go-scaffold-template/pkg/idgen"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
@@ -234,7 +235,7 @@ func TestExampleConfigSatisfiesApplicationBindings(t *testing.T) {
 	application, err := New(Config{
 		Name: "go-scaffold-template", Description: "test application",
 		ConfigPath:        configPath,
-		EnvironmentPrefix: "GO_SCAFFOLD2_TEST_014_EXAMPLE_", Logging: manager,
+		EnvironmentPrefix: "GO_SCAFFOLD2_TEST_014_EXAMPLE_", Logging: manager, Clock: clock.System(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -272,7 +273,7 @@ func TestApplicationServiceFailureUsesSingleStructuredBoundary(t *testing.T) {
 	application, err := New(Config{
 		Name: "test-app", Description: "test application",
 		ConfigPath: filepath.Join(t.TempDir(), "missing.yaml"), EnvironmentPrefix: "TEST_LOGGING_",
-		Logging: manager,
+		Logging: manager, Clock: clock.System(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

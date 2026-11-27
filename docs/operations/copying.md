@@ -24,4 +24,15 @@ tar -xf go-scaffold-template.tar -C <target-directory>
 6. 初始化新的 Git 仓库且不继承 source remote；提交 identity migration 后，为目标项目配置自己的 remote，再制作需要绑定 source commit 的本地 RC。GoReleaser 不得依赖源仓库 remote，也不得靠硬编码 source owner/name 推断目标身份。
 7. 禁止 `replace`、`go.work` 或相对路径连接 source checkout；运行 manifest 中的全部验证，并扫描 source module、应用名、环境前缀和配置名残留。
 
-Todo 默认保留，因为它是 HTTP、CLI、认证授权、Database、migration 和 management/observability 的真实垂直示例。选择移除时必须同时移除 Todo module、transport route/spec、CLI、配置、migration、装配、测试和当前文档；不能只删目录后保留失效入口。
+### 在源码副本中摘除 Todo
+
+默认产品随附 Todo。要裁剪后端，在副本的 `internal/composition/features.go` 清单中移除 `todoFeature(),`，取走 `internal/module/todo/` 和 `internal/composition/todo*.go`。其余模块继续通过原有装配入口工作。
+
+在副本中重新生成 HTTP 契约、编译并用新配置验证。生成器支持显式输出路径，适用于只包含 Go 后端的副本。
+
+```powershell
+go run ./internal/tools/contract-gen -output-openapi api/openapi.yaml -output-inventory internal/transport/http/api/operation_inventory.gen.go
+go build ./...
+```
+
+模板自带的 `go test ./internal/tools/scaffold-verify -run '^TestTodoSourceRemoval$' -count=1` 会在独立临时副本执行这一裁剪，用新 SQLite 库验证 CLI、权限、迁移、API 和其余模块的真实 HTTP 请求。现有配置和示例配置属于完整产品，复制者应对照裁剪后 `config init` 的输出调整配置；已部署数据的处置需要单独决定。完整模板的产品级测试和示例文档也应按新产品范围调整。

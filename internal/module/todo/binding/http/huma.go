@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	todopermission "github.com/rin721/go-scaffold-template/internal/module/todo/binding/permission"
 	todohandler "github.com/rin721/go-scaffold-template/internal/module/todo/handler"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
 	"github.com/rin721/go-scaffold-template/pkg/httpx"
@@ -24,22 +25,22 @@ type listTodosOutput struct{ Body todohandler.TodoList }
 
 // Register 注册 Todo 的全部 typed HTTP operation。
 func Register(api huma.API, operations todohandler.Operations) {
-	huma.Register(api, todoJSONOperation("createTodo", http.MethodPost, "/api/v1/todos", "todos:write", "todo.create", http.StatusCreated), func(ctx context.Context, input *createTodoInput) (*todoOutput, error) {
+	huma.Register(api, todoJSONOperation("createTodo", http.MethodPost, "/api/v1/todos", todopermission.Write, "todo.create", http.StatusCreated), func(ctx context.Context, input *createTodoInput) (*todoOutput, error) {
 		result, err := operations.CreateTodo(ctx, input.Body)
 		return todoResult(ctx, result, err)
 	})
-	huma.Register(api, todoOperation("listTodos", http.MethodGet, "/api/v1/todos", "todos:read", "todo.list", http.StatusOK), func(ctx context.Context, input *listTodosInput) (*listTodosOutput, error) {
+	huma.Register(api, todoOperation("listTodos", http.MethodGet, "/api/v1/todos", todopermission.Read, "todo.list", http.StatusOK), func(ctx context.Context, input *listTodosInput) (*listTodosOutput, error) {
 		result, err := operations.ListTodos(ctx, todohandler.ListTodosParams{Status: input.Status.Pointer(), Offset: input.Offset.Pointer(), Limit: input.Limit.Pointer()})
 		if err != nil {
 			return nil, httpx.NewProtocolProblemError(ctx, err)
 		}
 		return &listTodosOutput{Body: result}, nil
 	})
-	huma.Register(api, todoOperation("getTodo", http.MethodGet, "/api/v1/todos/{id}", "todos:read", "todo.read", http.StatusOK), func(ctx context.Context, input *todoPathInput) (*todoOutput, error) {
+	huma.Register(api, todoOperation("getTodo", http.MethodGet, "/api/v1/todos/{id}", todopermission.Read, "todo.read", http.StatusOK), func(ctx context.Context, input *todoPathInput) (*todoOutput, error) {
 		result, err := operations.GetTodo(ctx, input.ID)
 		return todoResult(ctx, result, err)
 	})
-	huma.Register(api, todoOperation("completeTodo", http.MethodPatch, "/api/v1/todos/{id}/complete", "todos:write", "todo.complete", http.StatusOK), func(ctx context.Context, input *todoPathInput) (*todoOutput, error) {
+	huma.Register(api, todoOperation("completeTodo", http.MethodPatch, "/api/v1/todos/{id}/complete", todopermission.Write, "todo.complete", http.StatusOK), func(ctx context.Context, input *todoPathInput) (*todoOutput, error) {
 		result, err := operations.CompleteTodo(ctx, input.ID)
 		return todoResult(ctx, result, err)
 	})

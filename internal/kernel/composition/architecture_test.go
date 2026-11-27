@@ -130,6 +130,7 @@ func TestAdminFoundationRulesRejectImplicitAggregation(t *testing.T) {
 
 func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 	legal := []packageNode{
+		{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/composition"}},
 		{ImportPath: modulePath + "/cmd/app", Imports: []string{modulePath + "/internal/composition"}},
 		{ImportPath: modulePath + "/internal/composition", Imports: []string{
 			modulePath + "/internal/kernel/composition", modulePath + "/internal/module/todo",
@@ -151,6 +152,7 @@ func TestPackageGraphRulesAcceptLegalFixtureAndRejectViolations(t *testing.T) {
 		t.Fatalf("legal fixture error = %v", err)
 	}
 	for _, fixture := range [][]packageNode{
+		{{ImportPath: modulePath + "/internal/tools/contract-gen", Imports: []string{modulePath + "/internal/module/todo/binding/http"}}},
 		{{ImportPath: modulePath + "/pkg/database", Imports: []string{modulePath + "/internal/kernel"}}},
 		{{ImportPath: modulePath + "/internal/kernel/app/database", Imports: []string{modulePath + "/internal/kernel/composition"}}},
 		{{ImportPath: modulePath + "/internal/module/example", Imports: []string{modulePath + "/internal/kernel/composition"}}},
@@ -315,7 +317,7 @@ func validatePackageGraph(graph []packageNode) error {
 			if imported == modulePath+"/internal/kernel/composition" && node.ImportPath != modulePath+"/internal/composition" {
 				return fmt.Errorf("package %s bypasses the production composition root", node.ImportPath)
 			}
-			if imported == modulePath+"/internal/composition" && node.ImportPath != modulePath+"/cmd/app" {
+			if imported == modulePath+"/internal/composition" && node.ImportPath != modulePath+"/cmd/app" && node.ImportPath != modulePath+"/internal/tools/contract-gen" {
 				return fmt.Errorf("package %s bypasses the application composition root", node.ImportPath)
 			}
 			sourceOwner, sourceIsModule := applicationModuleOwner(node.ImportPath)
@@ -324,8 +326,7 @@ func validatePackageGraph(graph []packageNode) error {
 				return fmt.Errorf("application module %s imports another module owner %s through %s", sourceOwner, importedOwner, imported)
 			}
 			if importedIsModule && node.ImportPath != modulePath+"/internal/composition" &&
-				(!sourceIsModule || sourceOwner != importedOwner) &&
-				!contractGeneratorImportsModuleContract(node.ImportPath, imported) {
+				(!sourceIsModule || sourceOwner != importedOwner) {
 				return fmt.Errorf("package %s imports application module %s outside the composition root", node.ImportPath, imported)
 			}
 			if sourceIsModule && (imported == modulePath+"/internal/composition" ||
@@ -485,17 +486,14 @@ func validateKernelAppConfigOwnership(root string) error {
 	})
 }
 
-// validateCompositionOwnership 防止 composition 内部文件反向 import 具体业务模块的 HTTP 契约包
-// （如 ops.go/service.go 直接读 todohttp.ModuleContract）。契约知识只经装配汇总点
-// applicationHTTPModules() 消费（034 WIRE-001）。
+// validateCompositionOwnership 约束运维与服务入口只能消费组合根汇总的 HTTP 契约。
 func validateCompositionOwnership(root string) error {
 	compositionRoot := filepath.Join(root, "internal", "composition")
 	return filepath.WalkDir(compositionRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
 			return walkErr
 		}
-		// 只约束必须经 applicationHTTPModules() 汇总消费契约的装配文件（ops.go/service.go）；
-		// http_api.go 负责对具体模块运行时 handler 装箱并对齐唯一契约来源，属合法装配点。
+		// 具体业务的接线文件可以导入自己的 registration。
 		if base := filepath.Base(path); base != "ops.go" && base != "service.go" {
 			return nil
 		}
@@ -513,9 +511,8 @@ func validateCompositionOwnership(root string) error {
 			if err != nil {
 				return fmt.Errorf("decode import in %s: %w", path, err)
 			}
-			prefix := modulePath + "/internal/module/"
-			if strings.HasPrefix(importPath, prefix) && strings.Contains(importPath, "/todo/binding/http") {
-				return fmt.Errorf("composition source %s imports module HTTP binding contract %s; use applicationHTTPModules()", path, importPath)
+			if moduleHTTPBindingPackage(importPath) && importPath != modulePath+"/internal/module/ops/binding/http" {
+				return fmt.Errorf("composition source %s imports module HTTP binding contract %s; use the application blueprint", path, importPath)
 			}
 		}
 		return nil
@@ -833,17 +830,6 @@ func pathWithin(root, path string, parts ...string) bool {
 	target := filepath.Join(append([]string{root}, parts...)...)
 	relative, err := filepath.Rel(target, path)
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
-}
-
-// contractGeneratorImportsModuleContract 允许 030 生成器 internal/tools/contract-gen 在构建期
-// import 模块的 binding/http 契约包（只生产生成物，不进入 production 运行图）。
-func contractGeneratorImportsModuleContract(importer, imported string) bool {
-	const generator = "/internal/tools/contract-gen"
-	if !strings.HasSuffix(importer, generator) {
-		return false
-	}
-	return strings.HasPrefix(imported, modulePath+"/internal/module/") &&
-		strings.Contains(imported, "/binding/http")
 }
 
 func applicationModuleOwner(importPath string) (string, bool) {

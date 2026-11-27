@@ -14,7 +14,8 @@ import (
 	"github.com/rin721/go-scaffold-template/pkg/idgen"
 )
 
-const moduleID module.ID = "todo"
+// ID 标识 Todo 在应用目录与运行贡献中的归属。
+const ID module.ID = "todo"
 
 // Dependencies 是 Todo 模块实际使用的稳定能力。
 type Dependencies struct {
@@ -57,7 +58,7 @@ func New(dependencies Dependencies) (Module, error) {
 	if err != nil {
 		return Module{}, fmt.Errorf("compose todo service: %w", err)
 	}
-	contribution := module.Contribution{ID: moduleID}
+	contribution := module.Contribution{ID: ID}
 	if err := module.ValidateContributions(contribution); err != nil {
 		return Module{}, fmt.Errorf("validate todo contribution: %w", err)
 	}

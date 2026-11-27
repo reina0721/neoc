@@ -51,6 +51,7 @@ const defaultAuditRetentionLimit int64 = 100_000
 type identityAccessInput struct {
 	Database       repo.Access
 	Logger         logger.Logger
+	Clock          clock.Clock
 	IAMConfig      iamconfig.Config
 	AuthConfig     authconfig.Config
 	Permissions    permissioncatalog.Catalog
@@ -81,9 +82,12 @@ func composeIdentityAccess(ctx context.Context, input identityAccessInput) (iden
 	if nilDependency(input.Database) {
 		return identityAccess{}, fmt.Errorf("identity access database is nil")
 	}
+	if nilDependency(input.Clock) {
+		return identityAccess{}, fmt.Errorf("identity access clock is nil")
+	}
 	iamModule, err := iam.NewHTTP(iam.HTTPDependencies{
 		Dependencies: iam.Dependencies{
-			Database: input.Database, Clock: clock.System(), IDGenerator: idgen.UUID(),
+			Database: input.Database, Clock: input.Clock, IDGenerator: idgen.UUID(),
 			Config: input.IAMConfig, Permissions: input.Permissions, AlertNotifier: input.AlertNotifier,
 		},
 		AllowedOrigins: input.AllowedOrigins,
@@ -119,14 +123,14 @@ func composeIdentityAccess(ctx context.Context, input identityAccessInput) (iden
 	// 与 development principal 并存）。
 	var extraVerifiers []authservice.CredentialVerifier
 	if input.AuthConfig.Mode != authconfig.ModeDevelopmentAnonymous {
-		apiTokenVerifier, verifierErr := newApiTokenVerifierAdapter(iamModule.ApiTokens)
+		apiTokenVerifier, verifierErr := newApiTokenVerifierAdapter(iamModule.ApiTokens, input.Clock)
 		if verifierErr != nil {
 			return identityAccess{}, verifierErr
 		}
 		extraVerifiers = []authservice.CredentialVerifier{apiTokenVerifier}
 	}
 	authModule, err := auth.NewHTTP(auth.Dependencies{
-		Clock: clock.System(), Logger: input.Logger, Config: input.AuthConfig,
+		Clock: input.Clock, Logger: input.Logger, Config: input.AuthConfig,
 		Policies: input.Policies, SessionSource: sessionSource, DecisionPoint: decisionPoint,
 		Database: authDatabase, AuditRetentionLimit: defaultAuditRetentionLimit,
 		ExtraVerifiers: extraVerifiers, AlertNotifier: input.AlertNotifier,
@@ -190,13 +194,14 @@ var _ service.AuthorizationPublisher = (*authorization.Runtime)(nil)
 // 任何解析失败统一映射为未认证（401），不泄露凭据细节。
 type apiTokenVerifierAdapter struct {
 	resolvers iam.ApiTokenResolver
+	clock     clock.Clock
 }
 
-func newApiTokenVerifierAdapter(resolvers iam.ApiTokenResolver) (authservice.CredentialVerifier, error) {
+func newApiTokenVerifierAdapter(resolvers iam.ApiTokenResolver, currentClock clock.Clock) (authservice.CredentialVerifier, error) {
 	if nilDependency(resolvers) {
 		return nil, fmt.Errorf("iam api token resolver facet is nil")
 	}
-	return apiTokenVerifierAdapter{resolvers: resolvers}, nil
+	return apiTokenVerifierAdapter{resolvers: resolvers, clock: currentClock}, nil
 }
 
 func (adapter apiTokenVerifierAdapter) Verify(ctx context.Context, credential authmodel.Credential) (authmodel.Principal, error) {
@@ -211,7 +216,7 @@ func (adapter apiTokenVerifierAdapter) Verify(ctx context.Context, credential au
 	for index, scope := range resolution.Scopes {
 		scopes[index] = authmodel.Scope(scope)
 	}
-	now := clock.System().Now().UTC()
+	now := adapter.clock.Now().UTC()
 	return authmodel.NewPrincipal(resolution.AccountID, authmodel.ActorService, scopes, now, now)
 }
 

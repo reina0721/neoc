@@ -34,13 +34,14 @@ func (a *Application) executeIAMResetPassword(ctx context.Context, username, pas
 	}
 	capabilities, err := kernelcomposition.Compose(runtime, kernelcomposition.Options{
 		Logger: kernelcomposition.ConfiguredLoggerReplacement,
+		Clock:  a.config.Clock,
 	})
 	if err != nil {
 		return fmt.Errorf("compose application capabilities: %w", err)
 	}
 	bindings := append([]config.Binding{
 		kernelcomposition.HTTPConfiguration(),
-	}, applicationOwnedConfigurationBindings()...)
+	}, applicationOwnedConfigurationBindings(a.blueprint.features)...)
 	coordinator, err := kernel.NewCoordinator(runtime, bindings...)
 	if err != nil {
 		return fmt.Errorf("create configuration coordinator: %w", err)
@@ -61,7 +62,7 @@ func (a *Application) executeIAMResetPassword(ctx context.Context, username, pas
 	if err != nil {
 		return err
 	}
-	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig())
+	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig(), a.blueprint.features)
 	if err != nil {
 		return err
 	}
@@ -72,7 +73,7 @@ func (a *Application) executeIAMResetPassword(ctx context.Context, username, pas
 	if err != nil {
 		return fmt.Errorf("compose local iam module: %w", err)
 	}
-	owner, err := newTodoOperationSupervisor([]supervisor.Participant{coordinator})
+	owner, err := supervisor.New(supervisor.Config{}, coordinator)
 	if err != nil {
 		return fmt.Errorf("create webui operation supervisor: %w", err)
 	}

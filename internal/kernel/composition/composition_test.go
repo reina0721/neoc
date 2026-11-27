@@ -7,10 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rin721/go-scaffold-template/internal/kernel"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgcli "github.com/rin721/go-scaffold-template/pkg/cli"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 )
 
 func TestKernelNewDoesNotComposeCapabilities(t *testing.T) {
@@ -29,7 +31,8 @@ func TestKernelNewDoesNotComposeCapabilities(t *testing.T) {
 
 func TestComposeBuildsServiceCapabilitiesWithoutCLI(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	capabilities, err := Compose(runtime, Options{})
+	instant := time.Date(2040, time.January, 2, 3, 4, 5, 0, time.UTC)
+	capabilities, err := Compose(runtime, Options{Clock: clock.Fixed(instant)})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}
@@ -47,8 +50,8 @@ func TestComposeBuildsServiceCapabilitiesWithoutCLI(t *testing.T) {
 	}{Name: "ready"}); err != nil {
 		t.Fatalf("Validator.Struct() error = %v", err)
 	}
-	if capabilities.Clock.Now().IsZero() {
-		t.Fatal("Clock.Now() returned zero time")
+	if got := capabilities.Clock.Now(); !got.Equal(instant) {
+		t.Fatalf("Clock.Now() = %v, want %v", got, instant)
 	}
 }
 
@@ -93,15 +96,28 @@ func TestComposeBootstrapGeneratesAllServiceSectionsWithoutKernel(t *testing.T) 
 
 func TestComposeRejectsUnknownLoggerSelectionWithoutInstallingPlan(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	capabilities, err := Compose(runtime, Options{Logger: LoggerSelection(255)})
+	capabilities, err := Compose(runtime, Options{Logger: LoggerSelection(255), Clock: clock.System()})
 	if err == nil {
 		t.Fatal("Compose(unknown logger) error = nil")
 	}
 	if capabilities != (Capabilities{}) {
 		t.Fatalf("Compose(unknown logger) = %#v, want zero capabilities", capabilities)
 	}
-	if _, err := Compose(runtime, Options{}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
 		t.Fatalf("Compose(valid after unknown logger) error = %v", err)
+	}
+}
+
+func TestComposeRejectsMissingClockWithoutInstallingPlan(t *testing.T) {
+	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
+	var typedNil *struct{ clock.Clock }
+	for _, missingClock := range []clock.Clock{nil, typedNil} {
+		if _, err := Compose(runtime, Options{Clock: missingClock}); err == nil || !strings.Contains(err.Error(), "clock") {
+			t.Fatalf("Compose(missing clock %T) error = %v", missingClock, err)
+		}
+	}
+	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
+		t.Fatalf("Compose(valid after missing clock) error = %v", err)
 	}
 }
 
@@ -110,17 +126,17 @@ func TestComposeBootstrapFailureDoesNotTouchServiceRuntime(t *testing.T) {
 		t.Fatalf("ComposeBootstrap(invalid app) = %#v, %v", bootstrap, err)
 	}
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	if _, err := Compose(runtime, Options{}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
 		t.Fatalf("Compose() after bootstrap failure error = %v", err)
 	}
 }
 
 func TestComposeRejectsDuplicateCapabilitySet(t *testing.T) {
 	runtime := newTestRuntime(t, config.MapSource("empty", map[string]any{}))
-	if _, err := Compose(runtime, Options{}); err != nil {
+	if _, err := Compose(runtime, Options{Clock: clock.System()}); err != nil {
 		t.Fatalf("first Compose() error = %v", err)
 	}
-	capabilities, err := Compose(runtime, Options{})
+	capabilities, err := Compose(runtime, Options{Clock: clock.System()})
 	if err == nil {
 		t.Fatal("second Compose() error = nil")
 	}

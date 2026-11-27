@@ -11,11 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	authhttp "github.com/rin721/go-scaffold-template/internal/module/auth/binding/http"
-	iamhttp "github.com/rin721/go-scaffold-template/internal/module/iam/binding/http"
-	navigationhttp "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/http"
-	organizationhttp "github.com/rin721/go-scaffold-template/internal/module/organization/binding/http"
-	todohttp "github.com/rin721/go-scaffold-template/internal/module/todo/binding/http"
+	"github.com/rin721/go-scaffold-template/internal/composition"
 	"github.com/rin721/go-scaffold-template/internal/projectlayout"
 	httptransport "github.com/rin721/go-scaffold-template/internal/transport/http"
 	"github.com/rin721/go-scaffold-template/internal/transport/http/humabinding"
@@ -51,7 +47,7 @@ func main() {
 func fail(err error) { _, _ = fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
 func run(outputOpenAPI, outputInventory, packageName string) error {
-	registrations := registeredOperations()
+	registrations := composition.HTTPRegistrations()
 	openAPI, err := httptransport.BuildHumaOpenAPI30(registrations...)
 	if err != nil {
 		return fmt.Errorf("build Huma OpenAPI: %w", err)
@@ -68,16 +64,6 @@ func run(outputOpenAPI, outputInventory, packageName string) error {
 		return err
 	}
 	return writeFile(outputInventory, inventory)
-}
-
-func registeredOperations() []humabinding.Registration {
-	return []humabinding.Registration{
-		authhttp.HumaRegistration(nil),
-		iamhttp.HumaRegistration(nil),
-		organizationhttp.HumaRegistration(nil, nil),
-		navigationhttp.HumaRegistration(nil, nil),
-		todohttp.HumaRegistration(nil),
-	}
 }
 
 func generateInventory(packageName string, definitions []humabinding.Definition) ([]byte, error) {

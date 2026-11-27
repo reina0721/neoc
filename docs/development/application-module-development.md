@@ -155,7 +155,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 | Binding / 契约 | 声明位置 | 接入方式 | 维护位置 |
 | --- | --- | --- | --- |
-| HTTP binding | 模块顶层 `handler/`（Operations/DTO/ActorAccess/错误呈现）+ `binding/http`（Huma typed input/output 与 registration） | 同一 registration 同时注册到 `contract-gen` 和 `internal/composition`；`internal/transport/http` 绑定 | `internal/module/<name>/handler` 与 `binding/http` |
+| HTTP binding | 模块顶层 `handler/`（Operations/DTO/ActorAccess/错误呈现）+ `binding/http`（Huma typed input/output 与 registration） | 在应用装配处选择 registration，生成器从同一产品选择取得声明；`internal/transport/http` 绑定 | `internal/module/<name>/handler` 与 `binding/http` |
 | config binding | `binding/config` | composition 连接模块 Config | `internal/module/<name>/binding/config` |
 | cli binding | `binding/cli` | cmd（command）装配 | `internal/module/<name>/binding/cli` |
 | migration binding | `binding/migration` 的独立 Set/版本表/checksum | composition 显式注册到 application Migration Catalog | `internal/module/<name>/binding/migration` |
@@ -168,7 +168,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 **新增业务模块必须接入的基础契约**：
 
-- 若暴露 HTTP operation：必须提供 `handler/` + `binding/http` 的 Huma registration，**并在两处接入**：`internal/composition` 负责运行时装配（policy 汇总、observability operations、route binding、依赖注入），`internal/tools/contract-gen` 的 `registeredOperations()` 负责 build-time 渲染 `api/openapi.yaml` 与 operation inventory；两处必须引用同一模块 registration，不得另写 schema、method/path 或 policy 清单。
+- 暴露 HTTP operation 时提供模块的 `handler/` 和 `binding/http`。应用从已选接线取得无资源 registration，供蓝图与生成器使用。运行工厂将同一 registration 绑定到当代 handler。生成器直接消费 `composition.HTTPRegistrations()`。
 - 064 实例：`auth.audit.list`（审计只读查询）、`iam.sessions.list/revoke`（会话集中管理）均按本节接入——Auth/IAM 各自扩展 `binding/http`、`binding/permission` 与 migration（Auth 新增 `auth_schema_migrations`），沿用 `webuiSession`/protected policy 与精确权限键；审计的持久化 Sink 由 Auth 模块内部装配（composition 只注入数据库租约，不 import 模块 adapter）。
 - 065 实例（业务操作审计）：IAM/Organization/Navigation 在写操作完成边界经**模块自有窄 `OperationAuditWriter` port** 记录低敏操作审计；模块不 import Auth 实现，composition 是唯一连接点（把 Auth `OperationAuditWriter` 适配为各模块 port）。成功与最终失败都记录，审计写与业务事务解耦（失败低敏上报但不回滚业务结果）。
 - 066 实例（实体生命周期与乐观并发）：IAM 账号资料更新/归档、角色资料更新/归档复用既有 `iam:account:write`/`iam:role:write` 与 optimistic version 协议——展示字段更新（改名）不触发授权 revision、归档走完整授权发布链路；Organization 分配改造为 `expectedVersion` 全量替换（冲突 409）。业务实体「状态/归档/改名」等生命周期操作与本模块业务规则同层实现，不开绕 Catalog 权限键或第二套授权。

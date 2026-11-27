@@ -22,12 +22,11 @@ import (
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	kernellogging "github.com/rin721/go-scaffold-template/internal/kernel/logging"
 	authmigration "github.com/rin721/go-scaffold-template/internal/module/auth/binding/migration"
-	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 	iammigration "github.com/rin721/go-scaffold-template/internal/module/iam/binding/migration"
 	navigationmigration "github.com/rin721/go-scaffold-template/internal/module/navigation/binding/migration"
 	organizationmigration "github.com/rin721/go-scaffold-template/internal/module/organization/binding/migration"
 	migrationbinding "github.com/rin721/go-scaffold-template/internal/module/todo/binding/migration"
-	todoservice "github.com/rin721/go-scaffold-template/internal/module/todo/service"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 	pkgdatabase "github.com/rin721/go-scaffold-template/pkg/database"
 	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
 	"github.com/rin721/go-scaffold-template/pkg/logger"
@@ -116,7 +115,7 @@ func TestScheduleFailureUsesExistingGenerationFailureChannel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test")
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -223,7 +222,7 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test")
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -241,9 +240,11 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commit(first) error = %v", err)
 	}
-	firstCtx, firstActor := generationTestActor(t, first)
-	if _, err := first.module.Service.Create(firstCtx, todoservice.CreateCommand{Actor: firstActor, Title: "old database"}); err != nil {
-		t.Fatalf("Create(first) error = %v", err)
+	// 已由旧代接收的连接在切换后仍使用原来的 handler、策略与数据库租约。
+	oldClient := &http.Client{Transport: &http.Transport{MaxConnsPerHost: 1}, Timeout: 5 * time.Second}
+	t.Cleanup(oldClient.CloseIdleConnections)
+	if status, _ := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodPost, "old database"); status != http.StatusCreated {
+		t.Fatalf("Create(first) status = %d, want 201", status)
 	}
 
 	prepareTodoSchema(t, secondDatabase)
@@ -261,24 +262,20 @@ func TestApplicationGenerationPinsOldDatabaseUntilRetire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Commit(second) error = %v", err)
 	}
-	secondCtx, secondActor := generationTestActor(t, second)
-	if _, err := first.module.Service.Create(firstCtx, todoservice.CreateCommand{Actor: firstActor, Title: "1234567890"}); err != nil {
-		t.Fatalf("old policy rejected old-generation request: %v", err)
+	newClient := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
+	if status, _ := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodPost, "1234567890"); status != http.StatusCreated {
+		t.Fatalf("old-generation request status = %d, want 201", status)
 	}
-	if _, err := second.module.Service.Create(secondCtx, todoservice.CreateCommand{Actor: secondActor, Title: "1234567890"}); err == nil {
-		t.Fatal("new policy accepted over-limit new-generation request")
+	if status, _ := requestGenerationTodo(t, newClient, second.BoundAddress(), http.MethodPost, "1234567890"); status != http.StatusBadRequest {
+		t.Fatalf("new-generation request status = %d, want 400", status)
 	}
-	oldItems, err := first.module.Service.List(firstCtx, todoservice.ListQuery{Actor: firstActor})
-	if err != nil {
-		t.Fatalf("List(first) error = %v", err)
+	if status, total := requestGenerationTodo(t, oldClient, first.BoundAddress(), http.MethodGet, ""); status != http.StatusOK || total != 2 {
+		t.Fatalf("List(first) status = %d total = %d, want 200 and 2", status, total)
 	}
-	newItems, err := second.module.Service.List(secondCtx, todoservice.ListQuery{Actor: secondActor})
-	if err != nil {
-		t.Fatalf("List(second) error = %v", err)
+	if status, total := requestGenerationTodo(t, newClient, second.BoundAddress(), http.MethodGet, ""); status != http.StatusOK || total != 0 {
+		t.Fatalf("List(second) status = %d total = %d, want 200 and 0", status, total)
 	}
-	if oldItems.Total != 2 || newItems.Total != 0 {
-		t.Fatalf("database generations mixed: old=%d new=%d", oldItems.Total, newItems.Total)
-	}
+	oldClient.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := first.Retire(ctx); err != nil {
@@ -301,7 +298,7 @@ func TestApplicationGenerationReusesUnchangedTypedResources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test")
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
@@ -509,7 +506,7 @@ func TestServiceRuntimeReloadsInSameProcessAndStopsGracefully(t *testing.T) {
 	}
 	application, err := New(Config{
 		Name: "go-scaffold-template", Description: "runtime acceptance",
-		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_RELOAD_ACCEPTANCE_", Logging: manager,
+		ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_RELOAD_ACCEPTANCE_", Logging: manager, Clock: clock.System(),
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -563,7 +560,7 @@ func TestServiceRuntimeSeparatesBusinessAndManagementSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	application, err := New(Config{Name: "go-scaffold-template", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_OPS_ACCEPTANCE_", Logging: manager})
+	application, err := New(Config{Name: "go-scaffold-template", Description: "management acceptance", ConfigPath: configPath, EnvironmentPrefix: "GO_SCAFFOLD_OPS_ACCEPTANCE_", Logging: manager, Clock: clock.System()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,11 +651,11 @@ func newGenerationTestCoordinator(t *testing.T, configPath string) (*kernel.Gene
 	if err != nil {
 		t.Fatalf("logging.New() error = %v", err)
 	}
-	factory, err := newApplicationGenerationFactory(manager, "test")
+	factory, err := newApplicationGenerationFactory(manager, "test", clock.System())
 	if err != nil {
 		t.Fatalf("newApplicationGenerationFactory() error = %v", err)
 	}
-	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings()...)
+	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings(applicationFeatures())...)
 	if err != nil {
 		t.Fatalf("ConfigurationBindings() error = %v", err)
 	}
@@ -776,13 +773,45 @@ func prepareTodoSchema(t *testing.T, path string) {
 	}
 }
 
-func generationTestActor(t *testing.T, generation *applicationGeneration) (context.Context, todoservice.Actor) {
+func requestGenerationTodo(t *testing.T, client *http.Client, address, method, title string) (int, int64) {
 	t.Helper()
-	principal, err := generation.authModule.Service.DevelopmentPrincipal(t.Context())
-	if err != nil {
-		t.Fatalf("DevelopmentPrincipal() error = %v", err)
+	var body io.Reader
+	if method == http.MethodPost {
+		payload, err := json.Marshal(map[string]string{"title": title})
+		if err != nil {
+			t.Fatalf("marshal Todo title: %v", err)
+		}
+		body = bytes.NewReader(payload)
 	}
-	return authmodel.WithPrincipal(t.Context(), principal), todoActor(principal)
+	request, err := http.NewRequestWithContext(t.Context(), method, "http://"+address+"/api/v1/todos", body)
+	if err != nil {
+		t.Fatalf("create Todo request: %v", err)
+	}
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("execute Todo request: %v", err)
+	}
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Errorf("close Todo response: %v", err)
+		}
+	}()
+	payload, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("read Todo response: %v", err)
+	}
+	var list struct {
+		Total int64 `json:"total"`
+	}
+	if method == http.MethodGet && response.StatusCode == http.StatusOK {
+		if err := json.Unmarshal(payload, &list); err != nil {
+			t.Fatalf("decode Todo list: %v", err)
+		}
+	}
+	return response.StatusCode, list.Total
 }
 
 func writeGenerationConfig(t *testing.T, path, payload string) {

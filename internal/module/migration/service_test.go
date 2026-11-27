@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	authmigration "github.com/rin721/go-scaffold-template/internal/module/auth/binding/migration"
 	modulemigration "github.com/rin721/go-scaffold-template/internal/module/migration"
 	migrationconfig "github.com/rin721/go-scaffold-template/internal/module/migration/binding/config"
-	todomigration "github.com/rin721/go-scaffold-template/internal/module/todo/binding/migration"
 	"github.com/rin721/go-scaffold-template/pkg/database"
 	dbmigrate "github.com/rin721/go-scaffold-template/pkg/database/migrate"
 )
@@ -35,7 +35,7 @@ func TestConfiguredServerMigrations(t *testing.T) {
 			service := newService(t, config)
 			for attempt := 1; attempt <= 2; attempt++ {
 				status, err := service.Up(t.Context())
-				if err != nil || !status.Compatible || len(status.Sets) != 1 || status.Sets[0].Current != todomigration.CurrentVersion {
+				if err != nil || !status.Compatible || len(status.Sets) != 1 || status.Sets[0].Current != authmigration.CurrentVersion {
 					t.Fatalf("Up(%s, attempt %d) = %#v, %v", test.driver, attempt, status, err)
 				}
 			}
@@ -54,44 +54,27 @@ func TestSQLiteMigrationFreshAndIdempotent(t *testing.T) {
 		t.Fatalf("Status(empty) = %#v, %v", status, err)
 	}
 	connection := openSQLite(t, databasePath)
-	assertTableCount(t, connection, todomigration.TableName, 0)
+	assertTableCount(t, connection, authmigration.TableName, 0)
 	if err := connection.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	for attempt := 1; attempt <= 2; attempt++ {
 		status, err = service.Up(t.Context())
-		if err != nil || !status.Compatible || status.Sets[0].Dirty || status.Sets[0].Current != 1 {
+		if err != nil || !status.Compatible || status.Sets[0].Dirty || status.Sets[0].Current != authmigration.CurrentVersion {
 			t.Fatalf("Up(attempt %d) = %#v, %v", attempt, status, err)
 		}
 	}
 	connection = openSQLite(t, databasePath)
 	defer connection.Close()
-	assertTableCount(t, connection, todomigration.TableName, 1)
-	var notNull int
-	rows, err := connection.QueryContext(t.Context(), "PRAGMA table_info(todos)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var cid, primaryKey int
-		var name, kind string
-		var defaultValue any
-		if err := rows.Scan(&cid, &name, &kind, &notNull, &defaultValue, &primaryKey); err != nil {
-			t.Fatal(err)
-		}
-		if name == "owner_subject" && notNull == 1 {
-			return
-		}
-	}
-	t.Fatal("owner_subject NOT NULL contract is missing")
+	assertTableCount(t, connection, authmigration.TableName, 1)
+	assertTableCount(t, connection, "auth_audit_events", 1)
 }
 
 func TestSQLiteRetiredBaselineIsRejectedBeforeRunnerWrites(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "legacy.db")
 	connection := openSQLite(t, databasePath)
-	if _, err := connection.ExecContext(t.Context(), "CREATE TABLE schema_migrations (version INTEGER NOT NULL, dirty BOOLEAN NOT NULL)"); err != nil {
+	if _, err := connection.ExecContext(t.Context(), "CREATE TABLE old_auth (id INTEGER PRIMARY KEY)"); err != nil {
 		t.Fatal(err)
 	}
 	if err := connection.Close(); err != nil {
@@ -105,14 +88,14 @@ func TestSQLiteRetiredBaselineIsRejectedBeforeRunnerWrites(t *testing.T) {
 	}
 	connection = openSQLite(t, databasePath)
 	defer connection.Close()
-	assertTableCount(t, connection, todomigration.TableName, 0)
-	assertTableCount(t, connection, "todos", 0)
+	assertTableCount(t, connection, authmigration.TableName, 0)
+	assertTableCount(t, connection, "auth_audit_events", 0)
 }
 
 func TestUpPreservesOperationAndCloseErrors(t *testing.T) {
 	operationErr, closeErr := errors.New("operation failed"), errors.New("close failed")
-	set := todomigration.Set()
-	catalog, err := modulemigration.BuildCatalog(modulemigration.Registration{ModuleID: "todo", Source: "test/todo", Set: set})
+	set := authmigration.Set()
+	catalog, err := modulemigration.BuildCatalog(nil, modulemigration.Registration{ModuleID: "auth", Source: "test/auth", Set: set})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,9 +127,9 @@ func (stub *runnerStub) Close() error             { return stub.closeErr }
 
 func newService(t *testing.T, config database.Config) *modulemigration.Service {
 	t.Helper()
-	catalog, err := modulemigration.BuildCatalog(modulemigration.Registration{
-		ModuleID: "todo", Source: "internal/module/todo/binding/migration", Set: todomigration.Set(),
-		RetiredTables: []string{"schema_migrations", "webui_sessions", "webui_users"},
+	catalog, err := modulemigration.BuildCatalog(nil, modulemigration.Registration{
+		ModuleID: "auth", Source: "internal/module/auth/binding/migration", Set: authmigration.Set(),
+		RetiredTables: []string{"old_auth"},
 	})
 	if err != nil {
 		t.Fatal(err)

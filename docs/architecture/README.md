@@ -18,6 +18,7 @@
 - `internal/composition` 是唯一应用 composition root，显式装配 Bootstrap CLI、migration one-shot 与长期 Service。
 - `Application.New` 一次构造并校验 `applicationBlueprint`，冻结 permission/WebUI/operation policy/HTTP definition；长期 Service 的所有 Generation 与 one-shot CLI 都只引用该 Blueprint。
 - 长期 Service 通过 Application Generation 管理配置快照、资源复用、runtime module/Handler、listener、HTTP route、定时任务、消息 Consumer 准入、compatibility、ready 状态和优雅停止。
+- 进程入口选择一次业务时钟。一次性命令从 Kernel 取得该值，Service 将同一个值传入每次构造的 Generation。业务时钟没有关闭权或换代过程；数据库等动态资源继续按租约与候选状态治理。
 - 业务模块位于 `internal/module/<name>`，通过 typed contribution 交给 composition 聚合，不扫描、不隐式注册。
 - `pkg/<name>` 只暴露项目自有能力契约；第三方具体类型留在 Adapter 或 Kernel App 实现内。
 
@@ -27,7 +28,8 @@
 | --- | --- |
 | 进程入口 | `cmd/app` 不装配业务对象；所有模式进入 `internal/composition.Application`。 |
 | 配置 owner | `internal/composition/configuration.go` 集中应用配置节，Kernel composition 补齐底层配置节；未知配置在资源副作用前失败。 |
-| HTTP 契约 | `applicationHTTPModules()` 是公开业务 HTTP 模块聚合点；`internal/transport/http` 是唯一 route binding owner。 |
+| 产品选择 | `internal/composition/features.go` 的显式清单选择可摘除业务。组合根冻结声明，并在各入口构造已选业务的 CLI 或当代处理器。 |
+| HTTP 契约 | `composition.HTTPRegistrations()` 向离线生成器提供与应用蓝图同源的无资源声明，`internal/transport/http` 绑定运行路由。 |
 | 模块贡献 | `module.Contribution` 只输出 Participant、Schedule Binding 和 Message Contribution；composition 校验后集中安装。 |
 | 技术与承载架构 | 先按[技术选型与架构复核基线](technology-selection.md)比较成熟候选和实际收益；现有 Kernel/Generation 形态不是不可调整前提。 |
 | 底层能力 | 只有跨业务复用且由进程统一选择、并且确有进程级生命周期治理收益的资源进入 `pkg -> internal/kernel/app -> internal/kernel/composition`。 |

@@ -9,18 +9,51 @@ import (
 	executionapp "github.com/rin721/go-scaffold-template/internal/kernel/app/execution"
 	messagingapp "github.com/rin721/go-scaffold-template/internal/kernel/app/messaging"
 	scheduleapp "github.com/rin721/go-scaffold-template/internal/kernel/app/schedule"
+	kernelcli "github.com/rin721/go-scaffold-template/internal/kernel/cli"
 	kernelcomposition "github.com/rin721/go-scaffold-template/internal/kernel/composition"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	"github.com/rin721/go-scaffold-template/internal/module/auth"
 	authmodel "github.com/rin721/go-scaffold-template/internal/module/auth/model"
 	"github.com/rin721/go-scaffold-template/internal/module/migration"
 	"github.com/rin721/go-scaffold-template/internal/module/todo"
+	todocli "github.com/rin721/go-scaffold-template/internal/module/todo/binding/cli"
 	configbinding "github.com/rin721/go-scaffold-template/internal/module/todo/binding/config"
+	todohttp "github.com/rin721/go-scaffold-template/internal/module/todo/binding/http"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/model"
 	"github.com/rin721/go-scaffold-template/internal/module/todo/service"
 	pkgexecution "github.com/rin721/go-scaffold-template/pkg/execution"
 	"github.com/rin721/go-scaffold-template/pkg/supervisor"
 )
+
+func newTodoCLI(application *Application) (kernelcli.Contract, error) {
+	return todocli.New(todoExecutor{application: application})
+}
+
+func newTodoRuntime(input applicationFeatureRuntimeInput) (applicationFeatureRuntime, error) {
+	todoConfig, err := configbinding.Decode(input.Snapshot)
+	if err != nil {
+		return applicationFeatureRuntime{}, err
+	}
+	authorizer, err := newTodoAuthorizerAdapter(input.AuthorizeAction)
+	if err != nil {
+		return applicationFeatureRuntime{}, err
+	}
+	todoModule, err := todo.NewHTTP(todo.HTTPDependencies{
+		Dependencies: todo.Dependencies{
+			Database: input.Database, Clock: input.Clock, IDGenerator: input.IDGenerator,
+			Config: todoConfig, Authorizer: authorizer,
+			Executor: todoExecutionAdapter(input.Execution),
+		},
+		Translator: input.Translator, Actors: todoActorAccessAdapter{},
+	})
+	if err != nil {
+		return applicationFeatureRuntime{}, err
+	}
+	return applicationFeatureRuntime{
+		Contribution: todoModule.Contribution,
+		HTTP:         todohttp.HumaRegistration(todoModule.Operations),
+	}, nil
+}
 
 type preparedTodo struct {
 	coordinator  *kernel.Coordinator
@@ -42,6 +75,7 @@ func (a *Application) prepareTodo(ctx context.Context) (preparedTodo, error) {
 	}
 	capabilities, err := kernelcomposition.Compose(runtime, kernelcomposition.Options{
 		Logger: kernelcomposition.ConfiguredLoggerReplacement,
+		Clock:  a.config.Clock,
 	})
 	if err != nil {
 		return preparedTodo{}, fmt.Errorf("compose application capabilities: %w", err)
@@ -53,7 +87,7 @@ func (a *Application) prepareTodo(ctx context.Context) (preparedTodo, error) {
 		kernelcomposition.HTTPConfiguration(),
 		scheduleapp.Configuration(),
 		messagingapp.Configuration(),
-	}, applicationOwnedConfigurationBindings()...)
+	}, applicationOwnedConfigurationBindings(a.blueprint.features)...)
 	coordinator, err := kernel.NewCoordinator(runtime, bindings...)
 	if err != nil {
 		return preparedTodo{}, fmt.Errorf("create configuration coordinator: %w", err)
@@ -70,7 +104,7 @@ func (a *Application) prepareTodo(ctx context.Context) (preparedTodo, error) {
 	if err != nil {
 		return preparedTodo{}, err
 	}
-	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig())
+	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig(), a.blueprint.features)
 	if err != nil {
 		return preparedTodo{}, err
 	}
@@ -85,7 +119,7 @@ func (a *Application) prepareTodo(ctx context.Context) (preparedTodo, error) {
 	if err != nil {
 		return preparedTodo{}, fmt.Errorf("compose local auth module: %w", err)
 	}
-	authorizer, err := newTodoAuthorizerAdapter(authModule.Service)
+	authorizer, err := newTodoAuthorizerAdapter(authModule.Service.EnforceAction)
 	if err != nil {
 		return preparedTodo{}, err
 	}

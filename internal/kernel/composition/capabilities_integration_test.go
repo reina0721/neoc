@@ -15,6 +15,7 @@ import (
 	storageapp "github.com/rin721/go-scaffold-template/internal/kernel/app/storage"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgcache "github.com/rin721/go-scaffold-template/pkg/cache"
+	"github.com/rin721/go-scaffold-template/pkg/clock"
 	pkgi18n "github.com/rin721/go-scaffold-template/pkg/i18n"
 	pkgstorage "github.com/rin721/go-scaffold-template/pkg/storage"
 )
@@ -30,7 +31,7 @@ func TestComposeSwapsI18nAndStorageAndPreflightsCacheRestart(t *testing.T) {
 	writeCapabilityConfig(t, configPath, databasePath, "disabled", "error", "[]", storageV1)
 
 	runtime := newTestRuntime(t, config.FileSource(configPath))
-	capabilities, err := Compose(runtime, Options{})
+	capabilities, err := Compose(runtime, Options{Clock: clock.System()})
 	if err != nil {
 		t.Fatalf("Compose() error = %v", err)
 	}

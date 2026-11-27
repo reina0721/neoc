@@ -59,11 +59,11 @@ func (a *Application) newServiceRuntime() (*serviceRuntime, error) {
 		config.FileSource(a.config.ConfigPath),
 		config.EnvSource(a.config.EnvironmentPrefix),
 	)
-	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings()...)
+	bindings, err := kernelcomposition.ConfigurationBindings(applicationOwnedConfigurationBindings(a.blueprint.features)...)
 	if err != nil {
 		return nil, fmt.Errorf("compose service configuration bindings: %w", err)
 	}
-	factory, err := newApplicationGenerationFactory(a.config.Logging, a.config.Name, a.blueprint)
+	factory, err := newApplicationGenerationFactory(a.config.Logging, a.config.Name, a.config.Clock, a.blueprint)
 	if err != nil {
 		return nil, fmt.Errorf("create application generation factory: %w", err)
 	}

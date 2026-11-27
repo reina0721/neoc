@@ -27,9 +27,10 @@ const (
 	ConfiguredLoggerReplacement
 )
 
-// Options 配置 Service composition 的显式底层能力选择。
+// Options 保存进程装配显式选择的底层能力。
 type Options struct {
 	Logger LoggerSelection
+	Clock  pkgclock.Clock
 }
 
 // Capabilities 保存当前进程已经显式选择的稳定能力入口。
@@ -64,7 +65,7 @@ func Compose(runtime *kernel.Kernel, options Options) (Capabilities, error) {
 	default:
 		return Capabilities{}, fmt.Errorf("unsupported logger selection %d", options.Logger)
 	}
-	clockOutput, err := composeClock(plan)
+	clockOutput, err := composeClock(plan, options.Clock)
 	if err != nil {
 		return Capabilities{}, err
 	}
