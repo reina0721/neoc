@@ -109,6 +109,8 @@ func (a *fakeAccess) Deactivate(context.Context) error {
 	return nil
 }
 
+func (*fakeAccess) WaitStop(context.Context) error { return nil }
+
 func (a *fakeAccess) Diagnostics(context.Context) (pkgschedule.Diagnostics, error) {
 	return pkgschedule.Diagnostics{Ready: true, Generation: a.generation}, nil
 }

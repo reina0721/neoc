@@ -1,0 +1,22 @@
+schema_version: 1
+change: 096-engineering-capability-boundaries
+areas:
+  - id: repository
+    decision: updated
+    documents: [README.md, docs/repository-scope.md]
+    reason: 新增可由独立工程选择的调度组件和 Redis 租约适配器。
+  - id: startup
+    decision: updated
+    documents: [README.md]
+    reason: 列出独立调度入口，Console 继续从原命令启动。
+  - id: capability
+    decision: updated
+    documents: [pkg/README.md, docs/architecture/README.md, docs/architecture/technology-selection.md, docs/operations/runtime-capabilities.md]
+    reason: 区分任务声明、运行时、可选 Redis 协调实现和借用资源的终结顺序。
+  - id: configuration
+    decision: reviewed-no-change
+    reason: 原配置节仍经 Kernel 严格解码，默认配置与迁移前逐字节一致，租约续期沿用原有配置范围。
+  - id: operations
+    decision: updated
+    documents: [docs/operations/runtime-capabilities.md]
+    reason: 记录仓外定时作业、Console 排空及真实 Redis 的验收边界。

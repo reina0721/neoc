@@ -1,6 +1,10 @@
 # 业务模块接入定时调度能力
 
-本文是业务模块声明 `cron` / `fixedDelay` 任务的当前权威入口。模块只描述“执行什么、什么时候执行、采用什么策略”；`internal/console` 统一完成触发、并发、分布式执行权、Execution、Tracing、诊断和 Application Generation 生命周期装配。
+本文说明业务模块如何声明 `cron` / `fixedDelay` 任务，以及不同宿主如何运行同一份声明。`components/scheduler` 管理触发、并发、执行权和诊断，宿主决定何时激活以及何时归还资源。
+
+独立工程在自己的装配入口选择时钟、Logger、Execution、后台观测和失败处理，将任务交给 `scheduler.Prepare`。从 `scheduler.DefaultConfig()` 启用调度后，本地任务可直接激活，停止时调用 `Stop`。准备成功后即使没有激活，调用方也拥有停止责任。分布式任务另外提供稳定应用名与 `coordination.Manager`。Console 的严格配置解码和跨代发布仍在 Kernel 和产品入口。可运行的用例见[单机 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go)。
+
+调用 `Stop(ctx)` 会关闭新任务准入。若返回的错误包含 `scheduler.ErrStopPending`，这次等待已耗尽调用方期限或 `shutdownTimeout`，在途任务或租约仍在收尾。持有依赖的宿主应保留它们，用新的有效 context 再次调用 `Stop`。终结完成后，各次调用取得同一个结果，随后宿主可以关闭共享客户端。
 
 ## 1. 声明入口
 
@@ -49,7 +53,7 @@ Task ID 在整个应用内唯一，格式为小写字母开头、以字母数字
 
 ### fixedDelay
 
-`schedule.FixedDelay(delay, initialDelay)` 从上一次运行完成后再等待 `delay`，不是按开始时间固定频率触发。fixedDelay 任务必须使用 `SerialSkip()`；完成包括成功、最终失败、超时或取消后的运行器收敛。
+`schedule.FixedDelay(delay, initialDelay)` 要求 `SerialSkip()`。引擎从登记触发器时计算首轮延迟，实例获得准入之后才可执行。本地任务在准备时登记，分布式任务在取得执行权后登记。后续每轮从上一次执行结束起等待 `delay`。引擎使用实际经过的时间，注入的业务时钟用于记录 occurrence 与诊断时间。
 
 ## 3. 并发与协调策略
 
@@ -124,6 +128,7 @@ scheduler:
 
 - 项目声明契约：`pkg/schedule`
 - 分布式租约契约：`pkg/coordination`
-- 统一运行实现：`internal/kernel/app/schedule`
+- 调度运行实现位于 `components/scheduler`，Console 配置与租约接线位于 `internal/kernel/app/schedule`。
+- Redis 执行权适配器位于 `pkg/coordination/redislease`。它与 KV Store 可以借用同一个客户端。
 - 配置： [配置说明](../configuration/README.md)
 - 运维恢复： [定时任务运维](../operations/scheduled-tasks.md)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/rin721/go-scaffold-template/components/httpserver"
 	"github.com/rin721/go-scaffold-template/components/reload"
+	"github.com/rin721/go-scaffold-template/components/scheduler"
 	kernelalerting "github.com/rin721/go-scaffold-template/internal/kernel/app/alerting"
 	cacheapp "github.com/rin721/go-scaffold-template/internal/kernel/app/cache"
 	databaseapp "github.com/rin721/go-scaffold-template/internal/kernel/app/database"
@@ -498,7 +499,7 @@ func (f *applicationGenerationFactory) Prepare(
 	if err != nil {
 		return abort(fmt.Errorf("compose scheduler coordination: %w", err))
 	}
-	schedulerDefinition, err := scheduleapp.Definition(scheduleapp.Dependencies{
+	schedulerDefinition, err := scheduleapp.Definition(scheduler.Dependencies{
 		ApplicationName: f.applicationName, Generation: generation.id,
 		Logger: generation.logger.value(), Clock: f.clock, Execution: generation.execution.value(), Coordination: coordinationManager,
 		Telemetry: generation.telemetry.output, Bindings: schedules,
@@ -876,6 +877,11 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 		return errors.Join(joined, transportErr)
 	}
 	joined = errors.Join(joined, g.stopParticipants(ctx))
+	drained, drainErr := g.waitForScheduler(ctx)
+	joined = errors.Join(joined, drainErr)
+	if !drained {
+		return joined
+	}
 	joined = errors.Join(joined, g.releaseResources(ctx))
 	g.mu.Lock()
 	g.settled = g.messagingPrevious == nil && (ctx.Err() == nil || !errors.Is(joined, ctx.Err()))
@@ -943,22 +949,10 @@ func (g *applicationGeneration) stop(ctx context.Context, retireCurrentRoute boo
 	if joined == nil {
 		joined = errors.Join(joined, g.stopParticipants(ctx))
 	}
-	terminal := false
-	if joined == nil {
-		terminal = true
-		g.factory.clearCurrent(g)
-		if wasCurrent {
-			g.factory.logging.Restore()
-		}
-		joined = g.releaseResources(ctx)
+	if joined != nil {
+		return joined
 	}
-	if terminal {
-		g.mu.Lock()
-		g.settled = true
-		g.terminalErr = joined
-		g.mu.Unlock()
-	}
-	return joined
+	return g.finishStop(ctx, wasCurrent)
 }
 
 func (g *applicationGeneration) ForceStop(ctx context.Context) error {
@@ -1004,22 +998,42 @@ func (g *applicationGeneration) ForceStop(ctx context.Context) error {
 	if joined == nil {
 		joined = errors.Join(joined, g.stopParticipants(ctx))
 	}
-	terminal := false
-	if joined == nil {
-		terminal = true
-		g.factory.clearCurrent(g)
-		if wasCurrent {
-			g.factory.logging.Restore()
-		}
-		joined = g.releaseResources(ctx)
+	if joined != nil {
+		return joined
 	}
-	if terminal {
-		g.mu.Lock()
-		g.settled = true
-		g.terminalErr = joined
-		g.mu.Unlock()
+	return g.finishStop(ctx, wasCurrent)
+}
+
+// finishStop 在持有 settleMu 时调用。调用方等待超时后仍保留整个资源组，供下一次停止继续回收。
+func (g *applicationGeneration) finishStop(ctx context.Context, wasCurrent bool) error {
+	drained, drainErr := g.waitForScheduler(ctx)
+	if !drained {
+		return drainErr
 	}
+	g.factory.clearCurrent(g)
+	if wasCurrent {
+		g.factory.logging.Restore()
+	}
+	joined := errors.Join(drainErr, g.releaseResources(ctx))
+	g.mu.Lock()
+	g.settled = true
+	g.terminalErr = joined
+	g.mu.Unlock()
 	return joined
+}
+
+func (g *applicationGeneration) waitForScheduler(ctx context.Context) (bool, error) {
+	if g.scheduler == nil {
+		return true, nil
+	}
+	err := g.scheduler.output.WaitStop(ctx)
+	if errors.Is(err, scheduler.ErrStopPending) {
+		return false, err
+	}
+	if ctx.Err() != nil {
+		return false, errors.Join(err, ctx.Err())
+	}
+	return true, err
 }
 
 func (g *applicationGeneration) runServer() {
@@ -1116,7 +1130,13 @@ func (g *applicationGeneration) releaseResources(ctx context.Context) error {
 }
 
 func (g *applicationGeneration) reportScheduleFailure(err error) {
-	if err == nil || !g.current.Load() || g.stopping.Load() {
+	if err == nil {
+		return
+	}
+	// 调度在 Commit 持锁期间开放准入。首个致命错误必须等到发布结果确定后再判断归属。
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.current.Load() || g.stopping.Load() {
 		return
 	}
 	select {

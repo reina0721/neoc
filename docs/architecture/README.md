@@ -18,11 +18,11 @@
 | --- | --- |
 | 基础库 | `pkg/clock`、`pkg/idgen`、`pkg/validation` 可按需导入。调用方声明需要的行为，产品选择默认实现。 |
 | 宿主 | `pkg/supervisor` 负责进程就绪、任务取消和有界退出，最小 Worker 仅需标准库与该包。 |
-| 可选组件 | `components/reload` 依赖消费者提供的快照、工厂与日志，负责候选发布与退役。`components/httpserver` 持有监听入口并报告地址、连接与请求数。二者可分别使用。 |
+| 可选组件 | `components/reload` 管理候选发布与退役，`components/httpserver` 持有监听入口及流量统计，`components/scheduler` 管理定时触发、执行准入、取消与终结。产品可分别选择。 |
 | 业务 | `internal/module/<业务>` 拥有用例和规则。Organization 由用例划定事务边界，SQL 仓储实现操作，账号查询通过独立依赖提供。 |
 | 产品 | `internal/console` 显式选择能力与业务。静态 `catalog` 供生成器和产品装配同时读取，当代处理器与资源由 Console 绑定。 |
 
-[独立 Worker](../../internal/tools/scaffold-verify/testdata/worker/worker.go) 展示最小接入，[换代验收](../../internal/tools/scaffold-verify/testdata/worker/reload_test.go) 展示按需添加组件。新增通用包时，先说明另一个消费者需要什么行为、实例由谁选择和关闭，再以独立编译与运行验证边界。
+[独立 Worker](../../internal/tools/scaffold-verify/testdata/worker/worker.go) 展示最小接入，[换代验收](../../internal/tools/scaffold-verify/testdata/worker/reload_test.go) 展示按需添加组件。[单机调度 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 将同一 Scheduler 交给 Supervisor；Console 通过 Kernel 适配器和 Generation 承担跨组件发布顺序。分布式任务可显式选择 `pkg/coordination/redislease`，由创建 Redis 客户端的一方关闭连接池。
 
 ## 当前运行结构
 

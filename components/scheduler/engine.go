@@ -1,4 +1,4 @@
-package schedule
+package scheduler
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
-	pkgclock "github.com/rin721/go-scaffold-template/pkg/clock"
 	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
 )
 
@@ -24,15 +23,11 @@ type triggerEngine interface {
 
 type gocronEngine struct {
 	scheduler gocron.Scheduler
-	clock     pkgclock.Clock
 	mu        sync.Mutex
 	jobs      map[engineJobID]uuid.UUID
 }
 
-func newGocronEngine(value Config, clock pkgclock.Clock) (triggerEngine, error) {
-	if clock == nil {
-		return nil, fmt.Errorf("scheduler clock is nil")
-	}
+func newGocronEngine(value Config) (triggerEngine, error) {
 	location, err := time.LoadLocation(value.Timezone)
 	if err != nil {
 		return nil, fmt.Errorf("load scheduler location: %w", err)
@@ -43,7 +38,7 @@ func newGocronEngine(value Config, clock pkgclock.Clock) (triggerEngine, error) 
 	if err != nil {
 		return nil, fmt.Errorf("create gocron scheduler: %w", err)
 	}
-	return &gocronEngine{scheduler: scheduler, clock: clock, jobs: make(map[engineJobID]uuid.UUID)}, nil
+	return &gocronEngine{scheduler: scheduler, jobs: make(map[engineJobID]uuid.UUID)}, nil
 }
 
 func (e *gocronEngine) Validate(binding pkgschedule.Binding, defaultTimezone string) error {
@@ -68,7 +63,7 @@ func (e *gocronEngine) Add(
 	if ctx == nil || run == nil {
 		return "", fmt.Errorf("schedule job dependencies are incomplete")
 	}
-	definition, options, err := gocronDefinition(binding.Trigger(), defaultTimezone, e.clock.Now())
+	definition, options, err := gocronDefinition(binding.Trigger(), defaultTimezone)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +79,7 @@ func (e *gocronEngine) Add(
 	return id, nil
 }
 
-func gocronDefinition(trigger pkgschedule.Trigger, defaultTimezone string, now time.Time) (gocron.JobDefinition, []gocron.JobOption, error) {
+func gocronDefinition(trigger pkgschedule.Trigger, defaultTimezone string) (gocron.JobDefinition, []gocron.JobOption, error) {
 	switch trigger.Kind() {
 	case pkgschedule.TriggerCron:
 		expression, timezone, withSeconds, ok := trigger.CronValues()
@@ -106,7 +101,9 @@ func gocronDefinition(trigger pkgschedule.Trigger, defaultTimezone string, now t
 		}
 		options := []gocron.JobOption{gocron.WithIntervalFromCompletion()}
 		if initial > 0 {
-			options = append(options, gocron.WithStartAt(gocron.WithStartDateTime(now.Add(initial))))
+			// 首次延迟从登记时起算，使用 gocron 默认计时源。极短延迟可能在引擎接收登记前届满。
+			start := time.Now().Add(initial)
+			options = append(options, gocron.WithStartAt(gocron.WithStartDateTimePast(start)))
 		}
 		return gocron.DurationJob(delay), options, nil
 	default:

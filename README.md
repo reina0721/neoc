@@ -16,7 +16,7 @@
 
 ## 五分钟本地启动
 
-验证独立 Worker 时，在仓库根目录执行 `go test ./internal/tools/scaffold-verify -run '^TestIndependentWorker$' -count=1`。测试在临时目录创建消费方自己的 `go.mod`。
+在仓库根运行 `go test ./internal/tools/scaffold-verify -run '^TestIndependentWorker$' -count=1` 可验证仓外消费。测试在临时目录创建消费方自己的 `go.mod`，分别编译最小 Worker、[单机定时 Worker](internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 和[只使用 Redis 执行权的入口](internal/tools/scaffold-verify/testdata/rediscoordination/contenders.go)。
 
 运行 Console 后端时，安装 `go.mod` 指定的 Go 版本，在 PowerShell 中执行以下命令。此源码树提供后端，关闭静态页面托管，并为本次首次设置生成随机口令。
 

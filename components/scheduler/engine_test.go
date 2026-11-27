@@ -1,4 +1,4 @@
-package schedule
+package scheduler
 
 import (
 	"context"
@@ -20,7 +20,7 @@ func TestGocronEngineRejectsInvalidCronAtPrepare(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
-	engine, err := newGocronEngine(defaultConfig(), pkgclock.System())
+	engine, err := newGocronEngine(DefaultConfig())
 	if err != nil {
 		t.Fatalf("new engine: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestGocronEngineValidatesAndRemovesCronBeforeStart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
-	engine, err := newGocronEngine(defaultConfig(), pkgclock.System())
+	engine, err := newGocronEngine(DefaultConfig())
 	if err != nil {
 		t.Fatalf("new engine: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestGocronFixedDelayStartsNextRunAfterCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
-	engine, err := newGocronEngine(defaultConfig(), pkgclock.System())
+	engine, err := newGocronEngine(DefaultConfig())
 	if err != nil {
 		t.Fatalf("new engine: %v", err)
 	}
@@ -108,6 +108,44 @@ func TestGocronFixedDelayStartsNextRunAfterCompletion(t *testing.T) {
 	}
 	if gap := secondStart.Sub(firstCompletion); gap < delay-15*time.Millisecond {
 		t.Fatalf("fixedDelay gap=%s want at least %s after completion", gap, delay-15*time.Millisecond)
+	}
+}
+
+func TestGocronFixedDelayWithHistoricalBusinessClock(t *testing.T) {
+	const initial = 25 * time.Millisecond
+	stamp := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	trigger, err := pkgschedule.FixedDelay(time.Hour, initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts := make(chan time.Time, 1)
+	binding, err := pkgschedule.Bind(pkgschedule.Spec{
+		ID: "fixed.historical-clock", Trigger: trigger, Concurrency: pkgschedule.SerialSkip(), Coordination: pkgschedule.Local(),
+	}, func(context.Context) error {
+		starts <- time.Now()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependencies := localTestDependencies(nil, binding)
+	dependencies.engineFactory = nil
+	dependencies.Clock = pkgclock.Fixed(stamp)
+	registeredAfter := time.Now()
+	runtime, err := Prepare(t.Context(), testConfig(), dependencies)
+	if err != nil {
+		t.Fatalf("Prepare() with historical business clock: %v", err)
+	}
+	defer stopTestResource(t, runtime)
+	if err := runtime.Activate(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if startedAt := receiveTime(t, starts); startedAt.Sub(registeredAfter) < initial {
+		t.Fatalf("started at %s, earlier than the registration plus %s", startedAt, initial)
+	}
+	diagnostics, err := runtime.Diagnostics(t.Context())
+	if err != nil || len(diagnostics.Tasks) != 1 || !diagnostics.Tasks[0].LastStartedAt.Equal(stamp) {
+		t.Fatalf("Diagnostics() = %+v, %v, want business time %s", diagnostics, err, stamp)
 	}
 }
 

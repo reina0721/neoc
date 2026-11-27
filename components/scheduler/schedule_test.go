@@ -1,10 +1,9 @@
-package schedule
+package scheduler
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -36,7 +35,7 @@ func TestResourcePrepareDoesNotStartAndActivateRunsThroughGovernance(t *testing.
 	if got := current.diagnostics().Tasks[0].State; got != pkgschedule.StatePrepared {
 		t.Fatalf("Prepare state=%q want %q", got, pkgschedule.StatePrepared)
 	}
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if !engine.started.Load() {
@@ -64,10 +63,10 @@ func TestResourcePrepareDoesNotStartAndActivateRunsThroughGovernance(t *testing.
 func TestBuildRejectsUnknownTaskOverride(t *testing.T) {
 	cfg := testConfig()
 	cfg.Tasks = map[string]TaskConfig{"unknown.task": {}}
-	_, err := build(context.Background(), cfg, Dependencies{
+	_, err := Prepare(context.Background(), cfg, Dependencies{
 		ApplicationName: "test-application", Generation: 1, Logger: logger.Noop(), Clock: pkgclock.System(),
 		Execution: &recordingExecutor{}, Coordination: coordination.Unavailable(), Telemetry: &recordingTelemetry{},
-		ReportFailure: func(error) {}, engineFactory: func(Config, pkgclock.Clock) (triggerEngine, error) { return newFakeEngine(), nil },
+		ReportFailure: func(error) {}, engineFactory: func(Config) (triggerEngine, error) { return newFakeEngine(), nil },
 	})
 	if err == nil {
 		t.Fatal("unknown task override should fail before activation")
@@ -79,17 +78,17 @@ func TestOccurrenceIdentityUsesInjectedProjectClock(t *testing.T) {
 	executor := &recordingExecutor{}
 	scheduledAt := time.Date(2026, time.August, 20, 8, 9, 10, 123, time.UTC)
 	binding := fixedDelayBinding(t, "clock.task", pkgschedule.Local(), func(context.Context) error { return nil })
-	current, err := build(context.Background(), testConfig(), Dependencies{
+	current, err := Prepare(context.Background(), testConfig(), Dependencies{
 		ApplicationName: "test-application", Generation: 1, Logger: logger.Noop(), Clock: pkgclock.Fixed(scheduledAt),
 		Execution: executor, Coordination: coordination.Unavailable(), Telemetry: &recordingTelemetry{},
 		Bindings: []pkgschedule.Binding{binding}, ReportFailure: func(error) {},
-		engineFactory: func(Config, pkgclock.Clock) (triggerEngine, error) { return engine, nil },
+		engineFactory: func(Config) (triggerEngine, error) { return engine, nil },
 	})
 	if err != nil {
-		t.Fatalf("build resource: %v", err)
+		t.Fatalf("build Runtime: %v", err)
 	}
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if err := engine.trigger(binding.ID()); err != nil {
@@ -118,7 +117,7 @@ func TestGlobalConcurrencySkipsIndependentTaskWhenCapacityIsFull(t *testing.T) {
 	cfg.MaxConcurrency = 1
 	current := buildTestResourceWithConfig(t, cfg, engine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, first, second)
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	firstDone := make(chan error, 1)
@@ -160,7 +159,7 @@ func TestStrictTaskPausesAndAutomaticallyRecovers(t *testing.T) {
 	})
 	current := buildTestResource(t, engine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StatePaused)
@@ -200,7 +199,7 @@ func TestStrictSkipKeepsReadinessAndClosesAdmission(t *testing.T) {
 	binding := fixedDelayBinding(t, "notifications.digest", policy, func(context.Context) error { return nil })
 	current := buildTestResource(t, engine, newSharedManager(false), &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StateDegraded)
@@ -222,17 +221,17 @@ func TestStrictFailUsesExistingFatalChannel(t *testing.T) {
 	binding := fixedDelayBinding(t, "settlement.close", policy, func(context.Context) error { return nil })
 	failures := make(chan error, 1)
 	logs := logger.NewTestLogger()
-	current, err := build(context.Background(), testConfig(), Dependencies{
+	current, err := Prepare(context.Background(), testConfig(), Dependencies{
 		ApplicationName: "test-application", Generation: 1, Logger: logs, Clock: pkgclock.System(),
 		Execution: &recordingExecutor{}, Coordination: newSharedManager(false), Telemetry: &recordingTelemetry{},
 		Bindings: []pkgschedule.Binding{binding}, ReportFailure: func(err error) { failures <- err },
-		engineFactory: func(Config, pkgclock.Clock) (triggerEngine, error) { return engine, nil },
+		engineFactory: func(Config) (triggerEngine, error) { return engine, nil },
 	})
 	if err != nil {
-		t.Fatalf("build resource: %v", err)
+		t.Fatalf("build Runtime: %v", err)
 	}
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	select {
@@ -257,7 +256,7 @@ func TestBestEffortLocalFallbackIsExplicitAndRecoversToLeader(t *testing.T) {
 	binding := fixedDelayBinding(t, "catalog.refresh", policy, func(context.Context) error { return nil })
 	current := buildTestResource(t, engine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	waitTaskState(t, current, binding.ID(), pkgschedule.StateWeakened)
@@ -283,10 +282,10 @@ func TestBestEffortStandbyClosesLocalFallbackAfterCoordinationRecovers(t *testin
 	second := buildTestResource(t, secondEngine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, second)
 	defer stopTestResource(t, first)
-	if err := first.activate(t.Context(), nil); err != nil {
+	if err := first.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate first: %v", err)
 	}
-	if err := second.activate(t.Context(), nil); err != nil {
+	if err := second.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate second: %v", err)
 	}
 	waitTaskState(t, first, binding.ID(), pkgschedule.StateWeakened)
@@ -321,10 +320,10 @@ func TestTwoLogicalInstancesInstallOnlyOneStrictTask(t *testing.T) {
 	second := buildTestResource(t, secondEngine, manager, &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, second)
 	defer stopTestResource(t, first)
-	if err := first.activate(t.Context(), nil); err != nil {
+	if err := first.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate first: %v", err)
 	}
-	if err := second.activate(t.Context(), nil); err != nil {
+	if err := second.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate second: %v", err)
 	}
 	waitForCondition(t, func() bool {
@@ -342,7 +341,7 @@ func TestTwoLogicalInstancesInstallOnlyOneStrictTask(t *testing.T) {
 	}
 }
 
-func TestHubSwitchPreventsOldGenerationFromExecuting(t *testing.T) {
+func TestActivationSwitchPreventsOldGenerationFromExecuting(t *testing.T) {
 	var oldRuns, newRuns atomic.Int32
 	oldBinding := fixedDelayBinding(t, "generation.task", pkgschedule.Local(), func(context.Context) error {
 		oldRuns.Add(1)
@@ -359,22 +358,21 @@ func TestHubSwitchPreventsOldGenerationFromExecuting(t *testing.T) {
 	defer stopTestResource(t, rejectedResource)
 	defer stopTestResource(t, newResource)
 	defer stopTestResource(t, oldResource)
-	oldAccess := &access{delegate: &resourceLease{current: oldResource}}
-	newAccess := &access{delegate: &resourceLease{current: newResource}}
-	hub := NewHub()
-	if err := hub.Commit(context.Background(), oldAccess); err != nil {
-		t.Fatalf("commit old generation: %v", err)
+	if err := oldResource.Activate(t.Context(), nil); err != nil {
+		t.Fatalf("activate old generation: %v", err)
 	}
-	// 候选不能激活时，原来的真实调度资源必须仍能执行任务。
-	rejectedResource.deactivate()
-	rejectedAccess := &access{delegate: &resourceLease{current: rejectedResource}}
-	if err := hub.Commit(t.Context(), rejectedAccess); err == nil {
-		t.Fatal("committed a deactivated scheduler candidate")
+	beforeActivation := func() error { return oldResource.Deactivate(t.Context()) }
+	// 候选不能激活时，原来的调度实例必须仍能执行任务。
+	if err := rejectedResource.Deactivate(t.Context()); err != nil {
+		t.Fatalf("deactivate rejected generation: %v", err)
+	}
+	if err := rejectedResource.Activate(t.Context(), beforeActivation); err == nil {
+		t.Fatal("activated a deactivated scheduler candidate")
 	}
 	if err := oldEngine.trigger(oldBinding.ID()); err != nil {
 		t.Fatalf("trigger old generation: %v", err)
 	}
-	if err := hub.Commit(context.Background(), newAccess); err != nil {
+	if err := newResource.Activate(t.Context(), beforeActivation); err != nil {
 		t.Fatalf("commit new generation: %v", err)
 	}
 	if err := oldEngine.trigger(oldBinding.ID()); err != nil {
@@ -396,7 +394,7 @@ func TestTaskPanicIsContainedAndRecorded(t *testing.T) {
 	})
 	current := buildTestResourceWithLogger(t, logs, engine, coordination.Unavailable(), &recordingExecutor{}, &recordingTelemetry{}, binding)
 	defer stopTestResource(t, current)
-	if err := current.activate(t.Context(), nil); err != nil {
+	if err := current.Activate(t.Context(), nil); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	if err := engine.trigger(binding.ID()); err == nil {
@@ -425,7 +423,7 @@ func fixedDelayBinding(t *testing.T, id pkgschedule.TaskID, policy pkgschedule.C
 }
 
 func testConfig() Config {
-	cfg := defaultConfig()
+	cfg := DefaultConfig()
 	cfg.Enabled = true
 	cfg.ShutdownTimeout = time.Second
 	cfg.Coordination.LeaseTTL = 300 * time.Millisecond
@@ -441,9 +439,9 @@ func buildTestResource(
 	engine *fakeEngine,
 	manager coordination.Manager,
 	executor pkgexecution.OperationExecutor,
-	telemetry pkgobservability.Telemetry,
+	telemetry WorkObserver,
 	bindings ...pkgschedule.Binding,
-) *resource {
+) *Runtime {
 	t.Helper()
 	return buildTestResourceWithConfig(t, testConfig(), engine, manager, executor, telemetry, bindings...)
 }
@@ -454,17 +452,17 @@ func buildTestResourceWithConfig(
 	engine *fakeEngine,
 	manager coordination.Manager,
 	executor pkgexecution.OperationExecutor,
-	telemetry pkgobservability.Telemetry,
+	telemetry WorkObserver,
 	bindings ...pkgschedule.Binding,
-) *resource {
+) *Runtime {
 	t.Helper()
-	current, err := build(context.Background(), cfg, Dependencies{
+	current, err := Prepare(context.Background(), cfg, Dependencies{
 		ApplicationName: "test-application", Generation: 1, Logger: logger.Noop(), Clock: pkgclock.System(),
 		Execution: executor, Coordination: manager, Telemetry: telemetry, Bindings: bindings,
-		ReportFailure: func(error) {}, engineFactory: func(Config, pkgclock.Clock) (triggerEngine, error) { return engine, nil },
+		ReportFailure: func(error) {}, engineFactory: func(Config) (triggerEngine, error) { return engine, nil },
 	})
 	if err != nil {
-		t.Fatalf("build resource: %v", err)
+		t.Fatalf("build Runtime: %v", err)
 	}
 	return current
 }
@@ -475,27 +473,27 @@ func buildTestResourceWithLogger(
 	engine *fakeEngine,
 	manager coordination.Manager,
 	executor pkgexecution.OperationExecutor,
-	telemetry pkgobservability.Telemetry,
+	telemetry WorkObserver,
 	bindings ...pkgschedule.Binding,
-) *resource {
+) *Runtime {
 	t.Helper()
-	current, err := build(context.Background(), testConfig(), Dependencies{
+	current, err := Prepare(context.Background(), testConfig(), Dependencies{
 		ApplicationName: "test-application", Generation: 1, Logger: logging, Clock: pkgclock.System(),
 		Execution: executor, Coordination: manager, Telemetry: telemetry, Bindings: bindings,
-		ReportFailure: func(error) {}, engineFactory: func(Config, pkgclock.Clock) (triggerEngine, error) { return engine, nil },
+		ReportFailure: func(error) {}, engineFactory: func(Config) (triggerEngine, error) { return engine, nil },
 	})
 	if err != nil {
-		t.Fatalf("build resource: %v", err)
+		t.Fatalf("build Runtime: %v", err)
 	}
 	return current
 }
 
-func stopTestResource(t *testing.T, current *resource) {
+func stopTestResource(t *testing.T, current *Runtime) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := stop(ctx, current); err != nil {
-		t.Errorf("stop resource: %v", err)
+	if err := current.Stop(ctx); err != nil {
+		t.Errorf("stop Runtime: %v", err)
 	}
 }
 
@@ -509,7 +507,7 @@ func assertLogEntry(t *testing.T, logs *logger.TestLogger, level string, message
 	t.Fatalf("missing %s log %q in %#v", level, message, logs.Entries())
 }
 
-func waitTaskState(t *testing.T, current *resource, id pkgschedule.TaskID, want pkgschedule.RuntimeState) {
+func waitTaskState(t *testing.T, current *Runtime, id pkgschedule.TaskID, want pkgschedule.RuntimeState) {
 	t.Helper()
 	waitForCondition(t, func() bool {
 		for _, task := range current.diagnostics().Tasks {
@@ -540,20 +538,28 @@ type fakeEngineJob struct {
 }
 
 type fakeEngine struct {
-	mu       sync.Mutex
-	jobs     map[engineJobID]fakeEngineJob
-	next     int
-	started  atomic.Bool
-	shutdown atomic.Bool
+	mu            sync.Mutex
+	jobs          map[engineJobID]fakeEngineJob
+	next          int
+	started       atomic.Bool
+	shutdownCalls atomic.Int32
+	validateErr   error
+	addErr        error
+	removeErr     error
+	startHook     func()
+	shutdownHook  func(context.Context) error
 }
 
 func newFakeEngine() *fakeEngine { return &fakeEngine{jobs: make(map[engineJobID]fakeEngineJob)} }
 
-func (*fakeEngine) Validate(pkgschedule.Binding, string) error { return nil }
+func (e *fakeEngine) Validate(pkgschedule.Binding, string) error { return e.validateErr }
 
 func (e *fakeEngine) Add(binding pkgschedule.Binding, _ string, ctx context.Context, run func(context.Context) error) (engineJobID, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.addErr != nil {
+		return "", e.addErr
+	}
 	e.next++
 	id := engineJobID(fmt.Sprintf("job-%d", e.next))
 	e.jobs[id] = fakeEngineJob{taskID: binding.ID(), ctx: ctx, run: run}
@@ -562,15 +568,26 @@ func (e *fakeEngine) Add(binding pkgschedule.Binding, _ string, ctx context.Cont
 
 func (e *fakeEngine) Remove(id engineJobID) error {
 	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.removeErr != nil {
+		return e.removeErr
+	}
 	delete(e.jobs, id)
-	e.mu.Unlock()
 	return nil
 }
 
-func (e *fakeEngine) Start() { e.started.Store(true) }
+func (e *fakeEngine) Start() {
+	if e.startHook != nil {
+		e.startHook()
+	}
+	e.started.Store(true)
+}
 
-func (e *fakeEngine) Shutdown(context.Context) error {
-	e.shutdown.Store(true)
+func (e *fakeEngine) Shutdown(ctx context.Context) error {
+	e.shutdownCalls.Add(1)
+	if e.shutdownHook != nil {
+		return e.shutdownHook(ctx)
+	}
 	return nil
 }
 
@@ -602,15 +619,6 @@ type recordingExecutor struct {
 	executions []pkgexecution.Execution
 }
 
-type resourceLease struct{ current *resource }
-
-func (l *resourceLease) Use(ctx context.Context, use func(*resource) error) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return use(l.current)
-}
-
 func (e *recordingExecutor) Execute(ctx context.Context, execution pkgexecution.Execution) (pkgexecution.Result, error) {
 	e.mu.Lock()
 	e.executions = append(e.executions, execution)
@@ -630,17 +638,9 @@ func (e *recordingExecutor) last() pkgexecution.Execution {
 
 type recordingTelemetry struct{ calls atomic.Int32 }
 
-func (*recordingTelemetry) HTTP([]pkgobservability.Operation) func(next http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler { return next }
-}
-
 func (t *recordingTelemetry) Observe(ctx context.Context, _ pkgobservability.Work, run pkgobservability.WorkFunc) error {
 	t.calls.Add(1)
 	return run(pkgobservability.WithTraceID(ctx, "trace-scheduled"))
-}
-
-func (*recordingTelemetry) Diagnostics(context.Context) (pkgobservability.Diagnostics, error) {
-	return pkgobservability.Diagnostics{Ready: true}, nil
 }
 
 type sharedManager struct {
@@ -720,6 +720,6 @@ func (l *sharedLease) Release(ctx context.Context) error {
 }
 
 var _ pkgexecution.OperationExecutor = (*recordingExecutor)(nil)
-var _ pkgobservability.Telemetry = (*recordingTelemetry)(nil)
+var _ WorkObserver = (*recordingTelemetry)(nil)
 var _ coordination.Manager = (*sharedManager)(nil)
 var _ coordination.Lease = (*sharedLease)(nil)

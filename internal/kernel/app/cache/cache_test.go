@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 	"github.com/rin721/go-scaffold-template/internal/kernel/app"
 	kernelconfig "github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgcache "github.com/rin721/go-scaffold-template/pkg/cache"
@@ -63,22 +64,77 @@ func TestDisabledAccessReturnsTypedError(t *testing.T) {
 	}
 }
 
-func TestRedisResourceSupportsTypedClient(t *testing.T) {
+func TestKernelCacheSharesAndClosesRedisPoolOnce(t *testing.T) {
 	server := miniredis.RunT(t)
-	cfg := defaultConfig()
-	cfg.Driver = DriverRedis
-	cfg.Redis.Address = server.Addr()
-	current, err := build(t.Context(), cfg, struct{}{})
+	loader := kernelconfig.New(kernelconfig.MapSource("redis test", map[string]any{
+		"cache": map[string]any{
+			"driver": "redis",
+			"redis":  map[string]any{"address": server.Addr(), "poolSize": 1},
+		},
+	}))
+	snapshot, err := loader.Load(t.Context())
 	if err != nil {
-		t.Fatalf("build() error = %v", err)
+		t.Fatal(err)
 	}
-	if err := ready(t.Context(), current); err != nil {
-		t.Fatalf("ready() error = %v", err)
-	}
-	backend, err := newAccess(fakeLease{current: current})
+	definition, err := Definition()
 	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
+		t.Fatal(err)
 	}
+	plan := app.NewPlan()
+	added, err := app.Add(plan, definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frozen, err := plan.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := frozen.Components()[0]
+	if changed, err := component.Stage(snapshot); err != nil || !changed {
+		t.Fatalf("Stage() changed = %t, error = %v", changed, err)
+	}
+	if err := component.Build(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	published, stopPrepared := false, false
+	stopComponent := func(ctx context.Context) error {
+		if !published {
+			return component.DiscardCandidate(ctx)
+		}
+		if !stopPrepared {
+			drained, err := component.BeginTerminalDrain()
+			if err != nil {
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-drained:
+			}
+			component.PrepareStop()
+			stopPrepared = true
+		}
+		return component.StopCurrent(ctx)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if err := stopComponent(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := component.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := component.Ready(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	component.PublishInitial()
+	published = true
+	if count := server.TotalConnectionCount(); count != 0 {
+		t.Fatalf("Cache startup unexpectedly made %d connections", count)
+	}
+	backend := added.Output
 	client, err := NewClient[string](backend, &pkgcache.Config{DefaultTTL: time.Minute})
 	if err != nil {
 		t.Fatalf("NewClient() error = %v", err)
@@ -90,11 +146,43 @@ func TestRedisResourceSupportsTypedClient(t *testing.T) {
 	if err != nil || value != "value" {
 		t.Fatalf("Get() value=%q error=%v", value, err)
 	}
-	if server.CurrentConnectionCount() == 0 {
-		t.Fatal("Redis connection was not established")
+	manager, err := Coordination(backend)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := stop(context.Background(), current); err != nil {
-		t.Fatalf("stop() error = %v", err)
+	options := coordination.LeaseOptions{TTL: time.Second}
+	lease, err := manager.Acquire(t.Context(), "scheduler:test:reconcile", options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Renew(t.Context(), options); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Release(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if count := server.TotalConnectionCount(); count != 1 {
+		t.Fatalf("KV and coordination opened %d connections, want one shared pool", count)
+	}
+	var ownedClient *redis.Client
+	if err := backend.(*access).delegate.Use(t.Context(), func(current *resource) error {
+		ownedClient = current.client
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := stopComponent(t.Context()); err != nil {
+		t.Fatalf("first Stop() error = %v", err)
+	}
+	// go-redis 在重复关闭同一连接池时返回 ErrClosed；Kernel 只能调用一次终结器。
+	if err := stopComponent(t.Context()); err != nil {
+		t.Fatalf("repeated Stop() error = %v", err)
+	}
+	if err := ownedClient.Ping(t.Context()).Err(); !errors.Is(err, redis.ErrClosed) {
+		t.Fatalf("Redis pool after Stop() error = %v, want ErrClosed", err)
+	}
+	if _, err := manager.Acquire(t.Context(), "scheduler:test:reconcile", options); !errors.Is(err, coordination.ErrUnavailable) || !errors.Is(err, app.ErrStopped) {
+		t.Fatalf("Acquire() after Stop() error = %v, want guarded resource unavailable", err)
 	}
 	deadline := time.Now().Add(time.Second)
 	for server.CurrentConnectionCount() != 0 && time.Now().Before(deadline) {
@@ -102,59 +190,6 @@ func TestRedisResourceSupportsTypedClient(t *testing.T) {
 	}
 	if server.CurrentConnectionCount() != 0 {
 		t.Fatalf("Redis connections after stop = %d, want 0", server.CurrentConnectionCount())
-	}
-}
-
-func TestRedisCoordinationEnforcesTokenOwnershipAndTTL(t *testing.T) {
-	server := miniredis.RunT(t)
-	cfg := defaultConfig()
-	cfg.Driver = DriverRedis
-	cfg.Redis.Address = server.Addr()
-	current, err := build(t.Context(), cfg, struct{}{})
-	if err != nil {
-		t.Fatalf("build() error = %v", err)
-	}
-	t.Cleanup(func() { _ = stop(context.Background(), current) })
-	backend, err := newAccess(fakeLease{current: current})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, err := Coordination(backend)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := Coordination(backend)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := coordination.LeaseOptions{TTL: time.Second}
-	lease, err := first.Acquire(t.Context(), "scheduler:test:billing.reconcile", options)
-	if err != nil {
-		t.Fatalf("first Acquire() error = %v", err)
-	}
-	if _, err := second.Acquire(t.Context(), "scheduler:test:billing.reconcile", options); !errors.Is(err, coordination.ErrNotAcquired) {
-		t.Fatalf("second Acquire() error = %v", err)
-	}
-	if err := lease.Renew(t.Context(), options); err != nil {
-		t.Fatalf("Renew() error = %v", err)
-	}
-	server.Set("scheduler:test:billing.reconcile", "different-owner-token")
-	if err := lease.Renew(t.Context(), options); !errors.Is(err, coordination.ErrLeaseLost) {
-		t.Fatalf("Renew(after token change) error = %v", err)
-	}
-	if err := lease.Release(t.Context()); !errors.Is(err, coordination.ErrLeaseLost) {
-		t.Fatalf("Release(after token change) error = %v", err)
-	}
-	server.Del("scheduler:test:billing.reconcile")
-	lease, err = first.Acquire(t.Context(), "scheduler:test:billing.reconcile", options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := lease.Release(t.Context()); err != nil {
-		t.Fatalf("Release() error = %v", err)
-	}
-	if _, err := second.Acquire(t.Context(), "scheduler:test:billing.reconcile", options); err != nil {
-		t.Fatalf("Acquire(after release) error = %v", err)
 	}
 }
 

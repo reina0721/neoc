@@ -14,6 +14,7 @@ import (
 	pkgcache "github.com/rin721/go-scaffold-template/pkg/cache"
 	"github.com/rin721/go-scaffold-template/pkg/cache/redisstore"
 	"github.com/rin721/go-scaffold-template/pkg/coordination"
+	"github.com/rin721/go-scaffold-template/pkg/coordination/redislease"
 )
 
 const (
@@ -246,11 +247,15 @@ func build(ctx context.Context, cfg Config, _ struct{}) (*resource, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create cache redis store: %w", err), client.Close())
 	}
+	leaseManager, err := redislease.New(client)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create cache redis coordination: %w", err), client.Close())
+	}
 	return &resource{
 		driver:       DriverRedis,
 		client:       client,
 		store:        store,
-		coordination: newRedisCoordination(client),
+		coordination: leaseManager,
 		pingTimeout:  cfg.Redis.PingTimeout,
 	}, nil
 }

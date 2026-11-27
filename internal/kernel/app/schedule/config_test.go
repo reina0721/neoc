@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rin721/go-scaffold-template/components/scheduler"
 	"github.com/rin721/go-scaffold-template/internal/kernel/config"
 	pkgschedule "github.com/rin721/go-scaffold-template/pkg/schedule"
 )
@@ -49,27 +50,6 @@ func TestDecodeRejectsUnsafeLeaseWindow(t *testing.T) {
 	}
 }
 
-func TestNormalizeRejectsUnknownUnavailablePolicy(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.Tasks = map[string]TaskConfig{"billing.reconcile": {UnavailablePolicy: "fallback"}}
-	if _, err := normalizeConfig(cfg); err == nil {
-		t.Fatal("unknown unavailable policy should fail")
-	}
-}
-
-func TestNormalizeRejectsUnboundedOperationalValues(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.MaxConcurrency = maxConfiguredConcurrency + 1
-	if _, err := normalizeConfig(cfg); err == nil {
-		t.Fatal("unbounded max concurrency should fail")
-	}
-	cfg = defaultConfig()
-	cfg.Coordination.LeaseTTL = maxLeaseTTL + time.Second
-	if _, err := normalizeConfig(cfg); err == nil {
-		t.Fatal("unbounded lease ttl should fail")
-	}
-}
-
 func TestDefaultsKeepSchedulerDisabled(t *testing.T) {
 	cfg := defaultConfig()
 	if cfg.Enabled {
@@ -80,7 +60,7 @@ func TestDefaultsKeepSchedulerDisabled(t *testing.T) {
 	}
 }
 
-func decodeSchedulerConfig(t *testing.T, section map[string]any) (Config, error) {
+func decodeSchedulerConfig(t *testing.T, section map[string]any) (scheduler.Config, error) {
 	t.Helper()
 	snapshot, err := config.New(config.MapSource("test", map[string]any{"scheduler": section})).Load(context.Background())
 	if err != nil {
