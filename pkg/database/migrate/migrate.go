@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	mysqldriver "github.com/go-sql-driver/mysql"
 	golangmigrate "github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/golang-migrate/migrate/v4/database/mysql"
@@ -86,7 +86,7 @@ func New(ctx context.Context, config Config, set Set) (*Runner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open migration source %s/%s: %w", set.Name, config.Database.Driver, err)
 	}
-	connection, driverName, err := openDatabase(config.Database)
+	connection, driverName, err := openDatabase(config.Database, applyScripts)
 	if err != nil {
 		_ = sourceDriver.Close()
 		return nil, err
@@ -246,25 +246,50 @@ func ValidateSet(set Set) error {
 	return nil
 }
 
-func openDatabase(config pkgdatabase.Config) (*sql.DB, string, error) {
-	var sqlDriver string
+type databasePurpose uint8
+
+const (
+	inspectSchema databasePurpose = iota
+	applyScripts
+)
+
+func openDatabase(config pkgdatabase.Config, purpose databasePurpose) (*sql.DB, string, error) {
+	var connection *sql.DB
+	var err error
 	switch config.Driver {
 	case pkgdatabase.DriverSQLite:
-		sqlDriver = "sqlite"
+		connection, err = sql.Open("sqlite", config.DSN)
 	case pkgdatabase.DriverPostgres:
-		sqlDriver = "pgx"
+		connection, err = sql.Open("pgx", config.DSN)
 	case pkgdatabase.DriverMySQL:
-		sqlDriver = "mysql"
+		if purpose == applyScripts {
+			connection, err = openMySQLScriptPool(config.DSN)
+		} else {
+			connection, err = sql.Open("mysql", config.DSN)
+		}
 	default:
 		return nil, "", fmt.Errorf("unsupported migration database driver")
 	}
-	connection, err := sql.Open(sqlDriver, config.DSN)
 	if err != nil {
 		return nil, "", fmt.Errorf("open migration database: %w", sanitize(err))
 	}
 	connection.SetMaxOpenConns(1)
 	connection.SetMaxIdleConns(1)
 	return connection, string(config.Driver), nil
+}
+
+// golang-migrate 将单个嵌入文件整体提交给驱动，多语句能力仅对已校验脚本的专用连接开启。
+func openMySQLScriptPool(dsn string) (*sql.DB, error) {
+	config, err := mysqldriver.ParseDSN(dsn)
+	if err != nil {
+		return nil, err
+	}
+	config.MultiStatements = true
+	connector, err := mysqldriver.NewConnector(config)
+	if err != nil {
+		return nil, err
+	}
+	return sql.OpenDB(connector), nil
 }
 
 func migrationDriver(driver pkgdatabase.Driver, connection *sql.DB, table string) (database.Driver, error) {

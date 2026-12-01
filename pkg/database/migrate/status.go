@@ -27,7 +27,7 @@ func ReadStatus(ctx context.Context, config pkgdatabase.Config, set Set) (result
 	if !sqliteIdentifier.MatchString(table) {
 		return Status{}, fmt.Errorf("migration table is invalid")
 	}
-	connection, _, err := openDatabase(config)
+	connection, _, err := openDatabase(config, inspectSchema)
 	if err != nil {
 		return Status{}, err
 	}
@@ -66,7 +66,7 @@ func ReadTablePresence(ctx context.Context, config pkgdatabase.Config, tables []
 			return nil, fmt.Errorf("migration inspection table %q is invalid", table)
 		}
 	}
-	connection, _, err := openDatabase(config)
+	connection, _, err := openDatabase(config, inspectSchema)
 	if err != nil {
 		return nil, err
 	}

@@ -23,6 +23,8 @@ dirty/incompatible 等需要人工动作的完成态为 Warn，最终失败为 E
 
 CLI 输出 `sets[]`，每项包含 `moduleId`、`setName` 和版本及兼容状态。默认产品包含 Auth、IAM、Organization、Navigation 和 Todo，应用要求当前二进制包含的 set 精确兼容。运行期关闭 Todo 仍检查其迁移 set，并保留已有数据。源码裁剪后，新库只登记编译保留的 set。
 
+MySQL 部署可以沿用业务 DSN。迁移 Runner 在校验嵌入 SQL 的 SHA256 后，为执行整个迁移文件单独打开支持多条语句的连接。业务连接和只读预检各自使用部署配置。
+
 产品级预检独立于 Todo 的选择。若检测到已退休的 `schema_migrations`、`webui_users` 或 `webui_sessions`，`status/up` 会在创建 runner 或执行 SQL 前返回 `pre_release_baseline_reset_required`。项目不会自动删除、改写或迁移本地数据；先停止操作，确认是否保留数据并制定显式方案。
 
 同步与授权版本更新在同一事务内完成。成功后重复运行 `sync` 会保留现有 revision 和会话。同步已经撤销的会话在换回旧二进制后仍然失效。回退前需核对旧版本和当前权限目录、schema 的兼容性。
