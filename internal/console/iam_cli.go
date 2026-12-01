@@ -16,11 +16,7 @@ type iamExecutor struct {
 }
 
 func (e iamExecutor) run(ctx context.Context, operation func(context.Context, iam.Administration) error) error {
-	invocation, err := e.scope.prepareBusinessInvocation(assembly.ID(iam.ID))
-	if err != nil {
-		return err
-	}
-	return invocation.run(ctx, nil, func(ctx context.Context) error {
+	return e.scope.runBusiness(ctx, assembly.ID(iam.ID), func(ctx context.Context, invocation businessInvocation) error {
 		config, err := iamconfig.Decode(invocation.snapshot)
 		if err != nil {
 			return err

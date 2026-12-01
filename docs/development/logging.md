@@ -8,7 +8,7 @@ Logger 的 API、配置和资源所有权见 [`pkg/logger`](../../pkg/logger/REA
 
 - 只依赖项目的 `pkg/logger.Logger` 或使用方定义的更窄接口，不导入 zap 类型。
 - Logger 由 composition root 显式注入；业务函数不得创建全局 Logger、第二套 sink 或隐藏默认实现。
-- Kernel 托管的 Logger 是稳定 facade。消费者不能取得 `Replace`、`Restore`、`Sync` 或 `Close`。
+- 需要跨代写日志的组件接收 `logging.Manager.Logger()`。服务提交后，它和派生的字段 Logger 都指向新输出。进程入口关闭基线日志，最后归还资源的代关闭配置化输出。一次性业务命令自己打开并关闭本次使用的日志输出。
 - `logger.Noop()` 只允许测试使用，production 构造不得以 Noop 掩盖缺失依赖。
 - 构造函数确实需要日志能力时必须拒绝 nil，不能静默跳过。
 
@@ -32,7 +32,7 @@ Logger 的 API、配置和资源所有权见 [`pkg/logger`](../../pkg/logger/REA
 | owner | 必记事件 | 级别 |
 | --- | --- | --- |
 | `application` / generation | 启动、ready、drain、commit、reload reject、cleanup debt、最终 service failure | 成功里程碑 Info；候选拒绝 Warn；终结失败或 cleanup debt Error |
-| `execution` | 外部依赖 degraded/recovered、异步执行记录持久化失败 | Degraded/异步记录失败 Warn；恢复 Info |
+| `execution` | 由实际执行策略触发的重试记录尝试次数、下一次延迟和错误分类 | 进入下一次重试时记录 Debug |
 | `migration` | `db.migrate.status` / `db.migrate.up` 的 start、completed、failed | start Debug；兼容完成 Info；dirty/incompatible Warn；operation failed Error |
 | `messaging-provider` | provider state change、RabbitMQ decode reject、连接/拓扑确定性失败 | 状态正常 Info；恢复中/失败/Envelope reject Warn |
 | `messaging-consumer` | Execution admission 变化失败、delivery defer/retry/dead-letter | defer/retry/admission 失败 Warn；dead-letter Error |

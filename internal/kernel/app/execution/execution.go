@@ -1,4 +1,4 @@
-// Package execution 定义由 Kernel 治理的后台任务执行能力 App 组件。
+// Package execution 根据配置创建业务操作执行器及其重试策略。
 // 当前 memory backend 只提供单进程幂等、同步记录与有界重试，不伪装成外部持久化资源。
 package execution
 
@@ -69,10 +69,6 @@ type Access interface {
 	Health() (health.Result, error)
 }
 
-type componentDeps struct {
-	logger pkglogger.Logger
-}
-
 type resource struct {
 	driver        Driver
 	executor      pkgexecution.OperationExecutor
@@ -84,38 +80,13 @@ type access struct {
 	delegate app.Lease[*resource]
 }
 
-// Definition 返回无安装副作用的 Execution 组件声明。
-func Definition(logger pkglogger.Logger) (app.Definition[Access], error) {
-	if logger == nil {
-		return app.Definition[Access]{}, fmt.Errorf("execution logger is nil")
-	}
-	source, err := configurationSource()
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
-	dependencies := app.FixedDependencies(componentDeps{logger: logger})
-	return app.ManagedConfigured(ID, source, dependencies, build, app.Leased(newAccess),
-		app.KernelInstanceSwap, app.WithReady(ready))
-}
-
-func newAccess(delegate app.Lease[*resource]) (Access, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("execution lease is nil")
-	}
-	return &access{delegate: delegate}, nil
-}
-
 // Configuration 返回 execution 组件的配置节契约。
 func Configuration() (config.Binding, error) {
-	source, err := configurationSource()
+	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return config.Binding{}, err
 	}
 	return source.Binding(ID), nil
-}
-
-func configurationSource() (app.ConfiguredSource[Config], error) {
-	return app.Configured(ConfigPath, decode, defaults{})
 }
 
 // Health 只表达当前 backend 是否启用并已装配，不虚构外部依赖恢复状态。
@@ -172,7 +143,7 @@ func (r *resource) applyPolicy(exec *pkgexecution.Execution) error {
 	return nil
 }
 
-func build(ctx context.Context, cfg Config, deps componentDeps) (*resource, error) {
+func build(ctx context.Context, cfg Config, logger pkglogger.Logger) (*resource, error) {
 	if ctx == nil {
 		return nil, app.ErrNilContext
 	}
@@ -190,7 +161,7 @@ func build(ctx context.Context, cfg Config, deps componentDeps) (*resource, erro
 		return &resource{
 			driver: DriverMemory,
 			executor: pkgexecution.NewExecutor(pkgexecution.NewMemoryStore(),
-				pkgexecution.WithRetryObserver(logRetry(deps.logger))),
+				pkgexecution.WithRetryObserver(logRetry(logger))),
 			defaultPolicy: retryPolicy(policyConfigOf(cfg)), policies: policies,
 		}, nil
 	default:

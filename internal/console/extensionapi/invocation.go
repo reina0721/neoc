@@ -9,11 +9,10 @@ import (
 	"github.com/reina0721/neoc/pkg/database"
 	"github.com/reina0721/neoc/pkg/execution"
 	"github.com/reina0721/neoc/pkg/idgen"
-	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
-// OpenInvocation 加载单次命令的配置并提供能力句柄，资源由 Run 启停。
-type OpenInvocation func(context.Context) (Invocation, error)
+// OpenInvocation 在已授权的命令作用域内借出资源，回调返回后由宿主统一关闭。
+type OpenInvocation func(ctx context.Context, subject string, scopes []authmodel.Scope, operation func(context.Context, Invocation) error) error
 
 // DatabaseAccess 借出组合根管理的数据库访问能力，连接的关闭权仍归宿主。
 type DatabaseAccess interface {
@@ -21,7 +20,7 @@ type DatabaseAccess interface {
 	WithinTx(context.Context, func(context.Context, database.Client, database.Tx) error) error
 }
 
-// Invocation 是经过准备的单次命令，运行前须由宿主检查数据库兼容性并建立调用者身份。
+// Invocation 是通过兼容性检查的命令能力，仅在本次回调内有效。
 type Invocation struct {
 	Snapshot        config.Snapshot
 	Database        DatabaseAccess
@@ -29,5 +28,4 @@ type Invocation struct {
 	IDGenerator     idgen.Generator
 	Execution       execution.OperationExecutor
 	AuthorizeAction AuthorizeAction
-	Run             func(ctx context.Context, subject string, scopes []authmodel.Scope, participants []supervisor.Participant, operation func(context.Context) error) error
 }

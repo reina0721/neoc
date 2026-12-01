@@ -52,4 +52,4 @@ func fixedRecorder() (*Recorder, error) {
 - `Fixed` 适合测试确定性时间；生产代码不应把固定时钟作为隐藏全局默认值。
 - 业务组件优先通过构造函数接收 `clock.Clock`，不要在业务函数内部直接调用 `time.Now()`，这样测试和配置重载流程才能稳定复现时间行为。
 
-默认应用在进程装配入口显式选择 `clock.System()`。源码使用者可以在这一处选择另一个 `clock.Clock`，测试可以在创建应用时直接传入 `clock.Fixed(...)`。一次性命令通过 `Capabilities.Clock` 接收所选值，长期服务在构造各代时继续注入该值。时钟没有运行期配置或待释放资源。底层声明见 [Kernel App 组件开发](../../internal/kernel/app/README.md#fixed-direct-示例)。
+默认应用在进程装配入口显式选择 `clock.System()`。源码使用者可以在这一处选择另一个 `clock.Clock`，测试可以在创建应用时直接传入 `clock.Fixed(...)`。一次性命令和长期服务接收同一个时钟，换代时继续将它传给新构造的模块。时钟的选择见 [Console 应用入口](../../internal/console/application.go)。

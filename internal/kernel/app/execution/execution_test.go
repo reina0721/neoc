@@ -2,6 +2,9 @@ package execution
 
 import (
 	"context"
+	"errors"
+
+	"github.com/reina0721/neoc/internal/kernel/app"
 	"testing"
 	"time"
 
@@ -13,7 +16,7 @@ import (
 )
 
 func TestBuildMemoryReturnsSynchronousExecutor(t *testing.T) {
-	resource, err := build(context.Background(), defaultConfig(), componentDeps{logger: logger.Noop()})
+	resource, err := build(context.Background(), defaultConfig(), logger.Noop())
 	if err != nil {
 		t.Fatalf("build memory: %v", err)
 	}
@@ -23,7 +26,7 @@ func TestBuildMemoryReturnsSynchronousExecutor(t *testing.T) {
 }
 
 func TestBuildDisabledReturnsNilExecutor(t *testing.T) {
-	resource, err := build(context.Background(), Config{Driver: DriverDisabled}, componentDeps{})
+	resource, err := build(context.Background(), Config{Driver: DriverDisabled}, nil)
 	if err != nil {
 		t.Fatalf("build disabled: %v", err)
 	}
@@ -33,7 +36,7 @@ func TestBuildDisabledReturnsNilExecutor(t *testing.T) {
 }
 
 func TestBuildUnsupportedDriver(t *testing.T) {
-	if _, err := build(context.Background(), Config{Driver: "bogus"}, componentDeps{}); err == nil {
+	if _, err := build(context.Background(), Config{Driver: "bogus"}, nil); err == nil {
 		t.Fatal("unsupported driver should error")
 	}
 }
@@ -82,21 +85,28 @@ func TestApplyPolicyFallsBackAndKeepsExplicitPolicy(t *testing.T) {
 }
 
 func TestAccessHealthReflectsBackendState(t *testing.T) {
-	memory, err := build(context.Background(), defaultConfig(), componentDeps{logger: logger.Noop()})
-	if err != nil {
-		t.Fatalf("build memory: %v", err)
-	}
-	result, err := (&access{delegate: &fakeLease{current: memory}}).Health()
-	if err != nil || result.Status != health.StatusPass {
-		t.Fatalf("memory health=%+v err=%v", result, err)
-	}
-	disabled, err := build(context.Background(), Config{Driver: DriverDisabled}, componentDeps{})
-	if err != nil {
-		t.Fatalf("build disabled: %v", err)
-	}
-	result, err = (&access{delegate: &fakeLease{current: disabled}}).Health()
-	if err != nil || result.Status != health.StatusFail {
-		t.Fatalf("disabled health=%+v err=%v", result, err)
+	for _, tc := range []struct {
+		driver Driver
+		want   health.Status
+	}{{DriverMemory, health.StatusPass}, {DriverDisabled, health.StatusFail}} {
+		snapshot, err := config.New(config.MapSource("execution", map[string]any{"execution": map[string]any{"driver": string(tc.driver)}})).Load(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		backend, closeResource, err := Open(t.Context(), snapshot, logger.Noop())
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := backend.Health()
+		if err != nil || result.Status != tc.want {
+			t.Fatalf("%s 的健康状态 = %v, %v", tc.driver, result, err)
+		}
+		if err := closeResource(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := backend.Health(); !errors.Is(err, app.ErrStopped) {
+			t.Fatalf("关闭后的执行能力 = %v", err)
+		}
 	}
 }
 
@@ -135,10 +145,6 @@ func TestDecodeValidatesCompletePolicy(t *testing.T) {
 		}
 	}
 }
-
-type fakeLease struct{ current *resource }
-
-func (l *fakeLease) Use(_ context.Context, fn func(*resource) error) error { return fn(l.current) }
 
 func decodeCfg(t *testing.T, section map[string]any) (Config, error) {
 	t.Helper()

@@ -1,13 +1,11 @@
-// Package logger 定义由 Kernel 治理的 Logger App 组件。
+// Package logger 根据配置创建产品可以提交的日志输出。
 package logger
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/reina0721/neoc/internal/kernel/app"
 	"github.com/reina0721/neoc/internal/kernel/config"
-	kernellogging "github.com/reina0721/neoc/internal/kernel/logging"
 	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
@@ -34,56 +32,6 @@ type Config struct {
 	ErrorOutputPaths []string              `mapstructure:"errorOutputPaths"`
 	AddCaller        *bool                 `mapstructure:"addCaller"`
 	AddStacktrace    *bool                 `mapstructure:"addStacktrace"`
-}
-
-type instance struct{ resource pkglogger.Resource }
-
-// Replacement 返回明确替换 Kernel 内置 Logger target 的配置化组件声明。
-func Replacement() (app.ReplacementDefinition[kernellogging.Target], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
-	if err != nil {
-		return app.ReplacementDefinition[kernellogging.Target]{}, err
-	}
-	return app.ManagedConfiguredReplacement(
-		ID,
-		source,
-		build,
-		activate,
-		deactivate,
-		app.WithTerminalFinalizer(stop),
-	)
-}
-
-func build(ctx context.Context, cfg Config, target kernellogging.Target) (*instance, error) {
-	if ctx == nil {
-		return nil, app.ErrNilContext
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if target == nil {
-		return nil, fmt.Errorf("kernel logging target is nil")
-	}
-	resource, err := pkglogger.New(pointerTo(cfg.packageConfig()))
-	if err != nil {
-		return nil, err
-	}
-	return &instance{resource: resource}, nil
-}
-
-func stop(_ context.Context, current *instance) error {
-	if current == nil || current.resource == nil {
-		return fmt.Errorf("logger instance is nil")
-	}
-	return current.resource.Close()
-}
-
-func activate(target kernellogging.Target, current *instance) {
-	target.Replace(current.resource)
-}
-
-func deactivate(target kernellogging.Target, _ *instance) {
-	target.Restore()
 }
 
 func decode(snapshot config.Snapshot) (Config, error) {
@@ -146,7 +94,5 @@ func stringList(values []string) config.Value {
 	}
 	return config.List(elements...)
 }
-
-func pointerTo[T any](value T) *T { return &value }
 
 var _ config.DefaultContract = defaults{}

@@ -12,30 +12,10 @@ import (
 	pkgstorage "github.com/reina0721/neoc/pkg/storage"
 )
 
-func TestDefinitionContributesStableStorageAccess(t *testing.T) {
-	definition, err := Definition()
-	if err != nil {
-		t.Fatalf("Definition() error = %v", err)
-	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		t.Fatalf("Add() error = %v", err)
-	}
-	if added.Output == nil {
-		t.Fatal("Storage Access is nil")
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		t.Fatalf("Freeze() error = %v", err)
-	}
-	bindings := frozen.Configurations()
-	if len(bindings) != 1 || bindings[0].CapabilityID != string(ID) || bindings[0].ConfigPath != ConfigPath {
-		t.Fatalf("Configurations() = %#v", bindings)
-	}
-	components := frozen.Components()
-	if len(components) != 1 || components[0].Policy() != app.KernelInstanceSwap {
-		t.Fatalf("Components() = %#v", components)
+func TestConfigurationAndBorrowedAccess(t *testing.T) {
+	binding, err := Configuration()
+	if err != nil || binding.CapabilityID != string(ID) || binding.ConfigPath != ConfigPath {
+		t.Fatalf("配置绑定 = %#v, %v", binding, err)
 	}
 	clientType := reflect.TypeOf((*Client)(nil)).Elem()
 	if _, exposed := clientType.MethodByName("Close"); exposed {
@@ -48,10 +28,7 @@ func TestDisabledAccessReturnsTypedError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewManager() error = %v", err)
 	}
-	storageAccess, err := newAccess(fakeLease{current: manager})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
+	storageAccess := &access{delegate: fakeLease{current: manager}}
 	err = storageAccess.Use(t.Context(), RoutePrimary, func(Client) error { return nil })
 	if !errors.Is(err, pkgstorage.ErrDisabled) {
 		t.Fatalf("Use() error = %v, want ErrDisabled", err)
@@ -67,10 +44,7 @@ func TestAccessRoutesAndInvalidatesBorrowedClient(t *testing.T) {
 		t.Fatalf("NewManager() error = %v", err)
 	}
 	t.Cleanup(func() { _ = manager.Close() })
-	storageAccess, err := newAccess(fakeLease{current: manager})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
+	storageAccess := &access{delegate: fakeLease{current: manager}}
 	var escaped Client
 	err = storageAccess.Use(t.Context(), RoutePrimary, func(client Client) error {
 		escaped = client
@@ -103,16 +77,20 @@ func TestAccessRoutesAndInvalidatesBorrowedClient(t *testing.T) {
 	}
 }
 
-func TestBuildAndReadyLocalManager(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.Local.BasePath = t.TempDir()
-	manager, err := build(t.Context(), cfg, struct{}{})
+func TestOpenStorageGuardsAccessAfterClose(t *testing.T) {
+	snapshot, err := kernelconfig.New(kernelconfig.MapSource("storage", map[string]any{"storage": map[string]any{"driver": "local", "local": map[string]any{"basePath": t.TempDir()}}})).Load(t.Context())
 	if err != nil {
-		t.Fatalf("build() error = %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = manager.Close() })
-	if err := ready(t.Context(), manager); err != nil {
-		t.Fatalf("ready() error = %v", err)
+	backend, stop, err := Open(t.Context(), snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := backend.Use(t.Context(), RoutePrimary, func(Client) error { return nil }); !errors.Is(err, app.ErrStopped) {
+		t.Fatalf("关闭后的存储借用 = %v", err)
 	}
 }
 

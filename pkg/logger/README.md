@@ -125,4 +125,4 @@ func (s *Service) Create(name string) {
 }
 ```
 
-由 Kernel 托管时，应用入口创建基线 Resource，`internal/kernel/logging.Manager` 提供始终可用、且动态类型不带控制方法的稳定 Logger view；composition 可以通过显式 `app.Replace` 选择 `internal/kernel/app/logger` 配置化 replacement。调用方直接注入 `Capabilities.Logger`，不会取得 Manager 的替换权或 Resource 的关闭权。未选择 replacement、候选失败或 replacement 停止后都继续使用 baseline。本包仍不提供全局 logger；独立使用和 Kernel 托管都保持显式所有权与注入。
+Console 在入口打开基线日志，持有 `internal/kernel/logging.Manager`。进程级消费者通过 `Manager.Logger()` 取得可跨代使用的日志接口，模块也可以接收其运行代固定的日志实例。准备阶段使用 `loggerapp.Open` 打开候选输出，提交时才调用 `Manager.Replace`。拒绝候选时当前输出继续工作，停机时产品恢复基线并释放配置化输出，最后由应用入口关闭基线。

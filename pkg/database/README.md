@@ -4,7 +4,7 @@
 
 ## 怎么运行
 
-Kernel 默认使用 pure-Go SQLite，配置无需选择 ORM：
+Console 的默认数据库配置使用 pure-Go SQLite。
 
 ```yaml
 database:
@@ -29,7 +29,7 @@ if err := resource.Ping(ctx); err != nil {
 }
 ```
 
-`NewGORM` 只创建并配置连接池，不执行网络探测；Kernel 在 candidate 已转交 owner 后由 Ready 执行唯一 Ping。`Resource.Close` 是一次 terminal attempt，重复调用返回第一次结果，不表示失败步骤可安全重试。PostgreSQL 与 MySQL 应通过环境变量注入真实 DSN，不把凭据写入配置、源码或日志。
+`NewGORM` 只创建并配置连接池，不执行网络探测；Console 的 `databaseapp.Open` 在交付借用端口之前调用 `Ping`，失败时同时关闭新建的连接池。`Resource.Close` 是一次 terminal attempt，重复调用返回第一次结果，不表示失败步骤可安全重试。PostgreSQL 与 MySQL 应通过环境变量注入真实 DSN，不把凭据写入配置、源码或日志。
 
 ## 怎么实现模块 Repository
 
@@ -59,9 +59,9 @@ err := access.WithinTx(ctx, func(ctx context.Context, _ database.Client, tx data
 
 `Tx` 不提供 Commit、Rollback 或连接池关闭权。回调返回 `nil` 时提交，返回错误时回滚；回调 panic 时先回滚再继续抛出原 panic。事务对象与 session 都不得逃逸 callback。
 
-## Kernel 租约边界
+## Console 的数据库租约
 
-`Capabilities.Database` 是稳定 Access。`Access.Ping` 在资源租约内提供窄就绪检查，但不暴露连接池对象；上层在 `Use` callback 中取得不含 `Close` 的 Borrowed Client。`Access.WithinTx` 的 callback 同时取得当前租约内 Client 和 Tx。callback 返回后，逃逸的 Client 和 Tx 返回 `ErrClientUnavailable`；逃逸的 GORM session context 已取消。Stats 和 Close 只由 Kernel 私有 Resource 使用。
+`databaseapp.Open` 返回 `Access` 和关闭函数。产品把 `Access` 交给业务组件并保留关闭权。`Access.Ping` 在租约中检查就绪状态。`Use` 回调借到数据库客户端，`WithinTx` 回调同时借到客户端与事务。回调返回后，逃逸的客户端和事务会返回 `ErrClientUnavailable`，关联的 GORM session context 也会取消。
 
 ## 错误语义
 

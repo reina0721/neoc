@@ -2,152 +2,137 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	"github.com/reina0721/neoc/internal/console/modules/auth"
 	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
-	"github.com/reina0721/neoc/internal/kernel"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
-	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	executionapp "github.com/reina0721/neoc/internal/kernel/app/execution"
+	loggerapp "github.com/reina0721/neoc/internal/kernel/app/logger"
+	"github.com/reina0721/neoc/internal/kernel/composition"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/clock"
-	"github.com/reina0721/neoc/pkg/execution"
 	"github.com/reina0721/neoc/pkg/idgen"
 	"github.com/reina0721/neoc/pkg/logger"
-	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
+// 命令收到取消后仍要排空已打开的资源，清理顺序与打开顺序相反。
+const commandCleanupTimeout = 10 * time.Second
+
+type commandCleanup []func(context.Context) error
+
+func (cleanup commandCleanup) close(ctx context.Context) error {
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commandCleanupTimeout)
+	defer cancel()
+	var joined error
+	for i := len(cleanup) - 1; i >= 0; i-- {
+		joined = errors.Join(joined, cleanup[i](stopCtx))
+	}
+	return joined
+}
+
 type businessInvocation struct {
-	snapshot     config.Snapshot
-	selected     generationSelection
-	database     databaseAccessAdapter
-	clock        clock.Clock
-	ids          idgen.Generator
-	logger       logger.Logger
-	execution    execution.OperationExecutor
-	coordinator  *kernel.Coordinator
-	verifySchema func(context.Context) error
+	commandConfiguration
+	database databaseAccessAdapter
+	logger   logger.Logger
 }
 
 type commandConfiguration struct {
-	snapshot     config.Snapshot
-	selected     generationSelection
-	capabilities kernelcomposition.InvocationCapabilities
-	coordinator  *kernel.Coordinator
+	snapshot config.Snapshot
+	selected generationSelection
+	clock    clock.Clock
+	ids      idgen.Generator
 }
 
-// prepareCommandConfiguration 只装配显式端口和校验配置，资源由具体命令启动和关闭。
+// prepareCommandConfiguration 只加载配置和解析选集，帮助、离线声明和被禁用命令都无需打开数据库。
 func (a *Application) prepareCommandConfiguration(ctx context.Context) (commandConfiguration, error) {
+	bindings, err := composition.ConfigurationBindings(a.blueprint.configurationBindings()...)
+	if err != nil {
+		return commandConfiguration{}, err
+	}
 	loader := config.New(config.FileSource(a.config.ConfigPath), config.EnvSource(a.config.EnvironmentPrefix))
-	runtime, err := kernel.New(loader, kernel.Options{Logging: a.config.Logging})
+	snapshot, err := loader.Load(ctx)
 	if err != nil {
-		return commandConfiguration{}, fmt.Errorf("create kernel: %w", err)
+		return commandConfiguration{}, fmt.Errorf("load command configuration: %w", err)
 	}
-	capabilities, coordinator, err := kernelcomposition.ComposeInvocation(runtime, kernelcomposition.Options{
-		Logger: kernelcomposition.ConfiguredLoggerReplacement, Clock: a.config.Clock,
-		IDGenerator: a.config.IDGenerator,
-	}, a.blueprint.configurationBindings()...)
-	if err != nil {
-		return commandConfiguration{}, fmt.Errorf("compose application capabilities: %w", err)
+	if err := config.ValidateCandidate(snapshot, bindings...); err != nil {
+		return commandConfiguration{}, fmt.Errorf("validate command configuration: %w", err)
 	}
-	candidate, err := coordinator.Prepare(ctx)
-	if err != nil {
-		return commandConfiguration{}, fmt.Errorf("prepare application configuration: %w", err)
-	}
-	selected, err := a.blueprint.selectExtensions(candidate)
+	selected, err := a.blueprint.selectExtensions(snapshot)
 	if err != nil {
 		return commandConfiguration{}, err
 	}
 	a.config.Logging.Logger().Info("application CLI configuration selected",
-		logger.String("config_path", a.config.ConfigPath), logger.String("config_digest", candidate.Digest()),
+		logger.String("config_path", a.config.ConfigPath), logger.String("config_digest", snapshot.Digest()),
 		logger.Any("enabled_extensions", selected.IDs()))
-	return commandConfiguration{snapshot: candidate, selected: selected, capabilities: capabilities, coordinator: coordinator}, nil
+	return commandConfiguration{snapshot: snapshot, selected: selected, clock: a.config.Clock, ids: a.config.IDGenerator}, nil
 }
 
-func (scope commandScope) prepareBusinessInvocation(owner assembly.ID) (businessInvocation, error) {
+// runBusiness 让命令在借用期内构造和使用业务对象，构造失败时也由宿主释放资源。
+func (scope commandScope) runBusiness(ctx context.Context, owner assembly.ID, operation func(context.Context, businessInvocation) error) (resultErr error) {
 	command, err := scope.forExtension(owner)
 	if err != nil {
-		return businessInvocation{}, err
+		return err
 	}
-	candidate, capabilities := command.snapshot, command.capabilities
-	databaseConfig, err := databaseapp.Decode(candidate)
+	databaseConfig, err := databaseapp.Decode(command.snapshot)
 	if err != nil {
-		return businessInvocation{}, err
+		return err
 	}
-	migrationService, err := applicationMigrationService(candidate, databaseConfig.PackageConfig())
+	migrations, err := applicationMigrationService(command.snapshot, databaseConfig.PackageConfig())
 	if err != nil {
-		return businessInvocation{}, err
+		return err
 	}
-	databaseAccess, err := adaptDatabaseAccess(capabilities.Database)
+	var cleanup commandCleanup
+	defer func() { resultErr = errors.Join(resultErr, cleanup.close(ctx)) }()
+	log, closeLog, err := loggerapp.Open(ctx, command.snapshot)
 	if err != nil {
-		return businessInvocation{}, err
+		return fmt.Errorf("open command logger: %w", err)
 	}
-	return businessInvocation{
-		snapshot: candidate, selected: command.selected, database: databaseAccess, clock: capabilities.Clock, ids: capabilities.IDGenerator,
-		logger: capabilities.Logger, execution: capabilities.Execution, coordinator: command.coordinator,
-		verifySchema: migrationService.Compatible,
-	}, nil
-}
-
-func (invocation businessInvocation) run(ctx context.Context, participants []supervisor.Participant, operation func(context.Context) error) error {
-	if operation == nil {
-		return fmt.Errorf("application invocation operation is nil")
-	}
-	owner, err := newInvocationSupervisor(invocation.coordinator, participants)
+	cleanup = append(cleanup, closeLog)
+	db, closeDB, err := databaseapp.Open(ctx, command.snapshot)
 	if err != nil {
-		return fmt.Errorf("create invocation supervisor: %w", err)
+		return fmt.Errorf("open command database: %w", err)
 	}
-	return owner.RunOperation(ctx, func(operationCtx context.Context) error {
-		if err := invocation.verifySchema(operationCtx); err != nil {
-			return fmt.Errorf("verify application migration compatibility: %w", err)
-		}
-		return operation(operationCtx)
-	})
+	cleanup = append(cleanup, closeDB)
+	if err := migrations.Compatible(ctx); err != nil {
+		return fmt.Errorf("verify application migration compatibility: %w", err)
+	}
+	access, err := adaptDatabaseAccess(db)
+	if err != nil {
+		return err
+	}
+	return operation(ctx, businessInvocation{commandConfiguration: command, database: access, logger: log})
 }
 
 func (scope commandScope) openInvocationFor(owner assembly.ID) extensionapi.OpenInvocation {
-	return func(ctx context.Context) (extensionapi.Invocation, error) {
-		if err := ctx.Err(); err != nil {
-			return extensionapi.Invocation{}, err
+	return func(ctx context.Context, subject string, scopes []authmodel.Scope, operation func(context.Context, extensionapi.Invocation) error) error {
+		if operation == nil {
+			return fmt.Errorf("application invocation operation is nil")
 		}
-		return scope.openInvocation(owner)
-	}
-}
-
-func (scope commandScope) openInvocation(owner assembly.ID) (extensionapi.Invocation, error) {
-	invocation, err := scope.prepareBusinessInvocation(owner)
-	if err != nil {
-		return extensionapi.Invocation{}, err
-	}
-	authModule, err := auth.NewLocal(auth.Dependencies{
-		Clock: invocation.clock, Logger: invocation.logger, Policies: invocation.selected.policyCopy(),
-	})
-	if err != nil {
-		return extensionapi.Invocation{}, fmt.Errorf("compose local auth module: %w", err)
-	}
-	return extensionapi.Invocation{
-		Snapshot: invocation.snapshot, Database: invocation.database, Clock: invocation.clock, IDGenerator: invocation.ids,
-		Execution: invocation.execution, AuthorizeAction: authModule.Service.EnforceAction,
-		Run: func(ctx context.Context, subject string, scopes []authmodel.Scope, participants []supervisor.Participant, operation func(context.Context) error) error {
-			if operation == nil {
-				return fmt.Errorf("application invocation operation is nil")
-			}
-			return invocation.run(ctx, participants, func(operationCtx context.Context) error {
-				principal, err := authModule.Service.LocalPrincipal(operationCtx, subject, scopes)
-				if err != nil {
-					return fmt.Errorf("construct CLI actor: %w", err)
-				}
-				return operation(authmodel.WithPrincipal(operationCtx, principal))
+		return scope.runBusiness(ctx, owner, func(ctx context.Context, invocation businessInvocation) (resultErr error) {
+			localAuth, err := auth.NewLocal(auth.Dependencies{
+				Clock: invocation.clock, Logger: invocation.logger, Policies: invocation.selected.policyCopy(),
 			})
-		},
-	}, nil
-}
-
-func newInvocationSupervisor(coordinator supervisor.Participant, participants []supervisor.Participant) (*supervisor.Supervisor, error) {
-	ordered := make([]supervisor.Participant, 0, len(participants)+1)
-	ordered = append(ordered, coordinator)
-	ordered = append(ordered, participants...)
-	return supervisor.New(supervisor.Config{}, ordered...)
+			if err != nil {
+				return fmt.Errorf("compose local auth module: %w", err)
+			}
+			principal, err := localAuth.Service.LocalPrincipal(ctx, subject, scopes)
+			if err != nil {
+				return fmt.Errorf("construct CLI actor: %w", err)
+			}
+			executor, closeExecutor, err := executionapp.Open(ctx, invocation.snapshot, invocation.logger)
+			if err != nil {
+				return fmt.Errorf("open command execution: %w", err)
+			}
+			defer func() { resultErr = errors.Join(resultErr, commandCleanup{closeExecutor}.close(ctx)) }()
+			return operation(authmodel.WithPrincipal(ctx, principal), extensionapi.Invocation{
+				Snapshot: invocation.snapshot, Database: invocation.database, Clock: invocation.clock, IDGenerator: invocation.ids,
+				Execution: executor, AuthorizeAction: localAuth.Service.EnforceAction,
+			})
+		})
+	}
 }

@@ -41,7 +41,7 @@ func TestManagerBoundLoggerFollowsReplacementAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
-	bound := manager.With(pkglogger.String("component", "kernel")).With(pkglogger.String("phase", "reload"))
+	bound := manager.Logger().With(pkglogger.String("component", "kernel")).With(pkglogger.String("phase", "reload"))
 
 	bound.Info("baseline")
 	manager.Replace(configured)
@@ -73,7 +73,7 @@ func TestManagerConcurrentWriteAndReplacement(t *testing.T) {
 		go func() {
 			defer group.Done()
 			for index := 0; index < 200; index++ {
-				manager.Info("concurrent")
+				manager.Logger().Info("concurrent")
 			}
 		}()
 	}
@@ -95,7 +95,7 @@ func TestManagerReplacementWaitsForInFlightWrite(t *testing.T) {
 	}
 	writeDone := make(chan struct{})
 	go func() {
-		manager.Info("blocking")
+		manager.Logger().Info("blocking")
 		close(writeDone)
 	}()
 	select {
@@ -124,7 +124,7 @@ func TestManagerReplacementWaitsForInFlightWrite(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Replace() did not complete after baseline write")
 	}
-	manager.Info("configured")
+	manager.Logger().Info("configured")
 	if got := configured.messages(); !equalStrings(got, []string{"configured"}) {
 		t.Fatalf("configured messages = %#v", got)
 	}

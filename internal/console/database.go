@@ -9,7 +9,7 @@ import (
 	"github.com/reina0721/neoc/pkg/database"
 )
 
-// databaseAccessAdapter 把 Kernel 租约转换成各业务模块的数据库访问契约。
+// databaseAccessAdapter 在资源借用期内为业务模块提供数据库客户端和事务端口。
 type databaseAccessAdapter struct{ access databaseapp.Access }
 
 func adaptDatabaseAccess(access databaseapp.Access) (databaseAccessAdapter, error) {

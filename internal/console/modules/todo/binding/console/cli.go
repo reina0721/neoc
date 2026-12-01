@@ -11,6 +11,7 @@ import (
 	"github.com/reina0721/neoc/internal/console/modules/todo/model"
 	"github.com/reina0721/neoc/internal/console/modules/todo/service"
 	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
+	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 // NewCLI 声明 Todo 命令，在执行单次操作时才借用宿主资源。
@@ -24,25 +25,26 @@ func NewCLI(open extensionapi.OpenInvocation) (kernelcli.Contract, error) {
 type todoExecutor struct{ open extensionapi.OpenInvocation }
 
 func (e todoExecutor) run(ctx context.Context, actor service.Actor, operation func(context.Context, service.UseCases) error) error {
-	invocation, err := e.open(ctx)
-	if err != nil {
-		return err
-	}
-	dependencies, err := newDependencies(invocation.Snapshot, invocation.Database, invocation.Clock, invocation.IDGenerator, invocation.Execution, invocation.AuthorizeAction)
-	if err != nil {
-		return err
-	}
-	todoModule, err := todomodule.New(dependencies)
-	if err != nil {
-		return fmt.Errorf("compose todo module: %w", err)
-	}
 	scopes := make([]authmodel.Scope, len(actor.Scopes))
 	for index, scope := range actor.Scopes {
 		scopes[index] = authmodel.Scope(scope)
 	}
-	if err := invocation.Run(ctx, actor.Subject, scopes, todoModule.Contribution.Participants, func(operationCtx context.Context) error {
-		return operation(operationCtx, todoModule.Service)
-	}); err != nil {
+	err := e.open(ctx, actor.Subject, scopes, func(ctx context.Context, invocation extensionapi.Invocation) error {
+		dependencies, err := newDependencies(invocation.Snapshot, invocation.Database, invocation.Clock, invocation.IDGenerator, invocation.Execution, invocation.AuthorizeAction)
+		if err != nil {
+			return err
+		}
+		todoModule, err := todomodule.New(dependencies)
+		if err != nil {
+			return fmt.Errorf("compose todo module: %w", err)
+		}
+		owner, err := supervisor.New(supervisor.Config{}, todoModule.Contribution.Participants...)
+		if err != nil {
+			return err
+		}
+		return owner.RunOperation(ctx, func(ctx context.Context) error { return operation(ctx, todoModule.Service) })
+	})
+	if err != nil {
 		return fmt.Errorf("execute todo application operation: %w", err)
 	}
 	return nil

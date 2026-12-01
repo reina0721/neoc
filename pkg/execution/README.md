@@ -5,7 +5,7 @@
 ## 推荐入口
 
 - 业务接入流程见[业务模块接入 execution 能力](../../docs/development/execution-capability.md)。
-- Kernel App 装配形态见[Kernel App 组件开发](../../internal/kernel/app/README.md)。
+- Console 根据配置和日志依赖打开执行器，再将窄接口注入业务。见[执行器构造](../../internal/kernel/app/execution/open.go)。
 - 配置节 ownership 见[配置说明](../../docs/configuration/README.md)。
 
 ## 基础使用

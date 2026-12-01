@@ -10,8 +10,8 @@ import (
 	"github.com/reina0721/neoc/components/reload"
 	"github.com/reina0721/neoc/internal/assembly"
 	iamservice "github.com/reina0721/neoc/internal/console/modules/iam/service"
-	"github.com/reina0721/neoc/internal/kernel"
 	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/internal/kernel/logging"
 )
 
 // consoleGenerationCoordinator 连接通用代际协调器和 Console 的配置与 HTTP 诊断。
@@ -22,7 +22,15 @@ type consoleGenerationCoordinator struct {
 	factory  *applicationGenerationFactory
 }
 
-func newConsoleGenerationCoordinator(loader *config.Loader, bindings []config.Binding, factory *applicationGenerationFactory, options kernel.Options) (*consoleGenerationCoordinator, error) {
+const defaultConfigDebounce = 250 * time.Millisecond
+
+type generationOptions struct {
+	Logging       *logging.Manager
+	ReloadTimeout time.Duration
+	Debounce      time.Duration
+}
+
+func newConsoleGenerationCoordinator(loader *config.Loader, bindings []config.Binding, factory *applicationGenerationFactory, options generationOptions) (*consoleGenerationCoordinator, error) {
 	if loader == nil || factory == nil || options.Logging == nil {
 		return nil, fmt.Errorf("console generation loader, factory and logging are required")
 	}
@@ -31,7 +39,7 @@ func newConsoleGenerationCoordinator(loader *config.Loader, bindings []config.Bi
 	}
 	debounce := options.Debounce
 	if debounce == 0 {
-		debounce = kernel.DefaultDebounce
+		debounce = defaultConfigDebounce
 	}
 	bindings = append([]config.Binding(nil), bindings...)
 	if err := config.ValidateRegistrations(bindings...); err != nil {

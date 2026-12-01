@@ -1,4 +1,4 @@
-// Package database 定义由 Kernel 治理的 Database App 组件。
+// Package database 根据配置打开数据库并通过借用接口提供连接池访问。
 package database
 
 import (
@@ -56,46 +56,17 @@ type PoolConfig struct {
 	ConnMaxIdleTime time.Duration `mapstructure:"connMaxIdleTime"`
 }
 
-// Definition 返回无安装副作用的 Database 组件声明。
-func Definition() (app.Definition[Access], error) {
-	source, err := configurationSource()
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
-	return app.ManagedConfigured(
-		ID,
-		source,
-		app.FixedDependencies(struct{}{}),
-		build,
-		app.Leased(newAccess),
-		app.KernelInstanceSwap,
-		app.WithReady(ready),
-		app.WithTerminalFinalizer(stop),
-	)
-}
-
 // Configuration 返回 Database 的配置契约供只读校验和生成默认配置使用。
 func Configuration() (config.Binding, error) {
-	source, err := configurationSource()
+	source, err := app.Configured(ConfigPath, Decode, defaults{})
 	if err != nil {
 		return config.Binding{}, err
 	}
 	return source.Binding(ID), nil
 }
 
-func configurationSource() (app.ConfiguredSource[Config], error) {
-	return app.Configured(ConfigPath, decode, defaults{})
-}
-
 type access struct {
 	delegate app.Lease[pkgdatabase.Resource]
-}
-
-func newAccess(delegate app.Lease[pkgdatabase.Resource]) (Access, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("database lease is nil")
-	}
-	return &access{delegate: delegate}, nil
 }
 
 // Ping 在当前资源租约内执行就绪检查，不向调用方暴露连接池所有权。
@@ -139,29 +110,13 @@ func (a *access) WithinTx(ctx context.Context, use func(context.Context, Client,
 	})
 }
 
-func build(ctx context.Context, cfg Config, _ struct{}) (pkgdatabase.Resource, error) {
-	packageConfig := cfg.packageConfig()
-	return pkgdatabase.NewGORM(ctx, &packageConfig)
-}
-
-func ready(ctx context.Context, client pkgdatabase.Resource) error {
-	if err := client.Ping(ctx); err != nil {
-		return fmt.Errorf("verify database readiness: %w", err)
-	}
-	return nil
-}
-
-func stop(_ context.Context, client pkgdatabase.Resource) error { return client.Close() }
-
-func decode(snapshot config.Snapshot) (Config, error) { return Decode(snapshot) }
-
 // Decode 从完整配置快照读取 Database App 的项目自有配置。
 func Decode(snapshot config.Snapshot) (Config, error) {
 	cfg := defaultConfig()
 	if err := snapshot.DecodeSection(ConfigPath, &cfg); err != nil {
 		return Config{}, err
 	}
-	packageConfig := cfg.packageConfig()
+	packageConfig := cfg.PackageConfig()
 	if err := pkgdatabase.ValidateConfig(&packageConfig); err != nil {
 		return Config{}, err
 	}
@@ -212,8 +167,6 @@ func defaultConfig() Config {
 		PingTimeout: defaultPingTimeout,
 	}
 }
-
-func (c Config) packageConfig() pkgdatabase.Config { return c.PackageConfig() }
 
 // PackageConfig 返回跨模块 Adapter 可使用的稳定数据库配置副本。
 func (c Config) PackageConfig() pkgdatabase.Config {

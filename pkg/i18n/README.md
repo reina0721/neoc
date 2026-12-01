@@ -154,7 +154,7 @@ func main() {
 
 ## 在业务代码中的推荐使用方式
 
-独立使用时推荐在应用入口创建 `Translator`；Kernel 组合模式直接把 `capabilities.I18n` 这个稳定 facade 通过构造函数注入业务组件。业务组件只依赖 `i18n.Translator`，不要在业务函数内部重复加载翻译资源。
+独立使用时在应用入口创建 `Translator`，然后通过构造参数交给需要翻译的组件。Console 将编译时收集的语言目录和 `i18n` 配置快照传给 `i18napp.Open`，并把取得的译者注入当代模块。
 
 ```go
 package user
@@ -177,4 +177,4 @@ func (s *Service) Welcome(language string, name string) (string, error) {
 }
 ```
 
-本包当前不提供全局 translator。Kernel facade 也是 `Compose` 的显式输出，不是全局变量；配置成功重载时 facade 身份不变、内部 Translator 换代，资源加载失败时保留旧实例。Kernel 配置中的消息文件以进程工作目录为根，缺失策略字符串使用 `error` 或 `use-id`。
+Console 按 `i18n` 配置摘要复用译者。配置改变时，先构造候选译者，再随新一代处理器一起发布。资源加载失败会拒绝候选，当代处理器继续使用原有译者。相对消息文件路径从进程工作目录解析，缺失策略可选 `error` 或 `use-id`。

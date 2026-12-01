@@ -19,7 +19,6 @@ import (
 	"github.com/reina0721/neoc/pkg/httpx"
 	"github.com/reina0721/neoc/pkg/idgen"
 	"github.com/reina0721/neoc/pkg/logger"
-	"github.com/reina0721/neoc/pkg/supervisor"
 )
 
 func TestApplicationRouterStripsWebUIPrefixForStandardHandlers(t *testing.T) {
@@ -289,46 +288,25 @@ func TestApplicationServiceFailureUsesSingleStructuredBoundary(t *testing.T) {
 	}
 }
 
-func TestInvocationSupervisorOwnsOnlyRuntimeParticipants(t *testing.T) {
-	events := make([]string, 0, 3)
-	owner, err := newInvocationSupervisor(&compositionParticipant{name: "kernel", events: &events}, nil)
-	if err != nil {
-		t.Fatalf("newInvocationSupervisor() error = %v", err)
+func TestCommandCleanupPreservesFailuresAndClosesInReverseOrder(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var order []string
+	databaseFailure, loggerFailure := errors.New("database close"), errors.New("logger flush")
+	cleanup := commandCleanup{
+		func(ctx context.Context) error { order = append(order, "logger"); return loggerFailure },
+		func(ctx context.Context) error {
+			if _, bounded := ctx.Deadline(); !bounded || ctx.Err() != nil {
+				t.Fatal("命令取消后资源清理仍需独立的有限时限")
+			}
+			order = append(order, "database")
+			return databaseFailure
+		},
 	}
-	if err := owner.RunOperation(t.Context(), func(context.Context) error {
-		events = append(events, "operation")
-		return nil
-	}); err != nil {
-		t.Fatalf("RunOperation() error = %v", err)
+	err := cleanup.close(ctx)
+	if !errors.Is(err, databaseFailure) || !errors.Is(err, loggerFailure) || fmt.Sprint(order) != "[database logger]" {
+		t.Fatalf("关闭顺序和错误链 = %v, %v", order, err)
 	}
-	want := []string{"start:kernel", "operation", "stop:kernel"}
-	if fmt.Sprint(events) != fmt.Sprint(want) {
-		t.Fatalf("events = %#v, want %#v", events, want)
-	}
-	snapshot := owner.Snapshot()
-	if snapshot.State != supervisor.StateStopped || len(snapshot.Units) != 1 || snapshot.Units[0].Owner != "kernel" {
-		t.Fatalf("Snapshot() = %#v", snapshot)
-	}
-	for _, unit := range snapshot.Units {
-		if unit.State != supervisor.UnitStopped {
-			t.Fatalf("unit = %#v, want stopped", unit)
-		}
-	}
-}
-
-type compositionParticipant struct {
-	name   string
-	events *[]string
-}
-
-func (p *compositionParticipant) Name() string { return p.name }
-func (p *compositionParticipant) Start(context.Context) error {
-	*p.events = append(*p.events, "start:"+p.name)
-	return nil
-}
-func (p *compositionParticipant) Stop(context.Context) error {
-	*p.events = append(*p.events, "stop:"+p.name)
-	return nil
 }
 
 func TestReloadErrorReporterClassifiesAndRedacts(t *testing.T) {

@@ -53,4 +53,4 @@ func (g fixedGenerator) New() (string, error) {
 - 业务组件应通过构造函数接收 `idgen.Generator`，不要直接依赖 `uuid` 第三方类型。
 - 普通请求路径优先使用 `New()` 并处理错误；`MustNew` 只适合失败即不可恢复的初始化路径。
 
-Console 入口选择 `idgen.UUID()` 作为默认实现。Kernel 用 `app.Value` 暴露同一个 `idgen.Generator` 给单次业务命令，长期服务将它显式传入各代业务与 HTTP 路由。测试可以在构造 Console 时提供可追踪的生成器。
+Console 默认在进程入口选择 `idgen.UUID()`。业务命令、运行代和 HTTP 路由通过自己的构造参数获得同一 `idgen.Generator`。测试可以在创建 Console `Application` 时注入可观测的实现。

@@ -55,7 +55,6 @@ type applicationGenerationFactory struct {
 	opsRuntime         *opsRuntimeSource
 	applicationName    string
 	runtimeExtensions  func(assembly.Selection, wiring.RuntimeDependencies) ([]extensionapi.Runtime, error)
-	resources          kernelcomposition.ResourceDefinitions
 
 	loggerPool    *resourcePool[logger.Logger]
 	databasePool  *resourcePool[databaseapp.Access]
@@ -153,10 +152,6 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 			return nil, err
 		}
 	}
-	resources, err := kernelcomposition.DefineResources(logging.Logger(), blueprint.messages)
-	if err != nil {
-		return nil, fmt.Errorf("define generation resources: %w", err)
-	}
 	hub, err := httpserver.NewListenerHub(0)
 	if err != nil {
 		return nil, err
@@ -170,7 +165,6 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 		scheduleHub: scheduleapp.NewHub(), messagingHub: messagingapp.NewHub(), applicationName: applicationName,
 		messagingFactories: []messagingapp.Factory{rabbitmqapp.Factory()},
 		runtimeExtensions:  wiring.OptionalRuntimes,
-		resources:          resources,
 		build:              opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
 		loggerPool:         newResourcePool[logger.Logger]("logger"),
 		databasePool:       newResourcePool[databaseapp.Access](string(databaseapp.ID)),

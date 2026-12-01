@@ -1,4 +1,4 @@
-// Package cli 负责组合仅在 Kernel 启动前运行的可选命令契约。
+// Package cli 组合产品的 CLI 命令声明，并在命令执行时检查模块准入。
 package cli
 
 import (

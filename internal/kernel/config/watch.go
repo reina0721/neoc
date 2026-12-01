@@ -36,7 +36,8 @@ func newWatchBackend() (watchBackend, error) {
 
 // WatchCallbacks 定义 watcher 注册完成和文件变化后的快速通知。
 //
-// 两个回调都不得执行配置事务；Kernel 会在自身串行循环中重新加载候选。
+// 回调运行在文件监听循环中，应尽快返回。WatchReload 合并通知，
+// 在独立的串行循环中调用宿主提供的 Reload。
 type WatchCallbacks struct {
 	OnReady  func()
 	OnChange func()

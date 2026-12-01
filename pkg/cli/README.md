@@ -127,8 +127,8 @@ cli.FlagTypeStringSlice
 
 标准 `PromptUI` 的 `Select`、`Confirm`、`Input`、`Password` 和 `Info` 都会返回 stdout 写入失败。调用方不得把交互菜单、确认问题、输入提示或信息输出视为已可靠展示；如果这些输出影响脚本或人工操作判断，应把错误继续返回给上层处理。
 
-## Kernel 启动前 CLI
+## Console 启动前 CLI
 
-`internal/kernel/cli` 复用本包的 `CommandSpec`、`FlagSpec`、`App`、错误分类和退出码语义，聚合 Bootstrap composition 显式提供的启动前命令契约。它不会把 Cobra 类型泄漏到 Kernel，也不把 CLI App 纳入 Kernel 生命周期。
+Console 的 `Application.Run` 在有命令行参数时装配 CLI。`internal/kernel/cli` 使用本包的 `CommandSpec` 和 `FlagSpec` 描述命令。Console 传入编译目录中的业务命令，以及构造默认配置所需的配置节。
 
-当前 `composition.ComposeBootstrap` 构造 App 并注册 `config init`。该命令调用 DefaultManager 生成配置文件；默认输出 `config.yaml`，支持 `-o/--output` 和 `-f/--force`，且不接受位置参数。命令 registry 在第一次 Run 时冻结，并在执行前检查完整树的 name/alias/group/flag/shorthand 冲突、mode、副作用分类和位置参数策略。无参数 Service mode 不构造 App，也不执行命令契约。
+`composition.ComposeBootstrap` 创建 CLI App 并注册 `config init`。该命令通过 DefaultManager 生成配置文件，默认输出 `config.yaml`，支持 `-o/--output` 和 `-f/--force`。第一次 `Run` 会冻结命令树并在执行前检查名称、别名、分组、标志及位置参数策略。Console 不带参数启动时直接进入长期服务。见 [Console 应用入口](../../internal/console/application.go)。

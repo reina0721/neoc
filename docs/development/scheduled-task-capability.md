@@ -2,7 +2,7 @@
 
 本文说明业务模块如何声明 `cron` / `fixedDelay` 任务，以及不同宿主如何运行同一份声明。`components/scheduler` 管理触发、并发、执行权和诊断，宿主决定何时激活以及何时归还资源。
 
-独立工程在自己的装配入口选择时钟、Logger、Execution、后台观测和失败处理，将任务交给 `scheduler.Prepare`。从 `scheduler.DefaultConfig()` 启用调度后，本地任务可直接激活，停止时调用 `Stop`。准备成功后即使没有激活，调用方也拥有停止责任。分布式任务另外提供稳定应用名与 `coordination.Manager`。Console 的严格配置解码和跨代发布仍在 Kernel 和产品入口。可运行的用例见[单机 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go)。
+独立工程在自己的装配入口选择时钟、Logger、Execution、后台观测和失败处理，将任务交给 `scheduler.Prepare`。从 `scheduler.DefaultConfig()` 启用调度后，本地任务可直接激活，停止时调用 `Stop`。准备成功后即使没有激活，调用方也拥有停止责任。分布式任务另外提供稳定应用名与 `coordination.Manager`。Console 的调度适配器从当前配置快照读取任务覆盖项，在候选代中准备调度器。服务发布时由调度 Hub 移交任务准入。可运行的用例见[单机 Worker](../../internal/tools/scaffold-verify/testdata/scheduledworker/worker.go)。
 
 调用 `Stop(ctx)` 会关闭新任务准入。若返回的错误包含 `scheduler.ErrStopPending`，这次等待已耗尽调用方期限或 `shutdownTimeout`，在途任务或租约仍在收尾。持有依赖的宿主应保留它们，用新的有效 context 再次调用 `Stop`。终结完成后，各次调用取得同一个结果，随后宿主可以关闭共享客户端。
 
@@ -128,7 +128,7 @@ scheduler:
 
 - 项目声明契约：`pkg/schedule`
 - 分布式租约契约：`pkg/coordination`
-- 调度运行实现位于 `components/scheduler`，Console 配置与租约接线位于 `internal/kernel/app/schedule`。
+- 调度运行实现位于 `components/scheduler`，Console 的配置解码、准入移交与退役接线位于 `internal/kernel/app/schedule`。
 - Redis 执行权适配器位于 `pkg/coordination/redislease`。它与 KV Store 可以借用同一个客户端。
 - 配置： [配置说明](../configuration/README.md)
 - 运维恢复： [定时任务运维](../operations/scheduled-tasks.md)

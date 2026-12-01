@@ -1,71 +1,33 @@
 package i18n
 
 import (
-	"context"
 	"testing"
 
-	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
 	pkgi18n "github.com/reina0721/neoc/pkg/i18n"
 )
 
-func TestDefinitionContributesConfiguredTranslator(t *testing.T) {
-	definition, err := Definition(pkgi18n.Catalog{})
+func TestOpenBindsTranslatorToGenerationConfiguration(t *testing.T) {
+	binding, err := Configuration()
+	if err != nil || binding.CapabilityID != string(ID) || binding.ConfigPath != ConfigPath {
+		t.Fatalf("配置绑定 = %#v, %v", binding, err)
+	}
+	snapshot, err := config.New(config.MapSource("i18n", map[string]any{"i18n": map[string]any{"missingBehavior": string(pkgi18n.MissingBehaviorUseID)}})).Load(t.Context())
 	if err != nil {
-		t.Fatalf("Definition() error = %v", err)
+		t.Fatal(err)
 	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
+	useID, err := Open(t.Context(), snapshot, pkgi18n.Catalog{})
 	if err != nil {
-		t.Fatalf("Add() error = %v", err)
+		t.Fatal(err)
 	}
-	if added.Output == nil {
-		t.Fatal("Translator output is nil")
-	}
-	frozen, err := plan.Freeze()
+	strict, err := Open(t.Context(), config.Snapshot{}, pkgi18n.Catalog{})
 	if err != nil {
-		t.Fatalf("Freeze() error = %v", err)
+		t.Fatal(err)
 	}
-	bindings := frozen.Configurations()
-	if len(bindings) != 1 || bindings[0].CapabilityID != string(ID) || bindings[0].ConfigPath != ConfigPath {
-		t.Fatalf("Configurations() = %#v", bindings)
+	if _, err := strict.Translate("zh-CN", pkgi18n.Text("missing")); err == nil {
+		t.Fatal("缺少翻译时预期错误")
 	}
-	components := frozen.Components()
-	if len(components) != 1 || components[0].Policy() != app.KernelInstanceSwap {
-		t.Fatalf("Components() = %#v", components)
+	if text, err := useID.Translate("zh-CN", pkgi18n.Text("missing")); err != nil || text != "missing" {
+		t.Fatalf("前一代译者 = %q, %v", text, err)
 	}
-}
-
-func TestTranslatorFacadeUsesCurrentLeaseInstance(t *testing.T) {
-	useIDConfig := pkgi18n.DefaultConfig()
-	useIDConfig.MissingBehavior = pkgi18n.MissingBehaviorUseID
-	useID, err := pkgi18n.New(&useIDConfig)
-	if err != nil {
-		t.Fatalf("New(use-id) error = %v", err)
-	}
-	errorTranslator, err := pkgi18n.New(nil)
-	if err != nil {
-		t.Fatalf("New(error) error = %v", err)
-	}
-	lease := &fakeTranslatorLease{current: useID}
-	facade, err := newTranslator(lease)
-	if err != nil {
-		t.Fatalf("newTranslator() error = %v", err)
-	}
-	text, err := facade.Translate("zh-CN", pkgi18n.Text("missing"))
-	if err != nil || text != "missing" {
-		t.Fatalf("Translate(use-id) text=%q error=%v", text, err)
-	}
-	lease.current = errorTranslator
-	if _, err := facade.Translate("zh-CN", pkgi18n.Text("missing")); err == nil {
-		t.Fatal("Translate(error) error = nil")
-	}
-}
-
-type fakeTranslatorLease struct{ current pkgi18n.Translator }
-
-func (f *fakeTranslatorLease) Use(ctx context.Context, use func(pkgi18n.Translator) error) error {
-	if ctx == nil {
-		return app.ErrNilContext
-	}
-	return use(f.current)
 }

@@ -69,8 +69,8 @@ func Run(server *Server) error {
 - owner name 是诊断身份，不是任意描述文本：必须以小写字母或数字开头，只能包含小写字母、数字、点、下划线或连字符，最长 128 bytes；禁止把地址、配置值或凭据放入名称。
 - one-shot CLI 使用 `RunOperation` 时不会为了凑长期 Task 启动空 goroutine；operation 结束后立即进入同一套有界反向停止。
 
-## 与 Kernel 的边界
+## Console 的接入位置
 
-使用 Kernel 的长期 Service 应通过 `kernel.NewHost` 接入进程监督。Host 固定先启动 Kernel、再启动上层 Participant，并把可选配置监听登记为 Task；停止顺序自动反转。`Host.Diagnostics()` 把 Supervisor units 与 Kernel ownerships 组合成唯一 process view。Application CLI 可把 Coordinator 与 migration Participant 交给 `RunOperation`，但仍由 application composition root 明确拥有它们。
+Console 使用 `supervisor.New` 注册代际协调器与应用生命周期参与者，再通过 `AddTask` 注册运行监视，并用 `AddRunner` 注册带就绪信号的配置监听。`Supervisor.Run` 负责启动、取消和有界停机。协调器在已校验的配置上准备候选、提交处理器并排空旧代。Ops 同时读取 Supervisor 与协调器的诊断。参见 [Console Service](../../internal/console/service.go)。
 
-`pkg/supervisor` 不导入也不感知 `internal/kernel`。Kernel 的候选实例构造、租约排空、重载回滚和原子发布仍由 Kernel 自身负责，不能用 Supervisor 替代。
+独立 Worker 可以直接选择本包，按需要增加任务或参与者。一项独立操作可用 `RunOperation` 管理其启动和退出；Console 的业务命令由本次调用直接打开和关闭实际使用的资源。参见 [Console 命令装配](../../internal/console/invocation.go)。

@@ -6,30 +6,14 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/config"
 	pkgdatabase "github.com/reina0721/neoc/pkg/database"
 )
 
-func TestDefinitionContributesConfigWithoutExposingClose(t *testing.T) {
-	definition, err := Definition()
-	if err != nil {
-		t.Fatalf("Definition() error = %v", err)
-	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		t.Fatalf("Add() error = %v", err)
-	}
-	if added.Output == nil {
-		t.Fatal("Database Access is nil")
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		t.Fatalf("Freeze() error = %v", err)
-	}
-	bindings := frozen.Configurations()
-	if len(bindings) != 1 || bindings[0].CapabilityID != string(ID) || bindings[0].ConfigPath != ConfigPath {
-		t.Fatalf("Configurations() = %#v", bindings)
+func TestConfigurationAndBorrowedAccess(t *testing.T) {
+	binding, err := Configuration()
+	if err != nil || binding.CapabilityID != string(ID) || binding.ConfigPath != ConfigPath {
+		t.Fatalf("配置绑定 = %#v, %v", binding, err)
 	}
 	clientType := reflect.TypeOf((*Client)(nil)).Elem()
 	if _, exists := clientType.MethodByName("Close"); exists {
@@ -42,10 +26,7 @@ func TestDefinitionContributesConfigWithoutExposingClose(t *testing.T) {
 		t.Fatal("Database Client exposes owner-only Stats")
 	}
 	resource := &fakeResource{client: &fakeClient{}}
-	access, err := newAccess(fakeLease{resource: resource})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
+	access := &access{delegate: fakeLease{resource: resource}}
 	if err := access.Use(context.Background(), func(client Client) error {
 		if _, exposed := client.(pkgdatabase.Resource); exposed {
 			t.Fatal("Database Client dynamic value exposes Resource ownership")
@@ -70,19 +51,19 @@ func TestDefinitionContributesConfigWithoutExposingClose(t *testing.T) {
 }
 
 func TestAccessWithinTxUsesOneLease(t *testing.T) {
-	resource, err := pkgdatabase.NewGORM(t.Context(), &pkgdatabase.Config{
-		Driver: pkgdatabase.DriverSQLite,
-		DSN:    ":memory:",
-		Pool:   pkgdatabase.PoolConfig{MaxOpenConns: 1, MaxIdleConns: 1},
+	snapshot, err := config.New(config.MapSource("database", map[string]any{"database": map[string]any{"driver": "sqlite", "dsn": ":memory:"}})).Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	access, closeResource, err := Open(t.Context(), snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := closeResource(context.Background()); err != nil {
+			t.Error(err)
+		}
 	})
-	if err != nil {
-		t.Fatalf("NewGORM() error = %v", err)
-	}
-	defer resource.Close()
-	access, err := newAccess(fakeLease{resource: resource})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
 	called := false
 	if err := access.WithinTx(context.Background(), func(_ context.Context, client Client, tx pkgdatabase.Tx) error {
 		called = true
@@ -100,10 +81,7 @@ func TestAccessWithinTxUsesOneLease(t *testing.T) {
 
 func TestAccessInvalidatesEscapedClientAfterLease(t *testing.T) {
 	resource := &fakeResource{client: &fakeClient{}}
-	access, err := newAccess(fakeLease{resource: resource})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
+	access := &access{delegate: fakeLease{resource: resource}}
 	var escaped Client
 	if err := access.Use(context.Background(), func(client Client) error {
 		escaped = client

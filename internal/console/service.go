@@ -11,7 +11,6 @@ import (
 	authmodel "github.com/reina0721/neoc/internal/console/modules/auth/model"
 	httpbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/http"
 	opsmodel "github.com/reina0721/neoc/internal/console/modules/ops/model"
-	"github.com/reina0721/neoc/internal/kernel"
 	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/internal/transport/http/humabinding"
@@ -70,7 +69,7 @@ func (a *Application) newServiceRuntime() (*serviceRuntime, error) {
 		return nil, fmt.Errorf("create application generation factory: %w", err)
 	}
 	factory.build = a.config.Build.opsModel()
-	coordinator, err := newConsoleGenerationCoordinator(loader, bindings, factory, kernel.Options{Logging: a.config.Logging})
+	coordinator, err := newConsoleGenerationCoordinator(loader, bindings, factory, generationOptions{Logging: a.config.Logging})
 	if err != nil {
 		return nil, fmt.Errorf("create application generation coordinator: %w", err)
 	}

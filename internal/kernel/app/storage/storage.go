@@ -1,4 +1,4 @@
-// Package storage 定义由 Kernel 治理的对象 Storage App 组件。
+// Package storage 根据配置创建对象存储并限制借用客户端的寿命。
 package storage
 
 import (
@@ -72,41 +72,13 @@ type access struct {
 	delegate app.Lease[*pkgstorage.StorageManager]
 }
 
-// Definition 返回无安装副作用的 Storage 组件声明。
-func Definition() (app.Definition[Access], error) {
-	source, err := configurationSource()
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
-	return app.ManagedConfigured(
-		ID,
-		source,
-		app.FixedDependencies(struct{}{}),
-		build,
-		app.Leased(newAccess),
-		app.KernelInstanceSwap,
-		app.WithReady(ready),
-	)
-}
-
 // Configuration 返回 Storage 的配置契约供只读校验和生成默认配置使用。
 func Configuration() (config.Binding, error) {
-	source, err := configurationSource()
+	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return config.Binding{}, err
 	}
 	return source.Binding(ID), nil
-}
-
-func configurationSource() (app.ConfiguredSource[Config], error) {
-	return app.Configured(ConfigPath, decode, defaults{})
-}
-
-func newAccess(delegate app.Lease[*pkgstorage.StorageManager]) (Access, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("storage lease is nil")
-	}
-	return &access{delegate: delegate}, nil
 }
 
 func (a *access) Use(ctx context.Context, route Route, use func(Client) error) error {
@@ -154,7 +126,7 @@ func selectClient(manager *pkgstorage.StorageManager, route Route) pkgstorage.St
 	}
 }
 
-func build(ctx context.Context, cfg Config, _ struct{}) (*pkgstorage.StorageManager, error) {
+func build(ctx context.Context, cfg Config) (*pkgstorage.StorageManager, error) {
 	if ctx == nil {
 		return nil, app.ErrNilContext
 	}

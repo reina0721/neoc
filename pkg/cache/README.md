@@ -10,7 +10,7 @@
 
 ## 设计目标
 
-- 显式依赖：独立使用时由调用方创建 Redis client 和 cache client；Kernel 模式通过稳定 Cache Access 构造无资源 typed Client，再通过构造函数注入业务组件。
+- 显式依赖：独立使用时由调用方创建 Redis client 和 cache client；Console 通过当前代的缓存端口构造 typed Client，再通过构造函数注入业务组件。
 - 泛型契约：业务通过 `Client[T]` 读写具体类型，不接触 `[]byte` 或 Redis 命令。
 - TTL 必填：`Config.DefaultTTL` 或 `WithTTL` 必须提供大于 0 的有效期，避免隐式永不过期。
 - 可替换：根包只依赖收敛的 `RemoteStore` 字节级契约；未来替换 Redis 适配时不影响业务 API。
@@ -122,7 +122,7 @@ if err := profiles.InvalidateTags(ctx, "profile"); err != nil {
 
 ## Redis 连接所有权
 
-`redisstore.New` 接收外部传入的 `redis.UniversalClient`。缓存包不会创建、关闭或重配 Redis 连接；独立使用时由应用入口拥有连接池，Kernel 组合模式则由 Cache App 创建并关闭连接池。
+`redisstore.New` 接收外部传入的 `redis.UniversalClient`。缓存包不会创建、关闭或重配 Redis 连接；独立使用时由应用入口拥有连接池，Console 使用缓存适配器创建连接池，并持有关闭函数。
 
 这样做会让 `redisstore` 构造入口接触 go-redis 类型，但第三方类型不会进入业务常用的 `cache.Client[T]` 接口。
 
@@ -134,7 +134,7 @@ if err := profiles.InvalidateTags(ctx, "profile"); err != nil {
 - `ErrInvalidTTL`：写入时没有有效 TTL，或 TTL 为负。
 - `ErrNilRemoteStore`：构造 cache client 或 Redis store 时缺少远端存储。
 - `ErrInvalidCachedValue`：缓存值序列化或反序列化失败。
-- `ErrDisabled`：Kernel 的共享 Cache 后端被明确禁用。
+- `ErrDisabled`：Console 的共享缓存后端被明确禁用。
 
 调用方应使用 `errors.Is` 判断上述错误，不依赖错误字符串。
 
@@ -142,9 +142,9 @@ if err := profiles.InvalidateTags(ctx, "profile"); err != nil {
 
 ## 在业务代码中的推荐使用方式
 
-推荐在 composition 完成后通过 `cacheapp.NewClient[T](capabilities.Cache, cfg)` 创建 `cache.Client[T]`，再通过构造函数注入业务组件。typed Client 无需关闭，也不拥有 Kernel 的 Redis 连接。业务组件不要自行创建 Redis client，也不要绕过 `pkg/cache` 直接散写 Redis key、tag 索引或序列化格式。
+在产品装配位置用 `cacheapp.NewClient[T](access, cfg)` 从借入的 `cacheapp.Access` 构造 typed Client，再把它交给需要缓存的业务组件。Redis 连接池由产品维护，多个 typed Client 和调度执行权可以共用它。
 
-Cache App 默认 `disabled`。启用 Redis 后，组件 Ready 只校验配置、资源 owner 与 Adapter 已完整建立；`Access.Ping`、普通缓存调用和调度协调调用分别保留真实运行期错误，不在 Generation Prepare 通过一次 Ping 覆盖消费方的恢复策略，也不静默回退内存。底层 App 的独立 Kernel reload 策略仍是 `RestartRequired`，因为 Redis 连接与 scheduler coordination lease 共享同一 owner，当前没有安全的局部 handoff；长期 Service 则在完整 Application Generation 中按 Cache section digest 构造或复用后端。typed Client 没有独立生命周期，不需要进入 generation 终结 journal。
+Console 默认禁用共享缓存。启用 Redis 时，`cacheapp.Open` 检查配置并构造 Redis 客户端、缓存适配器与执行权适配器。Redis 连通性由 `Access.Ping` 或实际操作验证，调用者可按各自的恢复策略处理错误。候选代按 `cache` 配置摘要复用或创建后端，最后一个持有该后端的运行代退役后才关闭连接池。
 
 未来若真实业务证明需要 L1，必须先给出 Redis 延迟/成本、目标命中率、内存容量或权重上限、可接受陈旧时间和多实例失效模型，再独立比较 Otter v2 或 ttlcache v3；不得因历史实现存在过 L1 而直接恢复。
 

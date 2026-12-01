@@ -1,4 +1,4 @@
-// Package logging 提供 Kernel 启动前后始终稳定的日志委托入口。
+// Package logging 为 Console 提供可在服务换代时切换输出的稳定日志入口。
 package logging
 
 import (
@@ -8,18 +8,10 @@ import (
 	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
-// Target 是 composition 用来声明 Kernel 内置 Logger 替换关系的 typed target。
-// 普通消费者只接收 pkglogger.Logger，不应取得 Replace 或 Restore 权限。
-type Target interface {
-	Logger() pkglogger.Logger
-	Replace(pkglogger.Logger)
-	Restore()
-}
-
-// Manager 在基线 logger 与当前配置化 logger 之间提供并发安全的稳定入口。
+// Manager 在进程基线和当前代的日志输出之间切换。
 //
-// Manager 不拥有任何 logger 的关闭责任；基线由应用入口关闭，配置化实例由
-// Logger Replacement App 关闭。
+// 进程入口拥有基线输出，候选代持有配置化输出的引用。切换操作等待前一个
+// 输出上的写入结束，拥有者随后可以安全地释放该引用。
 type Manager struct {
 	mu       sync.RWMutex
 	baseline pkglogger.Logger
@@ -30,14 +22,14 @@ type Manager struct {
 // New 创建使用必填基线 logger 的 Manager。
 func New(baseline pkglogger.Logger) (*Manager, error) {
 	if baseline == nil {
-		return nil, fmt.Errorf("kernel baseline logger is nil")
+		return nil, fmt.Errorf("baseline logger is nil")
 	}
 	manager := &Manager{baseline: baseline, current: baseline}
 	manager.view = &boundLogger{manager: manager}
 	return manager, nil
 }
 
-// Logger 返回不带替换权的稳定只读 view。
+// Logger 返回可长期注入的写入端口，派生的字段 Logger 随服务发布切换输出。
 func (m *Manager) Logger() pkglogger.Logger {
 	if m == nil {
 		return nil
@@ -45,10 +37,10 @@ func (m *Manager) Logger() pkglogger.Logger {
 	return m.view
 }
 
-// Replace 在不可失败的 Kernel 提交区切换到已完成构造的 logger。
+// Replace 在服务提交时发布已经准备好的日志输出。
 func (m *Manager) Replace(next pkglogger.Logger) {
 	if next == nil {
-		panic("kernel logging replacement is nil")
+		panic("cannot publish a nil logger")
 	}
 	m.mu.Lock()
 	m.current = next
@@ -60,26 +52,6 @@ func (m *Manager) Restore() {
 	m.mu.Lock()
 	m.current = m.baseline
 	m.mu.Unlock()
-}
-
-func (m *Manager) Debug(message string, fields ...pkglogger.Field) {
-	m.write(func(current pkglogger.Logger) { current.Debug(message, fields...) })
-}
-
-func (m *Manager) Info(message string, fields ...pkglogger.Field) {
-	m.write(func(current pkglogger.Logger) { current.Info(message, fields...) })
-}
-
-func (m *Manager) Warn(message string, fields ...pkglogger.Field) {
-	m.write(func(current pkglogger.Logger) { current.Warn(message, fields...) })
-}
-
-func (m *Manager) Error(message string, fields ...pkglogger.Field) {
-	m.write(func(current pkglogger.Logger) { current.Error(message, fields...) })
-}
-
-func (m *Manager) With(fields ...pkglogger.Field) pkglogger.Logger {
-	return &boundLogger{manager: m, fields: append([]pkglogger.Field(nil), fields...)}
 }
 
 func (m *Manager) write(write func(pkglogger.Logger)) {
@@ -126,6 +98,4 @@ func (l *boundLogger) write(
 	l.manager.write(func(current pkglogger.Logger) { write(current, merged) })
 }
 
-var _ pkglogger.Logger = (*Manager)(nil)
-var _ Target = (*Manager)(nil)
 var _ pkglogger.Logger = (*boundLogger)(nil)

@@ -1,4 +1,4 @@
-// Package i18n 定义由 Kernel 治理的 I18n App 组件。
+// Package i18n 根据产品提供的编译目录和配置快照创建译者。
 package i18n
 
 import (
@@ -24,65 +24,13 @@ type Config struct {
 	MissingBehavior pkgi18n.MissingBehavior `mapstructure:"missingBehavior"`
 }
 
-type translator struct {
-	delegate app.Lease[pkgi18n.Translator]
-}
-
-// Definition 返回使用启动期消息目录的 I18n 组件声明。
-func Definition(catalog pkgi18n.Catalog) (app.Definition[pkgi18n.Translator], error) {
-	source, err := configurationSource()
-	if err != nil {
-		return app.Definition[pkgi18n.Translator]{}, err
-	}
-	return app.ManagedConfigured(
-		ID,
-		source,
-		app.FixedDependencies(catalog),
-		build,
-		app.Leased(newTranslator),
-		app.KernelInstanceSwap,
-	)
-}
-
 // Configuration 返回 I18n 的配置契约供只读校验和生成默认配置使用。
 func Configuration() (config.Binding, error) {
-	source, err := configurationSource()
+	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return config.Binding{}, err
 	}
 	return source.Binding(ID), nil
-}
-
-func configurationSource() (app.ConfiguredSource[Config], error) {
-	return app.Configured(ConfigPath, decode, defaults{})
-}
-
-func newTranslator(delegate app.Lease[pkgi18n.Translator]) (pkgi18n.Translator, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("i18n lease is nil")
-	}
-	return &translator{delegate: delegate}, nil
-}
-
-func (t *translator) Translate(language string, message pkgi18n.Message) (string, error) {
-	var text string
-	err := t.delegate.Use(context.Background(), func(current pkgi18n.Translator) error {
-		if current == nil {
-			return fmt.Errorf("i18n translator instance is nil")
-		}
-		var err error
-		text, err = current.Translate(language, message)
-		return err
-	})
-	return text, err
-}
-
-func (t *translator) MustTranslate(language string, message pkgi18n.Message) string {
-	text, err := t.Translate(language, message)
-	if err != nil {
-		panic(err)
-	}
-	return text
 }
 
 func build(ctx context.Context, cfg Config, catalog pkgi18n.Catalog) (pkgi18n.Translator, error) {
@@ -155,5 +103,4 @@ func stringList(values []string) config.Value {
 	return config.List(elements...)
 }
 
-var _ pkgi18n.Translator = (*translator)(nil)
 var _ config.DefaultContract = defaults{}

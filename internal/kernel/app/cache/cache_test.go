@@ -16,30 +16,10 @@ import (
 	"github.com/reina0721/neoc/pkg/coordination"
 )
 
-func TestDefinitionContributesRestartRequiredCacheAccess(t *testing.T) {
-	definition, err := Definition()
-	if err != nil {
-		t.Fatalf("Definition() error = %v", err)
-	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		t.Fatalf("Add() error = %v", err)
-	}
-	if added.Output == nil {
-		t.Fatal("Cache Access is nil")
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		t.Fatalf("Freeze() error = %v", err)
-	}
-	bindings := frozen.Configurations()
-	if len(bindings) != 1 || bindings[0].CapabilityID != string(ID) || bindings[0].ConfigPath != ConfigPath {
-		t.Fatalf("Configurations() = %#v", bindings)
-	}
-	components := frozen.Components()
-	if len(components) != 1 || components[0].Policy() != app.RestartRequired {
-		t.Fatalf("Components() = %#v", components)
+func TestConfigurationAndBorrowedAccess(t *testing.T) {
+	binding, err := Configuration()
+	if err != nil || binding.CapabilityID != string(ID) || binding.ConfigPath != ConfigPath {
+		t.Fatalf("配置绑定 = %#v, %v", binding, err)
 	}
 	accessType := reflect.TypeOf((*Access)(nil)).Elem()
 	if _, exposed := accessType.MethodByName("Close"); exposed {
@@ -48,10 +28,7 @@ func TestDefinitionContributesRestartRequiredCacheAccess(t *testing.T) {
 }
 
 func TestDisabledAccessReturnsTypedError(t *testing.T) {
-	backend, err := newAccess(fakeLease{current: &resource{driver: DriverDisabled}})
-	if err != nil {
-		t.Fatalf("newAccess() error = %v", err)
-	}
+	backend := &access{delegate: fakeLease{current: &resource{driver: DriverDisabled}}}
 	client, err := NewClient[string](backend, &pkgcache.Config{DefaultTTL: time.Minute})
 	if err != nil {
 		t.Fatalf("NewClient() error = %v", err)
@@ -76,45 +53,9 @@ func TestKernelCacheSharesAndClosesRedisPoolOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	definition, err := Definition()
+	backend, stopComponent, err := Open(t.Context(), snapshot)
 	if err != nil {
 		t.Fatal(err)
-	}
-	plan := app.NewPlan()
-	added, err := app.Add(plan, definition)
-	if err != nil {
-		t.Fatal(err)
-	}
-	frozen, err := plan.Freeze()
-	if err != nil {
-		t.Fatal(err)
-	}
-	component := frozen.Components()[0]
-	if changed, err := component.Stage(snapshot); err != nil || !changed {
-		t.Fatalf("Stage() changed = %t, error = %v", changed, err)
-	}
-	if err := component.Build(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	published, stopPrepared := false, false
-	stopComponent := func(ctx context.Context) error {
-		if !published {
-			return component.DiscardCandidate(ctx)
-		}
-		if !stopPrepared {
-			drained, err := component.BeginTerminalDrain()
-			if err != nil {
-				return err
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-drained:
-			}
-			component.PrepareStop()
-			stopPrepared = true
-		}
-		return component.StopCurrent(ctx)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -123,18 +64,9 @@ func TestKernelCacheSharesAndClosesRedisPoolOnce(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := component.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if err := component.Ready(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	component.PublishInitial()
-	published = true
 	if count := server.TotalConnectionCount(); count != 0 {
 		t.Fatalf("Cache startup unexpectedly made %d connections", count)
 	}
-	backend := added.Output
 	client, err := NewClient[string](backend, &pkgcache.Config{DefaultTTL: time.Minute})
 	if err != nil {
 		t.Fatalf("NewClient() error = %v", err)
@@ -194,10 +126,7 @@ func TestKernelCacheSharesAndClosesRedisPoolOnce(t *testing.T) {
 }
 
 func TestDisabledCoordinationIsExplicitlyUnavailable(t *testing.T) {
-	backend, err := newAccess(fakeLease{current: &resource{driver: DriverDisabled, coordination: coordination.Unavailable()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	backend := &access{delegate: fakeLease{current: &resource{driver: DriverDisabled, coordination: coordination.Unavailable()}}}
 	manager, err := Coordination(backend)
 	if err != nil {
 		t.Fatal(err)
@@ -216,15 +145,12 @@ func TestRedisCoordinationClassifiesOutageAndRecoversWithoutRebuild(t *testing.T
 	cfg.Redis.DialTimeout = 25 * time.Millisecond
 	cfg.Redis.ReadTimeout = 25 * time.Millisecond
 	cfg.Redis.WriteTimeout = 25 * time.Millisecond
-	current, err := build(t.Context(), cfg, struct{}{})
+	current, err := build(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("build() error = %v", err)
 	}
 	t.Cleanup(func() { _ = stop(context.Background(), current) })
-	backend, err := newAccess(fakeLease{current: current})
-	if err != nil {
-		t.Fatal(err)
-	}
+	backend := &access{delegate: fakeLease{current: current}}
 	manager, err := Coordination(backend)
 	if err != nil {
 		t.Fatal(err)

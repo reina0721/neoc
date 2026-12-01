@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reina0721/neoc/internal/kernel"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
 	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
 	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
@@ -742,7 +741,7 @@ func newGenerationTestCoordinator(t *testing.T, configPath string) (*consoleGene
 	}
 	coordinator, err := newConsoleGenerationCoordinator(
 		config.New(config.FileSource(configPath)), bindings, factory,
-		kernel.Options{Logging: manager, ReloadTimeout: 5 * time.Second, Debounce: 10 * time.Millisecond},
+		generationOptions{Logging: manager, ReloadTimeout: 5 * time.Second, Debounce: 10 * time.Millisecond},
 	)
 	if err != nil {
 		t.Fatalf("NewGenerationCoordinator() error = %v", err)

@@ -1,146 +1,31 @@
-# Kernel App 组件开发
+# Console 基础设施组件
 
-`internal/kernel/app` 是底层能力的统一组件声明层。组件作者只声明“输出什么、怎样构造、需要哪些可选契约、配置变化如何处理”；是否启用以及选择哪个实现由 `internal/kernel/composition` 决定。
+这里的组件把配置快照和产品选择的依赖转换为业务可用的端口。每个构造函数以 Go 参数列出所需依赖。模块的路由、命令、权限、迁移和任务声明由 Console 的模块装配处理。[产品模块指南](../../../docs/development/application-module-development.md)
 
-本指南只处理已经被 [应用模块开发指南](../../../docs/development/application-module-development.md) 同时判定为“跨业务复用”且“由当前进程统一选择”的底层资源。业务模块专属第三方 Adapter 留在 `internal/console/modules/<name>/adapter/<technology>` 并完全封装；只满足复用的普通库可以位于 `pkg`，但不进入 Kernel App。拥有 SDK、Client、cache 或 goroutine 本身不会自动决定轨道，应先分别确认真实消费者、选择位置、业务归属、资源 owner 和运行 owner。
+## 普通 Go 依赖
 
-## 选择组件形态
+Clock 与 ID Generator 由进程入口选择，作为普通 Go 接口传入 Console、Worker 或测试。HTTP 请求、CLI 调用与换代可以共用同一个时钟。只读译者同样可以由配置与消息目录直接构造；旧代持有的译者继续服务已经开始的调用。[进程入口](../../../cmd/app/main.go) · [译者构造](i18n/open.go)
 
-| 能力特征 | 构造入口 | 输出 | 重载 |
-| --- | --- | --- | --- |
-| 代码固定、无资源生命周期 | `app.Value` | 普通项目接口 | 不进入运行节点 |
-| 无运行期配置但需 Start/终结 | `app.ManagedFixed` | 稳定 Lease facade | `NoReload` |
-| 配置化且新旧实例可并存 | `app.ManagedConfigured` | 稳定 Lease facade | `KernelInstanceSwap` |
-| 配置变化只能随进程重启 | `app.ManagedConfigured` | 稳定 Lease facade | `RestartRequired` |
-| 明确替换既有稳定 target | `app.ManagedConfiguredReplacement` | 复用 target 输出，不发布第二份输出 | `KernelInstanceSwap` |
+## 取得与归还资源
 
-Managed 组件必须通过稳定 Lease facade 暴露实例。`NativeAtomicReload`、排他资源 Handoff 和切换观察期属于后续能力。
+数据库组件提供 `database.Open(ctx, snapshot)`。成功时返回 Access 和关闭函数。Access 的 `Use`、`Ping` 和 `WithinTx` 供调用方操作实例，拥有者负责关闭连接池。借用结束时，逃逸的数据库客户端、事务和会话受各自的作用域约束。[数据库组件](database/open.go) · [数据库 API](../../../pkg/database/README.md)
 
-需要这些未支持语义、复杂资源依赖、多资源原子性，或者无法证明借用对象与后台任务排空边界时，停止组件接入并回到项目研究。优先比较 `RestartRequired`、模块级受管运行单元和扩展 Kernel 契约；改变公共生命周期或依赖模型时建立独立变更，难以逆转的决策进入 ADR。
+资源需要保护并发借用时，`owned.Resource` 在关闭期间拒绝新借用，等待已开始的回调退出。若等待超过预算，仍保留终结责任；终结动作已经完成后，重复关闭返回同一结果。构造期间取得的部分资源由构造方释放，启动失败同时保留主错误与清理错误。[借用与终结](owned/resource.go) · [消息 Provider 的准备与回收](messaging/messaging.go)
 
-## Fixed Direct 示例
+## Console 选择的生命周期
 
-Clock 声明把应用选定的 `pkg/clock.Clock` 直接交给 `app.Value`。
+| 能力 | 作用范围与约束 |
+| --- | --- |
+| 日志 | 按配置节复用输出。服务发布时更新进程稳定的日志目标，停机恢复基线。基线与配置化输出各自有关闭责任。 |
+| 数据库和缓存 | 配置摘要相同的代可以共享连接。数据库启动时 Ping；Redis 初始就绪与实际请求连通性各有独立诊断。 |
+| i18n、storage、execution | 根据各自配置节复用。storage 根据路由借用客户端；execution 的 memory backend 状态依赖实例寿命。 |
+| Metrics | 在服务进程内复用注册表，使请求计数在换代间连续。 |
+| Telemetry、告警 | 每代独占，分别拥有追踪处理器和启用时的告警队列。退役由组件排空导出或投递工作。 |
+| 调度与消息 | 每代持有配置、任务与订阅。调度 Hub 和消息 Hub 由进程持有，协调准入移交与旧代排空。 |
+| HTTP | 业务和管理监听由外层 ListenerHub 持有；处理器随代切换。 |
 
-```go
-func Definition(currentClock pkgclock.Clock) (app.Definition[pkgclock.Clock], error) {
-	return app.Value(ID, currentClock)
-}
-```
+按配置摘要复用还要求构造依赖跨代稳定。例如 execution 接收进程稳定日志入口，telemetry 接收进程级 metrics，同时持有自己的 exporter。产品在准备阶段登记新打开的实例和引用；在提交阶段集中开放入口；在退役阶段归还引用。[资源装配](../../console/generation_prepare_resources.go) · [代际资源池](../../console/generation_resources.go) · [调度器](../../../components/scheduler/scheduler.go) · [消息运行时](messaging/README.md)
 
-底层装配把 `Options.Clock` 传入此步骤，由 `Added.Output` 取得普通接口。
+## 新增组件时
 
-```go
-func addClock(plan *app.Plan, selected pkgclock.Clock) (app.Added[pkgclock.Clock], error) {
-	definition, err := clockapp.Definition(selected)
-	if err != nil {
-		return app.Added[pkgclock.Clock]{}, err
-	}
-	return app.Add(plan, definition)
-}
-```
-
-这里没有 `Access.Use`、ConfigPath、Defaults、CLI 或空生命周期方法。
-
-## Configured Leased 示例
-
-资源组件通常包含以下步骤：
-
-```go
-source, err := app.Configured(ConfigPath, decodeAndValidate, defaults{})
-definition, err := app.ManagedConfigured(
-	ID,
-	source,
-	app.FixedDependencies(Dependencies{}),
-	build,
-	app.Leased(newAccess),
-	app.KernelInstanceSwap,
-	app.WithReady(ready),
-	app.WithTerminalFinalizer(finalize),
-)
-```
-
-- `decodeAndValidate` 只解码并校验，不打开资源。配置源的 `Binding` 提供同一套校验和默认值，供未启动组件的配置校验和 `config init` 使用。
-- `build` 接收 Context、typed 配置和 typed 依赖，返回 Kernel 私有实例。
-- `newAccess` 把 `app.Lease[I]` 收窄为组件自己的 Access；不得泄漏 `I` 的关闭权。
-- `WithStart`、`WithReady` 与 `WithTerminalFinalizer` 全部可选，只声明真实行为；不拥有终结动作的值不注册空函数。terminal finalizer 在 admission 关闭并排空后每个实例代际至多执行一次，失败会缓存错误并保留 owner/reference，不承诺 retry 或 force。
-- Managed Definition 在冻结时从真实 finalizer 契约确定 `NoFinalization` 或 `DrainThenTerminalClose`。`Ownerships()` 可并发读取 current/candidate/retired、drain、finalizing、finalized 与 terminal-failed 状态，并只保留最近一个安全 terminal tombstone；不保留实例或无界历史。
-- finalizer 返回 nil 只证明终结动作完成。没有运行时资源专用 verifier 的当前资源标为 `VerificationNotProven`；无 finalizer 的纯值标为 `VerificationNotRequired`，不会把重复 Close 或 nil error 伪装成物理释放证明。
-- 普通 Definition 不允许用隐藏 Activation 接管其他能力；CLI 由独立 Bootstrap composition 拥有，不是组件 contribution。
-- Builder 返回 typed nil 会失败，实例不会发布。
-
-## Configured Replacement 示例
-
-只有已经存在稳定 target、且目标身份不应因实现换代而改变的能力才使用 Replacement：
-
-```go
-replacement, err := loggerapp.Replacement()
-if err != nil {
-	return err
-}
-if err := app.Replace(plan, builtinLogger.Binding, replacement); err != nil {
-	return err
-}
-```
-
-`ReplacementDefinition[T]` 与普通 `Definition[O]` 是不同类型，因此不能传给 `app.Add`。`app.Replace` 只接受同一 Plan 中更早的 `Binding[T]`，从该 Binding 解析并注入同一个 target；组件构造函数不能另收一个可能身份错配的 Manager。一个 target 最多有一个 replacement，失败不会留下 ID、配置节或占用状态。
-
-Replacement 不返回 `Added.Output`。普通消费者继续使用 target 原有输出；替换组件只拥有自己构造的 Resource，并在提交/撤回边界切换 target。当前只有 Logger 有真实 mandatory baseline 和稳定 facade；其他能力不得因为 API 存在就机械套用。
-
-## 声明底层组件依赖
-
-后续组件只能依赖同一 Plan 中更早的 Binding：
-
-```go
-clockInput := app.InputOf(clockAdded.Binding)
-dependencies, err := app.DependencySet(func(values app.Values) (Dependencies, error) {
-	clock, err := app.Resolve(values, clockInput)
-	if err != nil {
-		return Dependencies{}, err
-	}
-	return Dependencies{Clock: clock}, nil
-}, clockInput)
-```
-
-组件必须把所有 Input 传给 `DependencySet`。`Values` 只在该 decoder 调用期间有效；未声明 Input、跨 Plan、零值或前向 Input 都失败。composition 不编写 `any`、反射或类型断言，业务运行期也拿不到 Binding、Values 或 Resolver。
-
-## 手工装配步骤
-
-新增 `<name>` 的最小文件集合：
-
-1. `pkg/<name>`：定义项目能力接口、薄封装、错误和所有权。
-2. `internal/kernel/app/<name>`：定义稳定 ID 和一个或多个可选择 Definition；明确替换既有 target 时定义 Replacement。
-3. 在 `internal/kernel/composition` 选择构造声明。Database、Cache、I18n、Storage、Execution 集中在 `resources.go`。
-4. 在需要该资源的作用域使用 `app.Add` 或显式 `app.Replace`。普通组件通过 `Added.Output` 提供能力，Replacement 复用 target 输出。
-5. 组件、Plan、composition 与文档测试。
-
-验收时逐项确认：
-
-- 第三方类型没有越过 `pkg` 契约；
-- ID 表达稳定能力角色，同一 Plan 不重复；
-- Replacement 的 target 与实际被切换对象是同一个 typed Binding 输出，且同一 target 不重复；
-- 没有虚构配置、默认值或生命周期；
-- Direct 输出是普通接口，普通 Swap 输出只能通过 Lease Access 使用，Replacement 只复用稳定 target；
-- 创建资源的组件拥有并释放资源，消费者没有 `Close` 权；
-- 配置策略符合资源特性，排他资源使用 `RestartRequired`；
-- composition 失败返回零 Capabilities，Kernel 在最终 Install 前保持为空；
-- Host 先停上层 Participant，再由 Kernel 反向关闭底层资源。
-
-## 当前组件
-
-- `app/clock` 将应用选定的 `pkg/clock.Clock` 声明为 Fixed Direct 组件。
-- `app/idgen`：UUID Generator，Fixed Direct。
-- `app/validation`：Default Validator，Fixed Direct。
-- `app/logger`：配置化 Logger Replacement，没有独立 Access；只通过 typed target 在提交/停止时切换或恢复 baseline Manager。
-- `app/database`：代码固定选择 GORM，配置化选择 SQLite/PostgreSQL/MySQL，Leased Swap；Build 只创建 pool，Ready 执行唯一 Ping，terminal finalizer 关闭 Kernel 私有 Resource。
-- `app/cache`：配置化选择 disabled/Redis，Leased RestartRequired；Access 不暴露 RemoteStore，Redis 连接由 Kernel 关闭，泛型 Client 由调用方关闭。
-- `app/i18n`：配置化 Translator，Leased Swap；对消费者输出身份稳定的 `pkg/i18n.Translator` facade。
-- `app/storage`：配置化对象存储 Manager，Leased Swap；当前 Manager 没有独占 transport/goroutine，因此不声明 finalizer；按 route 借用无 Close Client，文件工具不进入该组件。
-- `app/observability`：Metrics 使用 process-stable `ManagedFixed` Lease facade；Telemetry 使用 generation-owned `ManagedConfigured`，HTTP 请求在 Lease 内由官方 `otelhttp` 完成单一 server span，排空后 flush/shutdown；稳定 operation、低敏 route、项目 Prometheus 与 trace ID bridge 仍由项目治理，两者都不导出 Prometheus Registry、OTel Tracer/Provider 或关闭权。
-- `app/execution`：配置化（memory/disabled）的后台任务执行组件，输出 `pkg/execution.OperationExecutor` 稳定 facade。命名 policy 明确 attempts、jitter、单次与总 timeout；`backoff/v7` 只在 pkg 内部承担 retry loop。memory backend 同步记录且只在单进程内可见；`Access.Health()` 只表达 enabled/ready。注入 Logger 只记录受控的 Debug retry 事件，不存在恢复探测、异步记录 goroutine 或虚构的外部 primary。
-- `app/schedule` 负责调度配置解码和 Kernel 资源租约，将准备与终结交给 `components/scheduler`。进程级 Hub 在 Commit/Retire 切换准入。Console 从 Cache 借用执行权入口，在调度退役后归还 Redis 池。
-- `app/messaging`：Application Generation 持有的配置化消息 Component。模块只贡献 `pkg/messaging` Contract/Binding；composition 聚合 Catalog 并显式提交命名 Provider Factory。当前 RabbitMQ Adapter 负责 confirm、manual ack、quorum delayed retry、DLX 和自动重连，进程稳定 `MessagingHub` 在 Commit/Retire 切换 Consumer admission；generation-local Publisher 保持到旧 HTTP 请求排空。完整接入见[消息系统适配能力](../../../docs/development/messaging-capability.md)。
-
-当前 Service 在 Kernel App Plan 外接入 application-owned HTTP listener、Todo 业务模块、Auth 横切模块、Ops management 模块、Migration one-shot 模块以及 Application Generation。业务 middleware、handler、service、repository、model 和 binding 位于 `internal/console/modules/<name>`，由 `internal/console` 显式装配；本组件模型不替业务对象定义容器职责，也不允许业务代码查询 Kernel。
-
-Observability 的 Metrics 在换代期间保持稳定 identity，Telemetry 由 Generation 持有。Application Generation 通过底层 composition 选择 Definition。配置、资源所有权和验证范围见[运行能力矩阵](../../../docs/operations/runtime-capabilities.md)。
+先确定调用方需要的端口和资源的拥有者。可配置组件提供静态配置绑定供 `config init` 与候选校验读取。构造函数解码相同的配置，完成资源打开和必需的就绪检查；持有网络连接、文件或 goroutine 时，应交付有界退出路径。组件输出交给产品装配，资源配置变更后的复用、重建与发布时机在实际消费场景里验证。

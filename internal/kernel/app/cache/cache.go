@@ -1,4 +1,4 @@
-// Package cache 定义由 Kernel 治理的共享缓存后端组件。
+// Package cache 根据配置创建共享缓存与执行权后端并管理借用。
 package cache
 
 import (
@@ -82,35 +82,13 @@ type access struct {
 	delegate app.Lease[*resource]
 }
 
-// Definition 返回无安装副作用的 Cache 组件声明。
-func Definition() (app.Definition[Access], error) {
-	source, err := configurationSource()
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
-	return app.ManagedConfigured(
-		ID,
-		source,
-		app.FixedDependencies(struct{}{}),
-		build,
-		app.Leased(newAccess),
-		app.RestartRequired,
-		app.WithReady(ready),
-		app.WithTerminalFinalizer(stop),
-	)
-}
-
 // Configuration 返回 Cache 的配置契约供只读校验和生成默认配置使用。
 func Configuration() (config.Binding, error) {
-	source, err := configurationSource()
+	source, err := app.Configured(ConfigPath, decode, defaults{})
 	if err != nil {
 		return config.Binding{}, err
 	}
 	return source.Binding(ID), nil
-}
-
-func configurationSource() (app.ConfiguredSource[Config], error) {
-	return app.Configured(ConfigPath, decode, defaults{})
 }
 
 // NewClient 使用稳定 Cache Access 构造由调用方拥有的泛型缓存 Client。
@@ -128,13 +106,6 @@ func Coordination(backend Access) (coordination.Manager, error) {
 		return nil, fmt.Errorf("cache app access is nil")
 	}
 	return &coordinationAccess{backend: backend}, nil
-}
-
-func newAccess(delegate app.Lease[*resource]) (Access, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("cache lease is nil")
-	}
-	return &access{delegate: delegate}, nil
 }
 
 func (a *access) Ping(ctx context.Context) error {
@@ -232,7 +203,7 @@ func (r remoteAccess) InvalidateTags(ctx context.Context, tags []string) error {
 	})
 }
 
-func build(ctx context.Context, cfg Config, _ struct{}) (*resource, error) {
+func build(ctx context.Context, cfg Config) (*resource, error) {
 	if ctx == nil {
 		return nil, app.ErrNilContext
 	}
