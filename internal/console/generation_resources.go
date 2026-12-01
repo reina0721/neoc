@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/reina0721/neoc/internal/kernel/app/owned"
+	"golang.org/x/sync/semaphore"
 	"strings"
 	"sync"
 
@@ -20,12 +22,14 @@ import (
 	pkglogger "github.com/reina0721/neoc/pkg/logger"
 )
 
+// resourceBuilder 返回实例及其终结动作。完全由内存承载的值可省略终结动作。
 type resourceBuilder[T any] func(context.Context) (T, func(context.Context) error, error)
 
 type resourcePool[T any] struct {
-	name string
-	mu   sync.Mutex
-	byID map[string]*resourceEntry[T]
+	name      string
+	mu        sync.Mutex
+	byID      map[string]*resourceEntry[T]
+	buildGate *semaphore.Weighted
 }
 
 type resourceEntry[T any] struct {
@@ -45,7 +49,7 @@ type resourceHandle[T any] struct {
 }
 
 func newResourcePool[T any](name string) *resourcePool[T] {
-	return &resourcePool[T]{name: name, byID: make(map[string]*resourceEntry[T])}
+	return &resourcePool[T]{name: name, byID: make(map[string]*resourceEntry[T]), buildGate: semaphore.NewWeighted(1)}
 }
 
 func (p *resourcePool[T]) acquire(ctx context.Context, digest string, build resourceBuilder[T]) (*resourceHandle[T], bool, error) {
@@ -61,35 +65,40 @@ func (p *resourcePool[T]) acquire(ctx context.Context, digest string, build reso
 	if build == nil {
 		return nil, false, fmt.Errorf("resource pool %s builder is nil", p.name)
 	}
-	p.mu.Lock()
-	if current := p.byID[digest]; current != nil {
-		current.refs++
-		p.mu.Unlock()
-		return &resourceHandle[T]{pool: p, digest: digest, entry: current}, true, nil
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
 	}
-	p.mu.Unlock()
-
+	if existing := p.borrowExisting(digest); existing != nil {
+		return existing, true, nil
+	}
+	// 同类资源的构造串行；已有摘要的借用和归还不等待构造 I/O。
+	if err := p.buildGate.Acquire(ctx, 1); err != nil {
+		return nil, false, err
+	}
+	defer p.buildGate.Release(1)
+	if existing := p.borrowExisting(digest); existing != nil {
+		return existing, true, nil
+	}
 	value, closeResource, err := build(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("build %s resource: %w", p.name, err)
 	}
-	if closeResource == nil {
-		return nil, false, fmt.Errorf("build %s resource returned nil finalizer", p.name)
-	}
-	created := &resourceEntry[T]{value: value, close: closeResource, refs: 1}
+	entry := &resourceEntry[T]{value: value, close: closeResource, refs: 1}
 	p.mu.Lock()
-	if current := p.byID[digest]; current != nil {
-		current.refs++
-		p.mu.Unlock()
-		closeErr := closeResource(context.WithoutCancel(ctx))
-		if closeErr != nil {
-			return nil, false, fmt.Errorf("close duplicate %s resource: %w", p.name, closeErr)
-		}
-		return &resourceHandle[T]{pool: p, digest: digest, entry: current}, true, nil
-	}
-	p.byID[digest] = created
+	p.byID[digest] = entry
 	p.mu.Unlock()
-	return &resourceHandle[T]{pool: p, digest: digest, entry: created}, false, nil
+	return &resourceHandle[T]{pool: p, digest: digest, entry: entry}, false, nil
+}
+
+func (p *resourcePool[T]) borrowExisting(digest string) *resourceHandle[T] {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	entry := p.byID[digest]
+	if entry == nil {
+		return nil
+	}
+	entry.refs++
+	return &resourceHandle[T]{pool: p, digest: digest, entry: entry}
 }
 
 func (h *resourceHandle[T]) value() T {
@@ -103,6 +112,9 @@ func (h *resourceHandle[T]) release(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.released {
+		if errors.Is(h.closeErr, owned.ErrDrainPending) {
+			h.closeErr = h.entry.close(ctx)
+		}
 		return h.closeErr
 	}
 	h.released = true
@@ -121,6 +133,9 @@ func (h *resourceHandle[T]) release(ctx context.Context) error {
 	delete(p.byID, h.digest)
 	closeResource := current.close
 	p.mu.Unlock()
+	if closeResource == nil {
+		return nil
+	}
 	if err := closeResource(ctx); err != nil {
 		h.closeErr = fmt.Errorf("close %s resource: %w", p.name, err)
 		return h.closeErr
@@ -132,6 +147,19 @@ func (p *resourcePool[T]) remaining() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return len(p.byID)
+}
+
+// generationResource 保有每代独占的运行端口和终结责任。
+type generationResource[T any] struct {
+	output T
+	close  func(context.Context) error
+}
+
+func generationOwns[T any](output T, close func(context.Context) error, err error) (*generationResource[T], error) {
+	if err != nil {
+		return nil, err
+	}
+	return &generationResource[T]{output: output, close: close}, nil
 }
 
 type immutableComponent[T any] struct {
@@ -329,24 +357,9 @@ func releaseGenerationResources(
 	logging *resourceHandle[pkglogger.Logger],
 	execution *resourceHandle[executionapp.Access],
 ) error {
-	var joined error
-	if storage != nil {
-		joined = errors.Join(joined, storage.release(ctx))
+	executionErr := execution.release(ctx)
+	if errors.Is(executionErr, owned.ErrDrainPending) {
+		return executionErr
 	}
-	if i18n != nil {
-		joined = errors.Join(joined, i18n.release(ctx))
-	}
-	if cache != nil {
-		joined = errors.Join(joined, cache.release(ctx))
-	}
-	if database != nil {
-		joined = errors.Join(joined, database.release(ctx))
-	}
-	if logging != nil {
-		joined = errors.Join(joined, logging.release(ctx))
-	}
-	if execution != nil {
-		joined = errors.Join(joined, execution.release(ctx))
-	}
-	return joined
+	return errors.Join(executionErr, storage.release(ctx), i18n.release(ctx), cache.release(ctx), database.release(ctx), logging.release(ctx))
 }

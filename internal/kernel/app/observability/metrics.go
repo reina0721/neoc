@@ -34,7 +34,7 @@ type metricsRecorder interface {
 	RecordExported(int) error
 }
 
-func buildMetrics(ctx context.Context, _ struct{}, _ struct{}) (*metricsResource, error) {
+func buildMetrics(ctx context.Context) (*metricsResource, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("observability metrics context is nil")
 	}
@@ -57,13 +57,6 @@ func buildMetrics(ctx context.Context, _ struct{}, _ struct{}) (*metricsResource
 	// process_resident_memory_bytes、process_start_time_seconds 等标准指标。
 	result.registry.MustRegister(prometheus.NewGoCollector(), prometheus.NewProcessCollector(prometheus.ProcessCollectorOpts{}))
 	return result, nil
-}
-
-func newMetricsAccess(delegate app.Lease[*metricsResource]) (pkgobservability.Metrics, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("observability metrics lease is nil")
-	}
-	return &metricsAccess{delegate: delegate}, nil
 }
 
 func (a *metricsAccess) Handler() http.Handler {

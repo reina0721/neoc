@@ -7,27 +7,13 @@ import (
 	"sync"
 
 	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/app/owned"
 	pkgalerting "github.com/reina0721/neoc/pkg/alerting"
 	"github.com/reina0721/neoc/pkg/logger"
 )
 
 // AlertingID 是 alerting App 组件的稳定 ID。
 const AlertingID app.ID = "application.alerting"
-
-// Definition 返回由 Application Generation 持有的安全告警组件声明。
-// 启用时启动有界异步队列与 worker goroutine（生命周期 owner 为组件）；
-// 禁用时输出 no-op Notifier（零行为变化，仍保持稳定 facade）。
-func Definition(dependencies Dependencies) (app.Definition[pkgalerting.Notifier], error) {
-	source, err := app.Configured(ConfigPath, decode, defaults{})
-	if err != nil {
-		return app.Definition[pkgalerting.Notifier]{}, err
-	}
-	return app.ManagedConfigured(
-		AlertingID, source, app.FixedDependencies(dependencies),
-		build, app.Leased(newAlertAccess), app.RestartRequired,
-		app.WithStart(startWorker), app.WithTerminalFinalizer(stopWorker),
-	)
-}
 
 // Dependencies 是 alerting 组件消费的稳定能力。
 type Dependencies struct {
@@ -38,7 +24,7 @@ type Dependencies struct {
 type alertInstance struct {
 	notifier  pkgalerting.Notifier
 	queue     chan pkgalerting.Event
-	stop      chan struct{}
+	cancel    context.CancelFunc
 	closeOnce sync.Once
 	done      chan struct{}
 	logger    logger.Logger
@@ -54,7 +40,7 @@ func build(ctx context.Context, config Config, dependencies Dependencies) (*aler
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	instance := &alertInstance{stop: make(chan struct{}), done: make(chan struct{}), logger: dependencies.Logger}
+	instance := &alertInstance{done: make(chan struct{}), logger: dependencies.Logger}
 	if !config.Enabled {
 		return instance, nil
 	}
@@ -75,33 +61,17 @@ func startWorker(ctx context.Context, instance *alertInstance) error {
 	if instance.queue == nil || instance.notifier == nil {
 		return nil
 	}
+	// 配置准备的取消信号只约束启动；提交后的 worker 由本实例关闭。
+	workerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	instance.cancel = cancel
 	go func() {
-		for {
-			select {
-			case event, ok := <-instance.queue:
-				if !ok {
-					return
-				}
-				instance.post(event)
-			case <-instance.stop:
-				// 排空剩余队列后退出（有界，快速收敛）。
-				for {
-					select {
-					case event, ok := <-instance.queue:
-						if !ok {
-							close(instance.done)
-							return
-						}
-						instance.post(event)
-					default:
-						close(instance.done)
-						return
-					}
-				}
-			case <-ctx.Done():
-				close(instance.done)
+		defer close(instance.done)
+		defer cancel()
+		for event := range instance.queue {
+			if workerCtx.Err() != nil {
 				return
 			}
+			instance.post(workerCtx, event)
 		}
 	}()
 	return nil
@@ -115,31 +85,27 @@ func stopWorker(ctx context.Context, instance *alertInstance) error {
 	if instance.queue == nil {
 		return nil
 	}
-	instance.closeOnce.Do(func() { close(instance.stop) })
+	// owned.Resource 已阻止新的 Notify，并且所有入队调用都已归还。
+	instance.closeOnce.Do(func() { close(instance.queue) })
 	select {
 	case <-instance.done:
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		instance.cancel()
+		return errors.Join(owned.ErrDrainPending, ctx.Err())
 	}
 }
 
 // post 发送单条事件并低敏记录失败（不阻断 worker）。
-func (i *alertInstance) post(event pkgalerting.Event) {
+func (i *alertInstance) post(ctx context.Context, event pkgalerting.Event) {
 	if i == nil || i.notifier == nil {
 		return
 	}
-	if err := i.notifier.Notify(context.Background(), event); err != nil {
+	if err := i.notifier.Notify(ctx, event); err != nil {
 		if i.logger != nil {
 			i.logger.Warn("alerting event delivery failed", logger.String("event_type", event.Type), logger.String("failure", "webhook_delivery_failed"))
 		}
-		_ = err
 	}
-}
-
-// newAlertAccess 暴露组件租约内的稳定 Notifier facade。
-func newAlertAccess(lease app.Lease[*alertInstance]) (pkgalerting.Notifier, error) {
-	return alertAccess{lease: lease}, nil
 }
 
 type alertAccess struct {

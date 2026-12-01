@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/app/owned"
 	"github.com/reina0721/neoc/pkg/httpx"
 	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -32,6 +33,8 @@ type telemetryResource struct {
 	tracer    trace.Tracer
 	metrics   metricsRecorder
 	started   atomic.Bool
+	stopOnce  sync.Once
+	stopErr   error
 	lastError atomic.Value
 	httpOnce  sync.Once
 	http      http.Handler
@@ -92,14 +95,19 @@ func stopTelemetry(ctx context.Context, current *telemetryResource) error {
 		return fmt.Errorf("telemetry stop context is nil")
 	}
 	current.started.Store(false)
-	return errors.Join(current.provider.ForceFlush(ctx), current.provider.Shutdown(ctx))
-}
-
-func newTelemetryAccess(delegate app.Lease[*telemetryResource]) (pkgobservability.Telemetry, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("telemetry lease is nil")
+	current.stopOnce.Do(func() {
+		if current.processor != nil {
+			// 候选在启动前取消时，处理器仍拥有 exporter，需要执行同一退出流程。
+			current.processor.start()
+		}
+		current.stopErr = errors.Join(current.provider.ForceFlush(ctx), current.provider.Shutdown(ctx))
+	})
+	if current.processor != nil {
+		if err := current.processor.Shutdown(ctx); err != nil {
+			return errors.Join(owned.ErrDrainPending, current.stopErr, err)
+		}
 	}
-	return &telemetryAccess{delegate: delegate}, nil
+	return current.stopErr
 }
 
 func (a *telemetryAccess) HTTP(operations []pkgobservability.Operation) func(http.Handler) http.Handler {

@@ -91,10 +91,10 @@ type applicationGeneration struct {
 	storage   *resourceHandle[storageapp.Access]
 	execution *resourceHandle[executionapp.Access]
 	metrics   *resourceHandle[pkgobservability.Metrics]
-	telemetry *immutableComponent[pkgobservability.Telemetry]
-	alerting  *immutableComponent[pkgalerting.Notifier]
-	scheduler *immutableComponent[scheduleapp.Access]
-	messaging *immutableComponent[messagingapp.Output]
+	telemetry *generationResource[pkgobservability.Telemetry]
+	alerting  *generationResource[pkgalerting.Notifier]
+	scheduler *generationResource[scheduleapp.Access]
+	messaging *generationResource[messagingapp.Output]
 
 	authModule         auth.Module
 	iamModule          iam.HTTPModule
@@ -116,6 +116,8 @@ type applicationGeneration struct {
 	settleMu            sync.Mutex
 	participantStopDone bool
 	participantStopErr  error
+	releaseStarted      bool // settleMu 保护；排空超时后只重试尚未终结的资源。
+	beforeReleaseErr    error
 	mu                  sync.Mutex
 	committed           bool
 	current             atomic.Bool

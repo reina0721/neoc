@@ -49,7 +49,7 @@ func (failingExporter) ExportSpans(context.Context, []sdktrace.ReadOnlySpan) err
 func (failingExporter) Shutdown(context.Context) error { return nil }
 
 func TestHTTPKeepsTelemetryLeaseForWholeRequestAndRecordsStableOperation(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestHTTPKeepsTelemetryLeaseForWholeRequestAndRecordsStableOperation(t *test
 }
 
 func TestMetricsSummaryProjectsStableTypedValues(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestMetricsSummaryProjectsStableTypedValues(t *testing.T) {
 }
 
 func TestHTTPUsesSingleOTelHTTPServerSpanWithoutSensitiveURL(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestHTTPUsesSingleOTelHTTPServerSpanWithoutSensitiveURL(t *testing.T) {
 }
 
 func TestBoundedProcessorCountsExporterFailureWithoutSensitiveText(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestBoundedProcessorCountsExporterFailureWithoutSensitiveText(t *testing.T)
 }
 
 func TestBoundedProcessorDropsWithoutBlockingWhenQueueIsFull(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestBoundedProcessorDropsWithoutBlockingWhenQueueIsFull(t *testing.T) {
 }
 
 func TestObserveKeepsLeaseAndProvidesProjectTraceIdentity(t *testing.T) {
-	metricsState, err := buildMetrics(t.Context(), struct{}{}, struct{}{})
+	metricsState, err := buildMetrics(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

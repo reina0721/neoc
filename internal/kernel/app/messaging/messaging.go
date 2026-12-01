@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/reina0721/neoc/internal/kernel/app"
+	"github.com/reina0721/neoc/internal/kernel/app/owned"
 	pkgclock "github.com/reina0721/neoc/pkg/clock"
 	pkgexecution "github.com/reina0721/neoc/pkg/execution"
 	"github.com/reina0721/neoc/pkg/fault"
@@ -44,6 +45,8 @@ type Dependencies struct {
 type Output struct {
 	Publisher pkgmessaging.Publisher
 	Control   Control
+	// HandoffTimeout 是本代发生准入失败时留给补偿操作的独立预算。
+	HandoffTimeout time.Duration
 }
 
 // Control 管理 candidate-local Catalog 冻结、代际准入和诊断。
@@ -61,26 +64,6 @@ type Control interface {
 type publisher struct{ delegate app.Lease[*resource] }
 type control struct{ delegate app.Lease[*resource] }
 
-// Definition 构造由 Application Generation 持有的 Messaging Component 声明。
-func Definition(dependencies Dependencies) (app.Definition[Output], error) {
-	dependencies.InactiveRoutes = slices.Clone(dependencies.InactiveRoutes)
-	source, err := app.Configured(ConfigPath, decode, defaults{})
-	if err != nil {
-		return app.Definition[Output]{}, err
-	}
-	return app.ManagedConfigured(
-		ID, source, app.FixedDependencies(dependencies), build, app.Leased(newOutput), app.KernelInstanceSwap,
-		app.WithReady(ready), app.WithTerminalFinalizer(stop),
-	)
-}
-
-func newOutput(delegate app.Lease[*resource]) (Output, error) {
-	if delegate == nil {
-		return Output{}, fmt.Errorf("messaging lease is nil")
-	}
-	return Output{Publisher: &publisher{delegate: delegate}, Control: &control{delegate: delegate}}, nil
-}
-
 type resource struct {
 	config         Config
 	dependencies   Dependencies
@@ -88,6 +71,8 @@ type resource struct {
 	ctx            context.Context
 	cancel         context.CancelFunc
 	wg             sync.WaitGroup
+	waitMonitors   sync.Once
+	monitorsDone   chan struct{}
 	admissionMu    sync.Mutex
 	executionReady atomic.Bool
 
@@ -131,7 +116,7 @@ type consumerRuntime struct {
 	lastError    atomic.Value
 }
 
-func build(ctx context.Context, cfg Config, dependencies Dependencies) (*resource, error) {
+func build(ctx context.Context, cfg Config, dependencies Dependencies) (_ *resource, buildErr error) {
 	if ctx == nil {
 		return nil, app.ErrNilContext
 	}
@@ -158,10 +143,16 @@ func build(ctx context.Context, cfg Config, dependencies Dependencies) (*resourc
 	}
 	ownedCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	result := &resource{
-		config: cfg, dependencies: dependencies, providers: make(map[string]Provider),
+		config: cfg, dependencies: dependencies, providers: make(map[string]Provider), monitorsDone: make(chan struct{}),
 		producers: make(map[pkgmessaging.ProducerID]producerRuntime), ctx: ownedCtx, cancel: cancel,
 	}
 	result.executionReady.Store(true)
+	// 后续 Provider 构造失败时，已转交给候选的连接仍由它负责释放。
+	defer func() {
+		if buildErr != nil {
+			buildErr = errors.Join(buildErr, stop(context.WithoutCancel(ctx), result))
+		}
+	}()
 	if !cfg.Enabled {
 		return result, nil
 	}
@@ -221,7 +212,15 @@ func stop(ctx context.Context, current *resource) error {
 	}
 	current.mu.Unlock()
 	current.cancel()
-	current.wg.Wait()
+	// 监视器可能仍在 Provider 的移交调用内。等待超时后保留实例及其依赖。
+	current.waitMonitors.Do(func() {
+		go func() { current.wg.Wait(); close(current.monitorsDone) }()
+	})
+	select {
+	case <-current.monitorsDone:
+	case <-shutdownCtx.Done():
+		return errors.Join(owned.ErrDrainPending, shutdownCtx.Err())
+	}
 	var joined error
 	names := make([]string, 0, len(current.providers))
 	for name := range current.providers {

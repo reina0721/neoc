@@ -42,7 +42,7 @@ func (g *applicationGeneration) Commit(ctx context.Context, previous reload.Acti
 	}
 	// 消息准入可恢复。调度旧代撤销后不能重新激活，因此放在两个 HTTP 入口验证后的发布边界。
 	g.messagingPrevious = previousGeneration
-	if err := g.factory.messagingHub.CommitWith(ctx, g.messaging.output.Control, func() error {
+	if err := g.factory.messagingHub.CommitWith(ctx, g.messaging.output.Control, g.messaging.output.HandoffTimeout, func() error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

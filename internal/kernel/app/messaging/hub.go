@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/reina0721/neoc/pkg/health"
 	pkgmessaging "github.com/reina0721/neoc/pkg/messaging"
@@ -21,17 +22,20 @@ func NewHub() *Hub { return &Hub{} }
 
 // Commit 先关闭旧代准入再开放候选，确保同 Consumer ID 在单进程内不跨代重叠。
 func (h *Hub) Commit(ctx context.Context, candidate Control) error {
-	return h.CommitWith(ctx, candidate, nil)
+	return h.CommitWith(ctx, candidate, defaultHandoffTimeout, nil)
 }
 
 // CommitWith 暂停旧消费者并准备候选订阅。发布回调成功后才开放候选消息。
 // 回调不访问消息 Hub，失败时恢复旧代并取消候选订阅。
-func (h *Hub) CommitWith(ctx context.Context, candidate Control, publish func() error) error {
+func (h *Hub) CommitWith(ctx context.Context, candidate Control, recoveryTimeout time.Duration, publish func() error) error {
 	if ctx == nil {
 		return fmt.Errorf("messaging hub commit context is nil")
 	}
 	if candidate == nil {
 		return fmt.Errorf("messaging hub candidate is nil")
+	}
+	if recoveryTimeout <= 0 {
+		return fmt.Errorf("messaging handoff recovery timeout must be positive")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -42,7 +46,9 @@ func (h *Hub) CommitWith(ctx context.Context, candidate Control, publish func() 
 	if previous != nil {
 		if err := previous.Deactivate(ctx); err != nil {
 			joined := fmt.Errorf("deactivate previous messaging generation: %w", err)
-			if restoreErr := previous.Activate(context.WithoutCancel(ctx)); restoreErr != nil {
+			recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), recoveryTimeout)
+			defer cancel()
+			if restoreErr := previous.Activate(recovery); restoreErr != nil {
 				joined = errors.Join(joined, fmt.Errorf("restore previous messaging generation: %w", restoreErr))
 			}
 			return joined
@@ -50,17 +56,17 @@ func (h *Hub) CommitWith(ctx context.Context, candidate Control, publish func() 
 	}
 	accept, err := candidate.PrepareConsumers(ctx)
 	if err != nil {
-		return h.rollback(ctx, previous, candidate, fmt.Errorf("prepare candidate messaging consumers: %w", err))
+		return h.rollback(ctx, recoveryTimeout, previous, candidate, fmt.Errorf("prepare candidate messaging consumers: %w", err))
 	}
 	if accept == nil {
-		return h.rollback(ctx, previous, candidate, fmt.Errorf("candidate messaging admission has no publish operation"))
+		return h.rollback(ctx, recoveryTimeout, previous, candidate, fmt.Errorf("candidate messaging admission has no publish operation"))
 	}
 	if err := ctx.Err(); err != nil {
-		return h.rollback(ctx, previous, candidate, err)
+		return h.rollback(ctx, recoveryTimeout, previous, candidate, err)
 	}
 	if publish != nil {
 		if err := publish(); err != nil {
-			return h.rollback(ctx, previous, candidate, err)
+			return h.rollback(ctx, recoveryTimeout, previous, candidate, err)
 		}
 	}
 	h.current = candidate
@@ -68,8 +74,9 @@ func (h *Hub) CommitWith(ctx context.Context, candidate Control, publish func() 
 	return nil
 }
 
-func (h *Hub) rollback(ctx context.Context, previous, candidate Control, cause error) error {
-	cleanup := context.WithoutCancel(ctx)
+func (h *Hub) rollback(ctx context.Context, timeout time.Duration, previous, candidate Control, cause error) error {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
 	if err := candidate.Deactivate(cleanup); err != nil {
 		cause = errors.Join(cause, fmt.Errorf("deactivate unpublished messaging generation: %w", err))
 	}

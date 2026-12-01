@@ -2,7 +2,8 @@ package console
 
 import (
 	"github.com/reina0721/neoc/internal/console/wiring"
-	composed "github.com/reina0721/neoc/internal/kernel/composition"
+	"github.com/reina0721/neoc/internal/kernel/app/alerting"
+	"github.com/reina0721/neoc/internal/kernel/app/observability"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/internal/webuihost"
 )
@@ -12,8 +13,8 @@ import (
 func (blueprint *applicationBlueprint) configurationBindings() []config.Binding {
 	return append(wiring.ConfigurationBindings(blueprint.developmentGrants),
 		blueprint.extensions.Configuration(),
-		composed.ObservabilityConfiguration(),
-		composed.AlertingConfiguration(),
+		observability.Configuration(),
+		alerting.Configuration(),
 		webuihost.Binding(),
 	)
 }

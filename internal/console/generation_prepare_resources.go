@@ -6,9 +6,8 @@ import (
 
 	kernelalerting "github.com/reina0721/neoc/internal/kernel/app/alerting"
 	messagingapp "github.com/reina0721/neoc/internal/kernel/app/messaging"
-	kernelcomposition "github.com/reina0721/neoc/internal/kernel/composition"
+	observabilityapp "github.com/reina0721/neoc/internal/kernel/app/observability"
 	"github.com/reina0721/neoc/pkg/logger"
-	pkgobservability "github.com/reina0721/neoc/pkg/observability"
 )
 
 func (generation *applicationGeneration) prepareSharedResources(ctx context.Context) error {
@@ -51,66 +50,39 @@ func (generation *applicationGeneration) prepareSharedResources(ctx context.Cont
 		return err
 	}
 
-	generation.metrics, reused, err = f.metricsPool.acquire(ctx, "process", func(ctx context.Context) (pkgobservability.Metrics, func(context.Context) error, error) {
-		definition, buildErr := kernelcomposition.ObservabilityMetricsDefinition()
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		component, buildErr := startFixedComponent(ctx, f.logging, definition)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		return component.output, component.close, nil
-	})
+	generation.metrics, reused, err = f.metricsPool.acquire(ctx, "process", observabilityapp.OpenMetrics)
 	if err != nil {
 		return err
 	}
-	generation.recordResource("observability.metrics", reused)
-	telemetryDefinition, err := kernelcomposition.ObservabilityTelemetryDefinition(generation.metrics.value())
+	generation.recordResource(string(observabilityapp.MetricsID), reused)
+	generation.telemetry, err = generationOwns(observabilityapp.OpenTelemetry(ctx, generation.snapshot, generation.metrics.value()))
 	if err != nil {
 		return err
 	}
-	generation.telemetry, err = startImmutableComponent(ctx, snapshot, f.logging, telemetryDefinition)
+	generation.recordResource(string(observabilityapp.TelemetryID), false)
+	generation.alerting, err = generationOwns(kernelalerting.Open(ctx, generation.snapshot, kernelalerting.Dependencies{Logger: generation.logger.value()}))
 	if err != nil {
 		return err
 	}
-	generation.resourceStats.Built = append(generation.resourceStats.Built, "observability.telemetry")
-	alertingDefinition, err := kernelcomposition.AlertingDefinition(kernelalerting.Dependencies{Logger: generation.logger.value()})
-	if err != nil {
-		return err
-	}
-	generation.alerting, err = startImmutableComponent(ctx, snapshot, f.logging, alertingDefinition)
-	if err != nil {
-		return err
-	}
-	generation.resourceStats.Built = append(generation.resourceStats.Built, "application.alerting")
-
+	generation.recordResource(string(kernelalerting.AlertingID), false)
 	return nil
 }
 
 func (generation *applicationGeneration) prepareExecutionAndMessaging(ctx context.Context) error {
 	f := generation.factory
-	snapshot := generation.snapshot
 	var err error
 	generation.execution, err = acquireConfiguredResource(ctx, generation, f.executionPool, f.resources.Execution)
 	if err != nil {
 		return err
 	}
 
-	messagingDefinition, err := messagingapp.Definition(messagingapp.Dependencies{
-		Generation: generation.id, Logger: generation.logger.value(), Clock: f.clock,
-		Execution: generation.execution.value(), ExecutionHealth: generation.execution.value().Health,
-		Telemetry: generation.telemetry.output,
-		Factories: f.messagingFactories, InactiveRoutes: generation.selected.inactiveRoutes,
-	})
-	if err != nil {
-		return fmt.Errorf("define messaging app: %w", err)
-	}
-	generation.messaging, err = startImmutableComponent(ctx, snapshot, f.logging, messagingDefinition)
+	generation.messaging, err = generationOwns(messagingapp.Open(ctx, generation.snapshot, messagingapp.Dependencies{
+		Generation: generation.id, Logger: generation.logger.value(), Clock: f.clock, Execution: generation.execution.value(), ExecutionHealth: generation.execution.value().Health,
+		Telemetry: generation.telemetry.output, Factories: f.messagingFactories, InactiveRoutes: generation.selected.inactiveRoutes,
+	}))
 	if err != nil {
 		return fmt.Errorf("start messaging candidate: %w", err)
 	}
-	generation.resourceStats.Built = append(generation.resourceStats.Built, "messaging")
-
+	generation.recordResource(string(messagingapp.ID), false)
 	return nil
 }

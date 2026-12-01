@@ -1,14 +1,11 @@
-// Package schedule 为 Kernel 托管的调度资源提供配置、租约和代际准入接线。
+// Package schedule 为 Console 管理调度资源的配置、借用和代际准入。
 package schedule
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/reina0721/neoc/components/scheduler"
 	"github.com/reina0721/neoc/internal/kernel/app"
-	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/health"
 	pkgschedule "github.com/reina0721/neoc/pkg/schedule"
 )
@@ -25,47 +22,6 @@ type Access interface {
 }
 
 type access struct{ delegate app.Lease[*scheduler.Runtime] }
-
-// Definition 构造由 Application Generation 持有的 Scheduler Component 声明。
-func Definition(dependencies scheduler.Dependencies, inactiveTasks []string) (app.Definition[Access], error) {
-	source, err := app.Configured(ConfigPath, func(snapshot config.Snapshot) (scheduler.Config, error) {
-		value, err := decode(snapshot)
-		if err != nil {
-			return scheduler.Config{}, err
-		}
-		// 配置文件保留停用业务的覆盖项，当前候选只绑定已启用的任务。
-		for _, id := range inactiveTasks {
-			delete(value.Tasks, id)
-		}
-		return value, nil
-	}, defaults{})
-	if err != nil {
-		return app.Definition[Access]{}, err
-	}
-	return app.ManagedConfigured(
-		ID, source, app.FixedDependencies(dependencies), scheduler.Prepare, app.Leased(newAccess), app.RestartRequired,
-		app.WithReady(func(ctx context.Context, runtime *scheduler.Runtime) error {
-			_, err := runtime.Diagnostics(ctx)
-			return err
-		}),
-		app.WithTerminalFinalizer(func(ctx context.Context, runtime *scheduler.Runtime) error {
-			// Kernel 只缓存实际终结结果，不能把一次等待超时当作资源收尾结束。
-			settle := context.WithoutCancel(ctx)
-			if err := runtime.Stop(settle); !errors.Is(err, scheduler.ErrStopPending) {
-				return err
-			}
-			<-runtime.Done()
-			return runtime.Stop(settle)
-		}),
-	)
-}
-
-func newAccess(delegate app.Lease[*scheduler.Runtime]) (Access, error) {
-	if delegate == nil {
-		return nil, fmt.Errorf("scheduler lease is nil")
-	}
-	return &access{delegate: delegate}, nil
-}
 
 func (a *access) Activate(ctx context.Context, beforeActivation func() error) error {
 	return a.delegate.Use(ctx, func(current *scheduler.Runtime) error { return current.Activate(ctx, beforeActivation) })

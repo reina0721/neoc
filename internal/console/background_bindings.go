@@ -95,16 +95,12 @@ func (generation *applicationGeneration) prepareBackground(ctx context.Context, 
 	if err != nil {
 		return fmt.Errorf("compose scheduler coordination: %w", err)
 	}
-	schedulerDefinition, err := scheduleapp.Definition(scheduler.Dependencies{
+	generation.scheduler, err = generationOwns(scheduleapp.Open(ctx, generation.snapshot, scheduler.Dependencies{
 		ApplicationName: f.applicationName, Generation: generation.id,
 		Logger: generation.logger.value(), Clock: f.clock, Execution: generation.execution.value(), Coordination: coordinationManager,
 		Telemetry: generation.telemetry.output, Bindings: schedules,
 		ReportFailure: generation.reportScheduleFailure,
-	}, generation.selected.inactiveTasks)
-	if err != nil {
-		return fmt.Errorf("define scheduler app: %w", err)
-	}
-	generation.scheduler, err = startImmutableComponent(ctx, generation.snapshot, f.logging, schedulerDefinition)
+	}, generation.selected.inactiveTasks))
 	if err != nil {
 		return fmt.Errorf("start scheduler candidate: %w", err)
 	}

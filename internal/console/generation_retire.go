@@ -7,6 +7,7 @@ import (
 
 	"github.com/reina0721/neoc/components/reload"
 	"github.com/reina0721/neoc/components/scheduler"
+	"github.com/reina0721/neoc/internal/kernel/app/owned"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/httpx"
 )
@@ -32,6 +33,9 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 	g.stopping.Store(true)
 	previous := g.messagingPrevious
 	g.mu.Unlock()
+	if g.releaseStarted {
+		return g.finishRelease(ctx)
+	}
 	if previous != nil && previous.stopping.Load() {
 		// 停机重试时旧代已经开始收口，候选负责关闭自己的消息准入。
 		g.mu.Lock()
@@ -69,7 +73,7 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 	if g.managementRoute != nil {
 		transportErr = errors.Join(transportErr, g.factory.managementHub.Abort(g.managementRoute))
 	}
-	if transportErr != nil || messagingErr != nil {
+	if transportErr != nil || messagingErr != nil || g.messagingPrevious != nil {
 		return errors.Join(joined, transportErr, messagingErr)
 	}
 	joined = errors.Join(joined, g.stopParticipants(ctx))
@@ -78,12 +82,8 @@ func (g *applicationGeneration) abort(ctx context.Context) error {
 	if !drained {
 		return joined
 	}
-	joined = errors.Join(joined, g.releaseResources(ctx))
-	g.mu.Lock()
-	g.settled = g.messagingPrevious == nil && (ctx.Err() == nil || !errors.Is(joined, ctx.Err()))
-	g.terminalErr = joined
-	g.mu.Unlock()
-	return joined
+	g.beforeReleaseErr = joined
+	return g.finishRelease(ctx)
 }
 
 func (g *applicationGeneration) Retire(ctx context.Context) error {
@@ -113,6 +113,9 @@ func (g *applicationGeneration) stop(ctx context.Context, retireCurrentRoute boo
 	wasCurrent := g.current.Load()
 	g.stopping.Store(true)
 	g.mu.Unlock()
+	if g.releaseStarted {
+		return g.finishRelease(ctx)
+	}
 	var joined error
 	if g.messaging != nil {
 		joined = errors.Join(joined, g.factory.messagingHub.Retire(ctx, g.messaging.output.Control))
@@ -173,6 +176,9 @@ func (g *applicationGeneration) ForceStop(ctx context.Context) error {
 	wasCurrent := g.current.Load()
 	g.stopping.Store(true)
 	g.mu.Unlock()
+	if g.releaseStarted {
+		return g.finishRelease(ctx)
+	}
 	var joined error
 	if g.messaging != nil {
 		joined = errors.Join(joined, g.factory.messagingHub.Retire(ctx, g.messaging.output.Control))
@@ -212,11 +218,22 @@ func (g *applicationGeneration) finishStop(ctx context.Context, wasCurrent bool)
 	if !drained {
 		return drainErr
 	}
-	g.factory.clearCurrent(g)
 	if wasCurrent {
 		g.factory.logging.Restore()
 	}
-	joined := errors.Join(drainErr, g.releaseResources(ctx))
+	g.beforeReleaseErr = drainErr
+	return g.finishRelease(ctx)
+}
+
+func (g *applicationGeneration) finishRelease(ctx context.Context) error {
+	g.releaseStarted = true
+	joined := errors.Join(g.beforeReleaseErr, g.releaseResources(ctx))
+	if errors.Is(joined, owned.ErrDrainPending) {
+		return joined
+	}
+	if g.committed {
+		g.factory.clearCurrent(g)
+	}
 	g.mu.Lock()
 	g.settled = true
 	g.terminalErr = joined
@@ -246,11 +263,18 @@ func (g *applicationGeneration) releaseResources(ctx context.Context) error {
 	if g.messaging != nil {
 		joined = errors.Join(joined, g.messaging.close(ctx))
 	}
+	// 尚有后台借用的实例可能正在使用下面的遥测、执行或数据库依赖。
+	if errors.Is(joined, owned.ErrDrainPending) {
+		return joined
+	}
 	if g.telemetry != nil {
 		joined = errors.Join(joined, g.telemetry.close(ctx))
 	}
 	if g.alerting != nil {
 		joined = errors.Join(joined, g.alerting.close(ctx))
+	}
+	if errors.Is(joined, owned.ErrDrainPending) {
+		return joined
 	}
 	if g.metrics != nil {
 		joined = errors.Join(joined, g.metrics.release(ctx))

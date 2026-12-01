@@ -1,5 +1,4 @@
-// Package alerting 是底层安全告警 App 组件：把 pkg/alerting 的 Webhook
-// 实现声明为可配置、可租约、带生命周期治理的 kernel 组件，输出稳定 Notifier。
+// Package alerting 为 Console 创建独立于准备上下文的有界告警队列与投递 worker。
 package alerting
 
 import (
