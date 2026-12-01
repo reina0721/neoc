@@ -51,8 +51,8 @@
 - [架构说明](architecture/README.md)：composition、Application Generation、Kernel App、模块边界、pkg 能力链路和生命周期治理。
 - [技术选型与架构复核基线](architecture/technology-selection.md)：通用能力的保留、升级、替换、自研、退役与架构重构判定，以及当前候选和实施门禁。
 - [应用模块边界](../internal/console/modules/README.md)：业务模块目录职责、Contribution 和允许依赖。
-- [Kernel 与 App 组件装配](../internal/kernel/README.md)：底层 App 组件、Plan、typed Input、生命周期、重载和诊断。
-- [Kernel App 组件开发](../internal/kernel/app/README.md)：底层组件形态、Definition、Lease、Replacement 和接入验收。
+- [Kernel 与 App 组件装配](../internal/kernel/README.md)：组件构造、按代借用、发布、排空和诊断。
+- [Kernel App 组件开发](../internal/kernel/app/README.md)：配置声明、资源构造、借用与关闭的接入验收。
 
 ## 7. 扩展能力
 

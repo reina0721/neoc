@@ -10,10 +10,10 @@
 - 不创建 `common`、`utils`、`helpers`、`shared` 等无明确所有权的杂物包。
 - 第三方库跨越业务或稳定项目边界、承担资源生命周期、错误/安全语义或具有真实替换价值时，必须由项目自有窄契约或 Adapter 隔离，业务常用接口不得泄漏易变的第三方类型；只存在于单个 Adapter 内部的局部实现可以直接依赖合适第三方，不为表面解耦机械复制接口。
 - 扩展现有 `pkg` 自研实现前，必须按[技术选型与架构复核基线](../docs/architecture/technology-selection.md)比较标准库和成熟候选，并同时判断当前 Kernel/Generation 承载方式是否仍有收益；已有代码量和最小改动不能单独构成保留理由。
-- 完整 `pkg/<name> -> internal/kernel/app/<name> -> internal/kernel/composition` 链只治理同时跨业务复用且由进程统一选择的底层资源；只满足复用的普通库不虚构 Kernel 组件，只服务单模块的第三方留在该模块 Adapter。上层不得直接持有具体 Adapter。
+- Console 在产品根打开跨业务共用的资源，把端口传给使用方，并负责关闭。普通库按需导入，模块专属集成由模块持有。
 - 阻塞 I/O、后台任务、重试和资源释放必须有 `context`、超时、关闭或等待边界。
 - 错误必须保留原始原因并增加项目语义，敏感值在日志、错误和本地调试输出中必须脱敏。
-- `pkg` 不得导入 `internal`；受托管能力定义、显式组合、生命周期钩子和配置切换统一由 `internal/kernel/**` 承担。
+- `pkg` 不得导入 `internal`；Console 产品根掌握运行资源、配置切换和释放顺序。
 
 **配置职责边界**：`pkg/*` 只提供通用能力与基础默认行为（库自身最低可用默认）。属于具体应用环境、组件装配、业务场景或运行时变化的配置，由对应 `internal/kernel/app/*` 组件或使用者显式声明并注入；`kernel/app/*` 的默认配置不得整体复用 `pkg/*.DefaultConfig()`。允许引用 `pkg/*` 的基础默认常量（如缓存 `redisstore.DefaultTagPrefix`）作为组件内未声明该值时的回退默认。业务模块不得自行读取或改写 `pkg/*` 默认值/配置，应按注入的契约能力使用。
 
@@ -21,13 +21,14 @@
 
 | 能力 | 当前底层技术 | 项目边界 |
 | --- | --- | --- |
+| [`extension`](extension/README.md) | Go 标准库 | 构建不可变模块目录，在资源启动前校验编译声明、依赖和本次启用选集。 |
 | [`logger`](logger/README.md) | `go.uber.org/zap` | 业务依赖窄 Logger；构造方通过 Resource 独占 Sync/Close 和文件 sink；提供 noop/test logger 和审计字段。 |
 | [`httpx`](httpx/README.md) | `net/http` + `go-chi/chi/v5` + `rs/cors` + `x/time/rate` | 构造 HTTP 客户端、路由和服务端；Server 由单一 owner 预绑定、阻塞 Serve，并显式拆分 graceful Stop 与有损 ForceStop；提供 recovery、request id、access log、secure headers，以及封装 `rs/cors`/`CrossOriginProtection` 的浏览器边界、generation-local 的成熟 token bucket 与简单过载门禁。`httpx/contract` 提供代码优先的模块自有契约 DSL 与 typed Handler 适配，封装 schema/OpenAPI 渲染内部使用的第三方库。 |
-| [`i18n`](i18n/README.md) | `go-i18n/v2` + `x/text/language` + `yaml.v3` | 构造翻译器并加载本地化资源；Kernel 组合输出身份稳定、内部可换代的 Translator facade。 |
+| [`i18n`](i18n/README.md) | `go-i18n/v2` + `x/text/language` + `yaml.v3` | 构造翻译器并加载本地化资源；Console 以编译目录和配置构造每代只读译者。 |
 | [`database`](database/README.md) | `gorm`、SQLite、PostgreSQL、MySQL | 提供项目自有 Schema、Repository、事务、迁移与资源契约，不暴露 GORM 类型。 |
-| [`cache`](cache/README.md) | `go-redis/v9`、`msgpack` | 以无资源 typed Client 隔离 Redis 与 wire format；Kernel 治理 disabled/Redis 后端、coordination 与连接生命周期。 |
+| [`cache`](cache/README.md) | `go-redis/v9`、`msgpack` | 以无资源 typed Client 隔离 Redis 与 wire format；Console 管理 disabled/Redis 后端、coordination 与连接生命周期。 |
 | [`cli`](cli/README.md) | `cobra`、`Bubble Tea`、`Lip Gloss` | 构造 CLI 应用、命令、flag 和交互式提示；TUI option 不进入业务契约。 |
-| [`storage`](storage/README.md) | 本地文件系统、AWS SDK v2 S3 兼容对象存储、文件辅助库 | 构造对象存储和本地文件工具；Kernel 只治理对象存储 Manager，公开接口不泄漏第三方类型或共享资源关闭权。 |
+| [`storage`](storage/README.md) | 本地文件系统、AWS SDK v2 S3 兼容对象存储、文件辅助库 | 构造对象存储和本地文件工具；Console 按代借用和关闭对象存储 Manager，公开接口不泄漏第三方类型或共享资源关闭权。 |
 | [`validation`](validation/README.md) | `go-playground/validator/v10` | 构造结构体验证器，输出项目自有字段错误。 |
 | [`fault`](fault/README.md) | 标准库 `errors` | 封装错误码、分类、可重试、取消/超时、关闭错误聚合和脱敏输出。 |
 | [`supervisor`](supervisor/README.md) | `context`、`os/signal`、`errgroup` | 监督进程级 Participant 和长期 runner，共享总 shutdown budget，并分类记录 graceful、forced、pending Participant 与 pending Task。 |

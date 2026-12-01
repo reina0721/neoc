@@ -6,7 +6,7 @@ Neo-C 的仓库和 Go module 使用 `github.com/reina0721/neoc`，可执行文�
 
 ## 当前项目目标语境（Agent 必读）
 
-Neo-C 处于**开发阶段**，尚未正式发布。本仓库维护单一 Go module。其他工程可直接使用公开的进程宿主与可选组件。Console 是第一个完整产品，拥有账号、组织、导航和管理接口。一个独立模块的 Worker 验证只选后台任务也能运行。包的分工和依赖方向见[架构说明](docs/architecture/README.md)。
+Neo-C 处于**开发阶段**，尚未正式发布。本仓库维护单一 Go module。其他工程可直接使用公开的进程宿主与可选组件。Console 是第一个完整产品，拥有账号、组织、导航和管理接口。测试还在临时 Go module 中装配独立 Worker 和 HTTP＋SQLite 服务，检查真实运行行为与导入边界。包的分工和依赖方向见[架构说明](docs/architecture/README.md)。
 
 - `origin/main` 是共享开发基线，不等于正式 release；只有后续经明确确认产生的首个正式 tag/release 才冻结首发 migration、API 和配置兼容基线。
 - 开发期间以单一当前基线维护模块归属、schema、命名和装配方式。演进记录由 Git 保存，主题文档描述当前设计和用法。
@@ -14,11 +14,11 @@ Neo-C 处于**开发阶段**，尚未正式发布。本仓库维护单一 Go mod
 - Todo 是默认启用的学习型业务切片。部署时可用配置关闭，派生产品也可在源码层摘除。关闭运行入口会保留已有数据与编译入产品的迁移契约。
 - 研究和计划必须区分当前已实现、首发目标与未来设想。详细范围、项目身份和交付状态见[项目范围与当前状态](docs/repository-scope.md)。
 
-每项业务的实现与清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。增删编译入产品的模块后，在仓库根运行 `go generate ./internal/transport/http/api` 更新 Go 接线与 HTTP 契约。已编译的可选模块可通过 `extensions.<id>.enabled` 在运行中切换。候选配置校验失败时，当前服务继续使用上一次成功提交的选集。见[配置说明](docs/configuration/README.md#扩展启用)。
+公共 `pkg/extension` 负责解析产品提供的模块目录与启用选择。Console 在产品根显式构造必备模块，v3 清单用有序 `inputs` 将端口交给可选工厂。每项业务的实现与清单放在同一个目录，例如 [Todo](internal/console/modules/todo/README.md)。增删编译入产品的模块后，在仓库根运行 `go generate ./internal/transport/http/api` 更新 Go 接线与 HTTP 契约。已编译的可选模块可通过 `extensions.<id>.enabled` 在运行中切换。候选配置校验失败时，当前服务继续使用上一次成功提交的选集。见[配置说明](docs/configuration/README.md#扩展启用)。
 
 ## 五分钟本地启动
 
-在仓库根运行 `go test ./internal/tools/scaffold-verify -run '^TestIndependentWorker$' -count=1` 可验证仓外消费。测试在临时目录创建消费方自己的 `go.mod`，分别编译最小 Worker、[单机定时 Worker](internal/tools/scaffold-verify/testdata/scheduledworker/worker.go) 和[只使用 Redis 执行权的入口](internal/tools/scaffold-verify/testdata/rediscoordination/contenders.go)。
+在仓库根运行 `go test ./internal/tools/scaffold-verify -run '^(TestIndependentWorker|TestIndependentHTTPService)$' -count=1` 可验证仓外消费。测试为消费方创建独立的 `go.mod`。Worker 验收覆盖最小入口、[单机定时调度](internal/tools/scaffold-verify/testdata/scheduledworker/worker.go)和[Redis 执行权](internal/tools/scaffold-verify/testdata/rediscoordination/contenders.go)。[HTTP 服务验收](internal/tools/scaffold-verify/http_test.go)覆盖真实监听、SQLite 迁移和重启后的数据读取。
 
 运行 Console 后端时，安装 `go.mod` 指定的 Go 版本，在 PowerShell 中执行以下命令。此源码树提供后端，关闭静态页面托管，并为本次首次设置生成随机口令。
 
@@ -29,6 +29,8 @@ go run ./cmd/app config init
 go run ./cmd/app db migrate up
 go run ./cmd/app
 ```
+
+升级已有数据库时，先运行 `iam catalog status`。若返回 `needs-sync`，确认受影响的 owner 数量后执行 `iam catalog sync`，再启动新版本。升级与备份恢复流程见[迁移与回滚](docs/operations/migration-and-rollback.md)。
 
 启动成功后，日志中应能看到 `application generation started` 与 `application ready`。默认 management readiness 地址：
 
@@ -55,7 +57,7 @@ Invoke-RestMethod http://127.0.0.1:9090/readyz
 | WebUI、Todo/API 和 management 首次验收 | [首次使用与最小验收](docs/getting-started/first-use.md) |
 | 配置来源、环境变量和默认配置生成 | [配置说明](docs/configuration/README.md) |
 | 应用模块、日志、执行、调度和消息开发 | [开发指南](docs/development/README.md) |
-| Kernel、Application Generation 和模块边界 | [架构说明](docs/architecture/README.md) |
+| 宿主、资源、Application Generation 和模块边界 | [架构说明](docs/architecture/README.md) |
 | 通用能力选型、第三方边界与架构复核 | [技术选型与架构复核基线](docs/architecture/technology-selection.md) |
 | API 路由与契约生成结果 | [API 文档](api/README.md) |
 | 构建、迁移、发布、复制、安全、排障和运行维护 | [运维文档](docs/operations/README.md) |

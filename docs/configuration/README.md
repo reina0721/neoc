@@ -47,26 +47,26 @@ go run ./cmd/app config init --output .data/generated-config.yaml
 
 | 配置节 | Owner | 主要用途 |
 | --- | --- | --- |
-| `logger` | Kernel Logger App | 进程日志级别、编码、输出路径 |
-| `database` | Kernel Database App | 数据库 driver、DSN、连接池和 ping timeout |
+| `logger` | 日志组件 | 进程日志级别、编码、输出路径 |
+| `database` | 数据库组件 | 数据库 driver、DSN、连接池和 ping timeout |
 | `migration` | Migration 模块 | one-shot migration 锁等待和操作期限 |
-| `cache` | Kernel Cache App | 缓存 backend 与 Redis 参数 |
-| `i18n` | Kernel I18n App | 默认语言、选中模块的内嵌翻译、外部消息文件覆盖和缺失翻译策略 |
-| `storage` | Kernel Storage App | 本地、S3、MinIO 对象存储配置 |
-| `execution` | Kernel Execution App | 单进程幂等、同步记录与完整重试预算的命名策略 |
+| `cache` | 缓存组件 | 缓存 backend 与 Redis 参数 |
+| `i18n` | 翻译组件 | 默认语言、选中模块的内嵌翻译、外部消息文件覆盖和缺失翻译策略 |
+| `storage` | 存储组件 | 本地、S3、MinIO 对象存储配置 |
+| `execution` | 执行组件 | 单进程幂等、同步记录与完整重试预算的命名策略 |
 | `extensions` | Console 扩展目录 | 选择当前二进制内可选模块的运行期启用状态 |
 | `scheduler` | Application Schedule Component | cron/fixedDelay、全局并发、关闭预算、执行权租约与任务级运维覆盖 |
 | `messaging` | Application Messaging Component | 命名 Provider、逻辑 Route、confirm/handoff/恢复与 RabbitMQ topology 要求 |
 | `todo` | Todo 模块 | Todo 业务约束 |
 | `auth` | Auth 模块 | development-anonymous 或 JWT 鉴权配置 |
 | `iam` | IAM 模块 | 本地 setup、登录锁定、Session timeout 安全预算、密码策略（`local.passwordPolicy`：`minLength`/`maxLength` 默认 15/128、`requireComplexity` 默认 false、`historySize`/`maxPasswordAge` 默认关闭）、会话上限（`local.maxSessionsPerAccount` 默认 0=不限，超限主动剔最旧）与 API 令牌（`local.apiTokenMaxPerAccount` 默认 5、`local.apiTokenDefaultTTL` 默认永不过期） |
-| `http` | Kernel HTTP composition | 业务 HTTP listener 与请求治理 |
+| `http` | Console HTTP 装配 | 业务 HTTP listener 与请求治理 |
 | `management` | Ops 模块 | management listener、readiness、metrics access |
-| `observability` | Kernel Observability composition | service name、tracing exporter 与采样参数 |
-| `alerting` | Kernel Alerting App（`application.alerting`） | 安全告警 webhook 通道（默认关闭；webhookUrl/signingKey 属配置秘密） |
+| `observability` | 观测组件 | service name、tracing exporter 与采样参数 |
+| `alerting` | 告警组件（`application.alerting`） | 安全告警 webhook 通道（默认关闭；webhookUrl/signingKey 属配置秘密） |
 | `webui` | 应用 WebUI 托管组件（`internal/webuihost`） | 托管开关、托管目录（默认 `webui/dist`）、托管前构建脚本路径与运行时 |
 
-Bootstrap CLI、migration one-shot、业务 CLI 和长期 Service 校验同一组配置 owner。业务 CLI 只启动命令使用的 Logger、Database 和 Execution，时钟与 ID 生成器由入口直接提供。源码裁剪 Todo 后，新生成的配置会移除 Todo 节及产品为本地匿名用户授予的两项 Todo 权限。`auth.anonymousScopes` 的显式列表完整替代产品默认值，开发匿名模式会拒绝空列表。
+Bootstrap CLI、migration one-shot、业务 CLI 和长期 Service 校验同一组配置 owner。IAM 目录与密码命令打开日志、数据库并检查迁移兼容性。Todo 命令另外打开 Execution，时钟与 ID 生成器由入口直接提供。源码裁剪 Todo 后，新生成的配置会移除 Todo 节及产品为本地匿名用户授予的两项 Todo 权限。`auth.anonymousScopes` 的显式列表完整替代产品默认值，开发匿名模式会拒绝空列表。
 
 ## 扩展启用
 

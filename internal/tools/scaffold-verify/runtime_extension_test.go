@@ -35,6 +35,9 @@ func TestDirectoryAddsRuntimeExtension(t *testing.T) {
 	}
 	handwritten := handwrittenGoSources(t, directory)
 	buildEnv := append(withoutAppEnvironment(os.Environ()), "GOWORK=off")
+	const shared = "./internal/tools/scaffold-verify/testdata/independenthttp"
+	writeHTTPModule(t, filepath.Join(directory, filepath.FromSlash(shared)), directory, buildEnv)
+	runCommand(t, directory, buildEnv, "go", "mod", "edit", "-require="+inspectionModule+"@v0.0.0", "-replace="+inspectionModule+"="+shared)
 	generate := func() {
 		runCommand(t, directory, buildEnv, "go", "generate", "./internal/transport/http/api")
 		runCommand(t, directory, buildEnv, "go", "run", "./internal/tools/extension-gen", "--check")
@@ -43,6 +46,9 @@ func TestDirectoryAddsRuntimeExtension(t *testing.T) {
 		}
 	}
 	generate()
+	if deps := strings.Fields(string(runCommand(t, directory, buildEnv, "go", "list", "-deps", "./cmd/app"))); !slices.Contains(deps, inspectionModule+"/inspection") {
+		t.Fatal("Console 未使用独立服务的巡检任务")
+	}
 	deployment := t.TempDir()
 	binary := filepath.Join(deployment, "inspection-test.exe")
 	runCommand(t, directory, buildEnv, "go", "build", "-o", binary, "./cmd/app")
@@ -132,7 +138,8 @@ func TestDirectoryAddsRuntimeExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 	generate()
-	if bytes.Contains(runCommand(t, directory, buildEnv, "go", "list", "-deps", "./cmd/app"), []byte("/modules/inspection")) {
+	remaining := strings.Fields(string(runCommand(t, directory, buildEnv, "go", "list", "-deps", "./cmd/app")))
+	if slices.Contains(remaining, inspectionModule+"/inspection") || slices.ContainsFunc(remaining, func(dep string) bool { return strings.Contains(dep, "/modules/inspection") }) {
 		t.Fatal("摘除清单后，Console 仍依赖该扩展")
 	}
 }

@@ -716,7 +716,7 @@ func TestServiceRuntimeSeparatesBusinessAndManagementSurfaces(t *testing.T) {
 	}
 }
 
-func newGenerationTestCoordinator(t *testing.T, configPath string) (*consoleGenerationCoordinator, *applicationGenerationFactory) {
+func newGenerationTestCoordinator(t testing.TB, configPath string) (*consoleGenerationCoordinator, *applicationGenerationFactory) {
 	t.Helper()
 	snapshot, err := config.New(config.FileSource(configPath)).Load(t.Context())
 	if err != nil {
@@ -833,7 +833,7 @@ func replaceConfig(oldValue, newValue string) func(*testing.T, string, string) s
 	}
 }
 
-func prepareTodoSchema(t *testing.T, path string) {
+func prepareTodoSchema(t testing.TB, path string) {
 	t.Helper()
 	cfg := pkgdatabase.DefaultConfig()
 	cfg.Driver = pkgdatabase.DriverSQLite
@@ -888,7 +888,7 @@ func requestGenerationTodo(t *testing.T, client *http.Client, address, method, t
 	return response.StatusCode, list.Total
 }
 
-func writeGenerationConfig(t *testing.T, path, payload string) {
+func writeGenerationConfig(t testing.TB, path, payload string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(payload), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)

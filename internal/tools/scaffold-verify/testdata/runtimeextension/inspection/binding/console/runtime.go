@@ -3,10 +3,9 @@ package consolebinding
 
 import (
 	"context"
-	"fmt"
-	"sync/atomic"
 	"time"
 
+	"example.org/inspection-service/inspection"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
 	module "github.com/reina0721/neoc/internal/console/modules"
 	iammigration "github.com/reina0721/neoc/internal/console/modules/iam/binding/migration"
@@ -17,31 +16,21 @@ import (
 
 // NewRuntime 构造暂停的检查任务，只有当代被发布后才访问数据库。
 func NewRuntime(database extensionapi.DatabaseAccess) (extensionapi.Runtime, error) {
-	trigger, err := schedule.FixedDelay(50*time.Millisecond, 0)
-	if err != nil {
-		return extensionapi.Runtime{}, err
-	}
-	var completed atomic.Uint64
-	task, err := schedule.Bind(schedule.Spec{
-		ID: "inspection.inspect", Trigger: trigger, Coordination: schedule.Local(), Concurrency: schedule.SerialSkip(),
-	}, func(ctx context.Context) error {
-		return database.Use(ctx, func(client pkgdatabase.Client) error {
-			status, err := client.MigrationStatus(ctx, iammigration.TableName)
-			if err != nil {
-				return err
-			}
-			if status.Empty || status.Dirty {
-				return fmt.Errorf("IAM schema is unavailable")
-			}
-			completed.Add(1)
-			return nil
+	var monitor inspection.Monitor
+	task, err := monitor.Bind(50*time.Millisecond, iammigration.CurrentVersion, func(ctx context.Context) (pkgdatabase.MigrationStatus, error) {
+		var status pkgdatabase.MigrationStatus
+		err := database.Use(ctx, func(client pkgdatabase.Client) error {
+			var err error
+			status, err = client.MigrationStatus(ctx, iammigration.TableName)
+			return err
 		})
+		return status, err
 	})
 	if err != nil {
 		return extensionapi.Runtime{}, err
 	}
 	return extensionapi.Runtime{
 		Contribution: module.Contribution{ID: "inspection", Schedules: []schedule.Binding{task}},
-		HTTP:         httpbinding.Bind(completed.Load),
+		HTTP:         httpbinding.Bind(monitor.Completed),
 	}, nil
 }

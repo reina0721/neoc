@@ -4,7 +4,7 @@
 
 ## 当前目标语境
 
-Neo-C 处于开发阶段。仓库在单一 Go module 内维护可独立消费的工程底座。产品显式选择运行宿主、可选组件与自身业务。Console 是仓内产品，Worker 是使用临时独立 module 和本地 `replace` 验收的第二种消费方式。`origin/main` 是共享开发基线，当前尚无正式 release 或已确认的外部生产兼容对象。
+Neo-C 处于开发阶段。仓库在单一 Go module 内维护可独立消费的工程底座。产品显式选择运行宿主、可选组件与自身业务。Console 是仓内产品，独立 Worker 和 HTTP＋SQLite 服务通过临时 module 与本地 `replace` 验收框架的公开 API。`origin/main` 是共享开发基线，当前尚无正式 release 或已确认的外部生产兼容对象。
 
 该语境产生以下当前约束：
 
@@ -22,8 +22,8 @@ Neo-C 处于开发阶段。仓库在单一 Go module 内维护可独立消费的
 
 | 范围 | 当前状态 | 当前证据 | 不应声称 |
 | --- | --- | --- | --- |
-| 独立消费者 | 后台工程可按需选择任务监督、代际换代、本地定时调度或 Redis 执行权 | [仓外消费者验收](../internal/tools/scaffold-verify/worker_test.go)分别编译入口并检查实际依赖 | 独立发布、长期版本兼容仍待首发决策 |
-| Console 产品扩展 | 模块清单生成 Go 接线，决定当前二进制含有哪些模块。配置决定已编译的可选模块在当前代是否启用。默认启用 Todo，禁用时保留数据和迁移契约 | [候选代切换验收](../internal/console/extension_selection_test.go)、[源码摘除验收](../internal/tools/scaffold-verify/todo_removal_test.go)、[扩展接入验收](../internal/tools/scaffold-verify/extension_test.go) | 部署时安装新二进制插件属于另一个产品范围 |
+| 独立消费者 | 仓外工程可选择任务监督、代际换代、定时调度、HTTP 和数据库，并通过 `pkg/extension` 解析模块目录 | [Worker 验收](../internal/tools/scaffold-verify/worker_test.go)与[HTTP＋SQLite 验收](../internal/tools/scaffold-verify/http_test.go)分别编译入口并检查实际依赖 | 独立发布、长期版本兼容仍待首发决策 |
+| Console 产品扩展 | 模块清单生成 Go 接线，决定当前二进制含有哪些模块。配置决定已编译的可选模块在当前代是否启用。默认启用 Todo，禁用时保留数据和迁移契约 | [公开目录](../pkg/extension)与[候选代切换验收](../internal/console/extension_selection_test.go)、[源码摘除验收](../internal/tools/scaffold-verify/todo_removal_test.go)、[扩展接入验收](../internal/tools/scaffold-verify/extension_test.go) | 部署时安装新二进制插件属于另一个产品范围 |
 | 根 Go 工程 | 当前 root build、Go quality、CLI、API、migration 和 release 配置的事实范围 | `go.mod`、`cmd/app`、`internal/console`、`.github/workflows` | 不应把其它前端或历史目录自动视为同一运行时 |
 | Admin WebUI | 当前工作树包含 Go 托管端、模块 WebUI 声明和 HTTP manifest。完整 Admin WebUI 根目录缺失 | `internal/webuihost`、`internal/webui`、`internal/console/modules/*/binding/webui` | 依赖前端源码和资源的生成、构建与浏览器验收需要在提供对应资源后执行 |
 | 独立前端 | 当前工作树没有独立前端根目录 | 根目录与 Go 构建入口 | 不属于本次后端交付 |
