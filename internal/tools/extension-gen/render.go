@@ -83,12 +83,15 @@ func (r extensionRenderer) http(s *goSource) {
 }
 
 func (r extensionRenderer) catalog(s *goSource) {
+	s.addImport("extension", path.Join(r.modulePath, "pkg/extension"))
 	s.addImport("assembly", path.Join(r.modulePath, "internal/assembly"))
 	s.line("// CompiledCatalog 冻结产品编译入的模块、依赖及后台绑定归属。")
 	s.line("func CompiledCatalog() (assembly.Catalog, error) {")
 	s.line("return assembly.NewCatalog([]assembly.Module{")
 	for _, module := range r.modules {
-		s.line("{ID: %q, Required: %t, DefaultEnabled: %t,", module.ID, module.Required, module.DefaultEnabled)
+		s.line("{")
+		s.line("Module: extension.Module{")
+		s.line("ID: %q, Required: %t, DefaultEnabled: %t,", module.ID, module.Required, module.DefaultEnabled)
 		if len(module.DependsOn) > 0 {
 			s.line("DependsOn: []assembly.ID{")
 			for _, dependency := range module.DependsOn {
@@ -96,6 +99,7 @@ func (r extensionRenderer) catalog(s *goSource) {
 			}
 			s.line("},")
 		}
+		s.line("},")
 		if len(module.ScheduleTasks) > 0 {
 			s.line("ScheduleTasks: []string{")
 			for _, task := range module.ScheduleTasks {
@@ -205,8 +209,8 @@ func (r extensionRenderer) cli(s *goSource) {
 func (r extensionRenderer) runtime(s *goSource) {
 	s.addImport("assembly", path.Join(r.modulePath, "internal/assembly"))
 	s.addImport("extensionapi", path.Join(r.modulePath, "internal/console/extensionapi"))
-	s.line("// RuntimeExtensions 仅构造候选代中已启用的模块贡献及 HTTP 接线。")
-	s.line("func RuntimeExtensions(selection assembly.Selection, host RuntimeDependencies) ([]extensionapi.Runtime, error) {")
+	s.line("// OptionalRuntimes 只构造本代启用的可选模块。")
+	s.line("func OptionalRuntimes(selection assembly.Selection, host RuntimeDependencies) ([]extensionapi.Runtime, error) {")
 	r.renderStage(s, runtimePhase, "extensions", "extensionapi.Runtime")
 	s.line("return extensions, nil")
 	s.line("}")
@@ -234,7 +238,7 @@ func (r extensionRenderer) renderStage(s *goSource, stage phase, result, resultT
 			s.line("bound := %s.%s(%s)", name, factory.Factory, arguments)
 		} else {
 			s.addImport("fmt", "fmt")
-			for _, use := range factory.arguments {
+			for _, use := range factory.Inputs {
 				if use.ForModule {
 					s.line("if %s == nil { return nil, fmt.Errorf(%q) }", use.Port, "extension "+id+" "+string(stage)+" requires callable host port "+use.Port)
 				}
@@ -276,8 +280,8 @@ func (r extensionRenderer) renderStage(s *goSource, stage phase, result, resultT
 }
 
 func renderArguments(plan phasePlan, node *phaseNode) string {
-	arguments := make([]string, 0, len(node.factory.arguments))
-	for _, dependency := range node.factory.arguments {
+	arguments := make([]string, 0, len(node.factory.Inputs))
+	for _, dependency := range node.factory.Inputs {
 		expression := dependency.Port
 		if port, crossModule := strings.CutPrefix(dependency.Port, "port."); crossModule {
 			provider := plan.providers[port]

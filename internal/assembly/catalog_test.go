@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 func TestCatalogResolveKeepsCompiledOwnershipAndReportsUnsafeSelection(t *testing.T) {
 	catalog, err := NewCatalog([]Module{
-		{ID: "admin", Required: true, DefaultEnabled: true},
-		{ID: "reports", DefaultEnabled: false, ScheduleTasks: []string{"reports.scan"}, MessageRoutes: []string{"reports.created"}},
-		{ID: "export", DefaultEnabled: false, DependsOn: []ID{"reports"}},
+		{Module: extension.Module{ID: "admin", Required: true, DefaultEnabled: true}},
+		{Module: extension.Module{ID: "reports", DefaultEnabled: false}, ScheduleTasks: []string{"reports.scan"}, MessageRoutes: []string{"reports.created"}},
+		{Module: extension.Module{ID: "export", DefaultEnabled: false, DependsOn: []ID{"reports"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -77,10 +78,10 @@ func TestCatalogValidatesCompiledDependencyAndBindingOwnership(t *testing.T) {
 		modules []Module
 		want    string
 	}{
-		{"missing", []Module{{ID: "first", DependsOn: []ID{"second"}}}, "missing dependency"},
-		{"cycle", []Module{{ID: "first", DependsOn: []ID{"second"}}, {ID: "second", DependsOn: []ID{"first"}}}, "cycle"},
-		{"task owner", []Module{{ID: "first", ScheduleTasks: []string{"scan"}}, {ID: "second", ScheduleTasks: []string{"scan"}}}, "same schedule task"},
-		{"route owner", []Module{{ID: "first", MessageRoutes: []string{"queue"}}, {ID: "second", MessageRoutes: []string{"queue"}}}, "same messaging route"},
+		{"missing", []Module{{Module: extension.Module{ID: "first", DependsOn: []ID{"second"}}}}, "missing dependency"},
+		{"cycle", []Module{{Module: extension.Module{ID: "first", DependsOn: []ID{"second"}}}, {Module: extension.Module{ID: "second", DependsOn: []ID{"first"}}}}, "cycle"},
+		{"task owner", []Module{{Module: extension.Module{ID: "first"}, ScheduleTasks: []string{"scan"}}, {Module: extension.Module{ID: "second"}, ScheduleTasks: []string{"scan"}}}, "same schedule task"},
+		{"route owner", []Module{{Module: extension.Module{ID: "first"}, MessageRoutes: []string{"queue"}}, {Module: extension.Module{ID: "second"}, MessageRoutes: []string{"queue"}}}, "same messaging route"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

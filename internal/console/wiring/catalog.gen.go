@@ -4,47 +4,77 @@ package wiring
 
 import (
 	"github.com/reina0721/neoc/internal/assembly"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 // CompiledCatalog 冻结产品编译入的模块、依赖及后台绑定归属。
 func CompiledCatalog() (assembly.Catalog, error) {
 	return assembly.NewCatalog([]assembly.Module{
-		{ID: "auth", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"iam",
+		{
+			Module: extension.Module{
+				ID: "auth", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"iam",
+				},
 			},
 		},
-		{ID: "iam", Required: true, DefaultEnabled: true},
-		{ID: "migration", Required: true, DefaultEnabled: true},
-		{ID: "navigation", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"auth",
+		{
+			Module: extension.Module{
+				ID: "iam", Required: true, DefaultEnabled: true,
 			},
 		},
-		{ID: "openapi", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"iam",
+		{
+			Module: extension.Module{
+				ID: "migration", Required: true, DefaultEnabled: true,
 			},
 		},
-		{ID: "ops", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"auth",
+		{
+			Module: extension.Module{
+				ID: "navigation", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"auth",
+				},
 			},
 		},
-		{ID: "organization", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"auth",
-				"iam",
+		{
+			Module: extension.Module{
+				ID: "openapi", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"iam",
+				},
 			},
 		},
-		{ID: "settings", Required: true, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"iam",
+		{
+			Module: extension.Module{
+				ID: "ops", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"auth",
+				},
 			},
 		},
-		{ID: "todo", Required: false, DefaultEnabled: true,
-			DependsOn: []assembly.ID{
-				"auth",
+		{
+			Module: extension.Module{
+				ID: "organization", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"auth",
+					"iam",
+				},
+			},
+		},
+		{
+			Module: extension.Module{
+				ID: "settings", Required: true, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"iam",
+				},
+			},
+		},
+		{
+			Module: extension.Module{
+				ID: "todo", Required: false, DefaultEnabled: true,
+				DependsOn: []assembly.ID{
+					"auth",
+				},
 			},
 		},
 	})

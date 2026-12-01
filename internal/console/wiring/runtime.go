@@ -4,13 +4,8 @@ package wiring
 import (
 	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
-	authbinding "github.com/reina0721/neoc/internal/console/modules/auth/binding/console"
 	iamcli "github.com/reina0721/neoc/internal/console/modules/iam/binding/cli"
-	iambinding "github.com/reina0721/neoc/internal/console/modules/iam/binding/console"
 	migrationcli "github.com/reina0721/neoc/internal/console/modules/migration/binding/cli"
-	navigationbinding "github.com/reina0721/neoc/internal/console/modules/navigation/binding/console"
-	opsbinding "github.com/reina0721/neoc/internal/console/modules/ops/binding/console"
-	organizationbinding "github.com/reina0721/neoc/internal/console/modules/organization/binding/console"
 	kernelcli "github.com/reina0721/neoc/internal/kernel/cli"
 	"github.com/reina0721/neoc/internal/kernel/config"
 	"github.com/reina0721/neoc/pkg/clock"
@@ -43,10 +38,4 @@ type RuntimeDependencies struct {
 	Translator      i18n.Translator
 	AuthorizeAction extensionapi.AuthorizeAction
 	MutationGuard   extensionapi.HTTPMutationGuard
-
-	Auth         authbinding.AssemblyInput
-	IAM          iambinding.AssemblyInput
-	Navigation   navigationbinding.AssemblyInput
-	Organization organizationbinding.AssemblyInput
-	Ops          opsbinding.AssemblyInput
 }

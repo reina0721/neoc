@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "defaultEnabled": true,
   "id": "auth",
   "dependsOn": [
@@ -9,14 +9,15 @@
     "http": "binding/http/contract",
     "configuration": {
       "binding": "binding/config",
-      "factory": "Binding"
+      "factory": "Binding",
+      "inputs": [
+        {
+          "port": "host.DevelopmentGrants"
+        }
+      ]
     },
     "permissions": true,
     "migrations": true,
-    "webui": true,
-    "runtime": {
-      "binding": "binding/console",
-      "factory": "NewRuntime"
-    }
+    "webui": true
   }
 }

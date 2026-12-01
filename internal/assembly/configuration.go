@@ -2,11 +2,13 @@ package assembly
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 // ConfigPath 是模块启用配置由装配目录拥有的路径。
@@ -15,17 +17,17 @@ const ConfigPath = "extensions"
 const enabledField = "enabled"
 
 // RejectionReason 用于报告不含部署配置值的候选拒绝原因。
-type RejectionReason string
+type RejectionReason = extension.RejectionReason
 
 const (
 	// InvalidConfiguration 标记未知字段、非法类型或缺失开关。
 	InvalidConfiguration RejectionReason = "invalid_extension_configuration"
 	// UnknownExtension 标记配置引用了当前构建缺少的模块。
-	UnknownExtension RejectionReason = "unknown_extension"
+	UnknownExtension = extension.UnknownExtension
 	// RequiredExtension 标记试图关闭产品的必备模块。
-	RequiredExtension RejectionReason = "required_extension"
+	RequiredExtension = extension.RequiredExtension
 	// MissingDependency 标记已选模块的依赖未在当前候选启用。
-	MissingDependency RejectionReason = "disabled_dependency"
+	MissingDependency = extension.MissingDependency
 )
 
 // SelectionError 仅公开原因与已编译的模块 ID，供运维诊断安全投影。
@@ -73,8 +75,9 @@ func (catalog Catalog) Configuration() config.Binding {
 			if err := ctx.Err(); err != nil {
 				return nil, config.Continue, err
 			}
-			object := make(config.Object, 0, len(catalog.modules))
-			for _, item := range catalog.modules {
+			modules := catalog.catalog.Modules()
+			object := make(config.Object, 0, len(modules))
+			for _, item := range modules {
 				object = append(object, config.FieldOf(string(item.ID), config.ObjectValue(config.Object{
 					config.FieldOf(enabledField, config.Bool(item.DefaultEnabled)),
 				})))
@@ -103,10 +106,11 @@ func (catalog Catalog) Resolve(snapshot config.Snapshot) (Selection, error) {
 	overrides := make(map[ID]bool, len(values))
 	for _, key := range keys {
 		id := ID(key)
-		item, known := catalog.byID[id]
+		_, known := catalog.catalog.Lookup(id)
 		if !known {
-			compiled := make([]string, 0, len(catalog.modules))
-			for _, item := range catalog.modules {
+			modules := catalog.catalog.Modules()
+			compiled := make([]string, 0, len(modules))
+			for _, item := range modules {
 				compiled = append(compiled, string(item.ID))
 			}
 			return Selection{}, &SelectionError{Reason: UnknownExtension, compiled: strings.Join(compiled, ", ")}
@@ -118,23 +122,12 @@ func (catalog Catalog) Resolve(snapshot config.Snapshot) (Selection, error) {
 		if err != nil || value.Enabled == nil {
 			return Selection{}, &SelectionError{Reason: InvalidConfiguration, Module: id, cause: err}
 		}
-		if item.Required && !*value.Enabled {
-			return Selection{}, &SelectionError{Reason: RequiredExtension, Module: id}
-		}
 		overrides[id] = *value.Enabled
 	}
-	selection := catalog.selectModules(func(item Module) bool {
-		if enabled, exists := overrides[item.ID]; exists {
-			return enabled
-		}
-		return item.DefaultEnabled
-	})
-	for _, id := range selection.ids {
-		for _, dependency := range catalog.byID[id].DependsOn {
-			if !selection.Enabled(dependency) {
-				return Selection{}, &SelectionError{Reason: MissingDependency, Module: id, Dependency: dependency}
-			}
-		}
+	selection, err := catalog.catalog.Resolve(overrides)
+	var rejected *extension.SelectionError
+	if errors.As(err, &rejected) {
+		return Selection{}, &SelectionError{Reason: rejected.Reason, Module: rejected.Module, Dependency: rejected.Dependency, cause: err}
 	}
-	return selection, nil
+	return selection, err
 }

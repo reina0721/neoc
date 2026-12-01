@@ -1,12 +1,13 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "defaultEnabled": true,
   "id": "iam",
   "facets": {
     "http": "binding/http/contract",
     "configuration": {
       "binding": "binding/config",
-      "factory": "Binding"
+      "factory": "Binding",
+      "inputs": []
     },
     "permissions": true,
     "migrations": true,
@@ -14,16 +15,11 @@
     "cli": {
       "binding": "binding/cli",
       "factory": "New",
-      "requires": [
+      "inputs": [
         {
-          "parameter": "executor",
           "port": "host.IAM"
         }
       ]
-    },
-    "runtime": {
-      "binding": "binding/console",
-      "factory": "NewRuntime"
     }
   }
 }

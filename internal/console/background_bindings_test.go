@@ -8,6 +8,7 @@ import (
 
 	"github.com/reina0721/neoc/internal/assembly"
 	module "github.com/reina0721/neoc/internal/console/modules"
+	"github.com/reina0721/neoc/pkg/extension"
 	"github.com/reina0721/neoc/pkg/messaging"
 	"github.com/reina0721/neoc/pkg/schedule"
 )
@@ -18,9 +19,9 @@ func TestBackgroundBindingOwnershipRequiresEnabledDeclarations(t *testing.T) {
 		routeID = "orders.events"
 	)
 	catalog, err := assembly.NewCatalog([]assembly.Module{
-		{ID: "orders", ScheduleTasks: []string{taskID}, MessageRoutes: []string{routeID}},
-		{ID: "reports"},
-		{ID: "settings"},
+		{Module: extension.Module{ID: "orders"}, ScheduleTasks: []string{taskID}, MessageRoutes: []string{routeID}},
+		{Module: extension.Module{ID: "reports"}},
+		{Module: extension.Module{ID: "settings"}},
 	})
 	if err != nil {
 		t.Fatal(err)

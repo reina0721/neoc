@@ -11,15 +11,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
-	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/productpolicy"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 const (
 	manifestName    = "extension.json"
-	manifestVersion = 2
+	manifestVersion = 3
 )
 
 type extensionManifest struct {
@@ -47,15 +48,13 @@ type extensionFacets struct {
 type phaseFactory struct {
 	Binding  string            `json:"binding"`
 	Factory  string            `json:"factory"`
-	Requires []portReference   `json:"requires"`
+	Inputs   []portReference   `json:"inputs"`
 	Provides map[string]string `json:"provides"`
 
-	arguments  []portReference
 	resultType string
 }
 
 type portReference struct {
-	Parameter string `json:"parameter"`
 	Port      string `json:"port"`
 	ForModule bool   `json:"forModule"`
 
@@ -139,7 +138,7 @@ func parseManifest(directory string, content []byte) (extensionManifest, error) 
 	if manifest.SchemaVersion != manifestVersion {
 		return extensionManifest{}, fmt.Errorf("unsupported extension manifest version %d", manifest.SchemaVersion)
 	}
-	if !assembly.ValidID(assembly.ID(manifest.ID)) || manifest.ID != directory {
+	if !extension.ValidID(extension.ID(manifest.ID)) || manifest.ID != directory {
 		return extensionManifest{}, fmt.Errorf("extension id %q must be a valid name matching its directory %q", manifest.ID, directory)
 	}
 	if manifest.DefaultEnabled == nil {
@@ -151,7 +150,11 @@ func parseManifest(directory string, content []byte) (extensionManifest, error) 
 	default:
 		return extensionManifest{}, fmt.Errorf("unsupported HTTP declaration path %q", facets.HTTP)
 	}
-	if facets.HTTP != "" && facets.Runtime == nil {
+	core := slices.Contains(productpolicy.Required(), manifest.ID)
+	if core && facets.Runtime != nil {
+		return extensionManifest{}, fmt.Errorf("required Console module %q has product-owned runtime wiring", manifest.ID)
+	}
+	if !core && facets.HTTP != "" && facets.Runtime == nil {
 		return extensionManifest{}, fmt.Errorf("extension %q declares HTTP and must provide a runtime factory", manifest.ID)
 	}
 	if facets.HTTP == "" && facets.Configuration == nil && !facets.Permissions && !facets.Migrations && !facets.WebUI &&
@@ -161,7 +164,7 @@ func parseManifest(directory string, content []byte) (extensionManifest, error) 
 	if facets.DevelopmentGrants && !facets.Permissions {
 		return extensionManifest{}, fmt.Errorf("extension %q must own permissions before granting them in development", manifest.ID)
 	}
-	if (len(manifest.ScheduleTasks) > 0 || len(manifest.MessageRoutes) > 0) && facets.Runtime == nil {
+	if !core && (len(manifest.ScheduleTasks) > 0 || len(manifest.MessageRoutes) > 0) && facets.Runtime == nil {
 		return extensionManifest{}, fmt.Errorf("extension %q declares background ownership without a runtime factory", manifest.ID)
 	}
 	for _, stage := range phases {
@@ -220,26 +223,29 @@ func validateFactory(id string, stage phase, factory *phaseFactory) error {
 	if !exportedIdentifier(factory.Factory) {
 		return fmt.Errorf("extension %q phase %s has invalid factory %q", id, stage, factory.Factory)
 	}
+	if factory.Inputs == nil {
+		return fmt.Errorf("extension %q phase %s must declare inputs (use [] for a zero-argument factory)", id, stage)
+	}
 	for _, port := range providedPorts(factory) {
 		field := factory.Provides[port]
-		if !assembly.ValidID(assembly.ID(port)) || !exportedIdentifier(field) {
+		if !extension.ValidID(extension.ID(port)) || !exportedIdentifier(field) {
 			return fmt.Errorf("extension %q phase %s provides invalid port %q from field %q", id, stage, port, field)
 		}
 	}
-	seen := make(map[string]bool, len(factory.Requires))
-	for _, use := range factory.Requires {
+	seen := make(map[string]bool, len(factory.Inputs))
+	for _, use := range factory.Inputs {
 		kind, name, found := strings.Cut(use.Port, ".")
-		valid := found && ((kind == "host" && exportedIdentifier(name)) || (kind == "port" && assembly.ValidID(assembly.ID(name))))
-		if !token.IsIdentifier(use.Parameter) || !valid || (use.ForModule && kind != "host") {
+		valid := found && ((kind == "host" && exportedIdentifier(name)) || (kind == "port" && extension.ValidID(extension.ID(name))))
+		if !valid || (use.ForModule && kind != "host") {
 			return fmt.Errorf("extension %q phase %s requires invalid port reference %q", id, stage, use.Port)
 		}
 		if use.ForModule && stage == configurationPhase {
 			return fmt.Errorf("extension %q phase %s port %q: forModule requires an error-returning factory stage", id, stage, use.Port)
 		}
-		if seen[use.Parameter] {
-			return fmt.Errorf("extension %q phase %s repeats a port binding for parameter %q", id, stage, use.Parameter)
+		if seen[use.Port] {
+			return fmt.Errorf("extension %q phase %s repeats a port binding %q", id, stage, use.Port)
 		}
-		seen[use.Parameter] = true
+		seen[use.Port] = true
 	}
 	return nil
 }

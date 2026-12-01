@@ -18,6 +18,7 @@ import (
 	"github.com/reina0721/neoc/internal/console/wiring"
 	cacheapp "github.com/reina0721/neoc/internal/kernel/app/cache"
 	"github.com/reina0721/neoc/pkg/cache"
+	"github.com/reina0721/neoc/pkg/extension"
 	"github.com/reina0721/neoc/pkg/schedule"
 )
 
@@ -66,7 +67,7 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 	coordinator, factory := newGenerationTestCoordinator(t, configPath)
 
 	const taskID = "reports.rollup"
-	addTestExtension(t, factory, assembly.Module{ID: "reports", DefaultEnabled: true, ScheduleTasks: []string{taskID}})
+	addTestExtension(t, factory, assembly.Module{Module: extension.Module{ID: "reports", DefaultEnabled: true}, ScheduleTasks: []string{taskID}})
 	trigger, err := schedule.FixedDelay(25*time.Millisecond, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +90,7 @@ func TestSchedulerRetiresBeforeSharedRedis(t *testing.T) {
 		t.Fatal(err)
 	}
 	factory.runtimeExtensions = func(selection assembly.Selection, deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := wiring.RuntimeExtensions(selection, deps)
+		selected, err := wiring.OptionalRuntimes(selection, deps)
 		if err != nil {
 			return nil, err
 		}

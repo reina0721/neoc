@@ -5,11 +5,16 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/reina0721/neoc/internal/console/extensionapi"
 	module "github.com/reina0721/neoc/internal/console/modules"
 	authconfig "github.com/reina0721/neoc/internal/console/modules/auth/binding/config"
+	authhttp "github.com/reina0721/neoc/internal/console/modules/auth/binding/http"
 	iamconfig "github.com/reina0721/neoc/internal/console/modules/iam/binding/config"
+	iamhttp "github.com/reina0721/neoc/internal/console/modules/iam/binding/http"
 	"github.com/reina0721/neoc/internal/console/modules/navigation"
+	navigationhttp "github.com/reina0721/neoc/internal/console/modules/navigation/binding/http"
 	"github.com/reina0721/neoc/internal/console/modules/organization"
+	organizationhttp "github.com/reina0721/neoc/internal/console/modules/organization/binding/http"
 	"github.com/reina0721/neoc/internal/console/wiring"
 	databaseapp "github.com/reina0721/neoc/internal/kernel/app/database"
 	httptransport "github.com/reina0721/neoc/internal/transport/http"
@@ -90,16 +95,23 @@ func (generation *applicationGeneration) bindExtensions(
 	if err != nil {
 		return nil, err
 	}
-	extensions, err := f.runtimeExtensions(generation.selected.Selection, wiring.RuntimeDependencies{
+	optional, err := f.runtimeExtensions(generation.selected.Selection, wiring.RuntimeDependencies{
 		Snapshot: snapshot, Database: databaseAccess, Clock: f.clock, IDGenerator: f.idGenerator,
 		Execution: generation.execution.value(), Translator: generation.i18n.value(),
 		AuthorizeAction: generation.authModule.Service.EnforceAction, MutationGuard: identity.MutationGuard,
-		Auth: generation.authModule, IAM: generation.iamModule, Organization: generation.organizationModule,
-		Navigation: generation.navigationModule, Ops: generation.opsModule,
 	})
 	if err != nil {
 		return nil, err
 	}
+	// 必备模块在产品根显式组成，直接借用这里已有的完成品。
+	extensions := []extensionapi.Runtime{
+		{Contribution: generation.iamModule.Contribution, HTTP: iamhttp.HumaRegistration(generation.iamModule.Handler)},
+		{Contribution: generation.authModule.Contribution, HTTP: authhttp.HumaRegistration(generation.authModule.AuditHandler)},
+		{Contribution: generation.navigationModule.Contribution, HTTP: navigationhttp.HumaRegistration(generation.navigationModule.Operations, identity.MutationGuard)},
+		{Contribution: generation.opsModule.Contribution},
+		{Contribution: generation.organizationModule.Contribution, HTTP: organizationhttp.HumaRegistration(generation.organizationModule.Operations, identity.MutationGuard)},
+	}
+	extensions = append(extensions, optional...)
 	contributions := make([]module.Contribution, 0, len(extensions))
 	registrations := make([]humabinding.Registration, 0, len(extensions))
 	for _, completed := range extensions {

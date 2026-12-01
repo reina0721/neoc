@@ -22,18 +22,19 @@ func TestParseManifestRejectsInvalidDeclarations(t *testing.T) {
 		want    string
 	}{
 		{"未知版本", 1, "sample", `{"permissions":true}`, "unsupported extension manifest version"},
-		{"声明与目录不一致", 2, "other", `{"permissions":true}`, "matching its directory"},
-		{"非法目录名", 2, "sa_Mple", `{"permissions":true}`, "a valid name"},
-		{"未知贡献", 2, "sample", `{"scheduler":true}`, "unknown field"},
-		{"HTTP 不接受任意包", 2, "sample", `{"http":"../webui"}`, "unsupported HTTP declaration path"},
-		{"HTTP 缺少运行绑定", 2, "sample", `{"http":"binding/http"}`, "must provide a runtime factory"},
-		{"非法 phase 工厂名", 2, "sample", `{"runtime":{"binding":"binding/console","factory":"factory"}}`, "invalid factory"},
-		{"非法端口引用", 2, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","requires":[{"parameter":"value","port":"clock"}]}}`, "invalid port reference"},
-		{"配置阶段禁止按模块调用端口", 2, "sample", `{"configuration":{"binding":"binding/config","factory":"Binding","requires":[{"parameter":"value","port":"host.Open","forModule":true}]}}`, "requires an error-returning factory stage"},
-		{"重复绑定形参", 2, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","requires":[{"parameter":"arg","port":"host.Clock"},{"parameter":"arg","port":"host.Snapshot"}]}}`, "repeats a port binding"},
-		{"重复提供端口键", 2, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","provides":{"key":"First","key":"Second"}}}`, "duplicate manifest field"},
-		{"没有贡献", 2, "sample", `{}`, "must declare at least one facet"},
-		{"没有权限定义就发放开发授权", 2, "sample", `{"developmentGrants":true}`, "must own permissions"},
+		{"声明与目录不一致", 3, "other", `{"permissions":true}`, "matching its directory"},
+		{"非法目录名", 3, "sa_Mple", `{"permissions":true}`, "a valid name"},
+		{"未知贡献", 3, "sample", `{"scheduler":true}`, "unknown field"},
+		{"HTTP 不接受任意包", 3, "sample", `{"http":"../webui"}`, "unsupported HTTP declaration path"},
+		{"HTTP 缺少运行绑定", 3, "sample", `{"http":"binding/http"}`, "must provide a runtime factory"},
+		{"非法 phase 工厂名", 3, "sample", `{"runtime":{"binding":"binding/console","factory":"factory"}}`, "invalid factory"},
+		{"缺少 inputs", 3, "sample", `{"cli":{"binding":"binding/cli","factory":"New"}}`, "must declare inputs"},
+		{"非法端口引用", 3, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[{"port":"clock"}]}}`, "invalid port reference"},
+		{"配置阶段禁止按模块调用端口", 3, "sample", `{"configuration":{"binding":"binding/config","factory":"Binding","inputs":[{"port":"host.Open","forModule":true}]}}`, "requires an error-returning factory stage"},
+		{"重复绑定输入端口", 3, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[{"port":"host.Clock"},{"port":"host.Clock"}]}}`, "repeats a port binding"},
+		{"重复提供端口键", 3, "sample", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","provides":{"key":"First","key":"Second"}}}`, "duplicate manifest field"},
+		{"没有贡献", 3, "sample", `{}`, "must declare at least one facet"},
+		{"没有权限定义就发放开发授权", 3, "sample", `{"developmentGrants":true}`, "must own permissions"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -47,7 +48,7 @@ func TestParseManifestRejectsInvalidDeclarations(t *testing.T) {
 }
 
 func TestParseManifestRequiresExplicitDefault(t *testing.T) {
-	content := []byte(`{"schemaVersion":2,"id":"sample","facets":{"permissions":true}}`)
+	content := []byte(`{"schemaVersion":3,"id":"sample","facets":{"permissions":true}}`)
 	if _, err := parseManifest("sample", content); err == nil || !strings.Contains(err.Error(), "defaultEnabled") {
 		t.Fatalf("缺少启用默认值时应拒绝声明，实际 %v", err)
 	}
@@ -135,23 +136,23 @@ type RuntimeDependencies struct{Clock, Snapshot string}
 	for _, id := range productpolicy.Required() {
 		writeTestManifest(t, modules, id, `{"permissions":true}`)
 	}
-	writeTestManifest(t, modules, "iam", `{"cli":{"binding":"binding/cli","factory":"New"}}`)
+	writeTestManifest(t, modules, "iam", `{"cli":{"binding":"binding/cli","factory":"New","inputs":[]}}`)
 	writeTestFile(t, filepath.Join(modules, "iam/binding/cli/commands.go"), "package clibinding\nfunc New() (string,error){return \"\", nil}")
-	writeTestManifest(t, modules, "zero", `{"runtime":{"binding":"binding/console","factory":"NewRuntime"}}`)
+	writeTestManifest(t, modules, "zero", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[]}}`)
 	writeTestFile(t, filepath.Join(modules, "zero/binding/console/runtime.go"), "package zero\nfunc NewRuntime() (string,error){return \"\", nil}")
-	writeTestManifest(t, modules, "ordered", `{"runtime":{"binding":"binding/console","factory":"NewRuntime"},"cli":{"binding":"binding/console","factory":"NewCLI","requires":[{"parameter":"open","port":"host.OpenFor","forModule":true}]}}`)
+	writeTestManifest(t, modules, "ordered", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[{"port":"host.Clock"},{"port":"host.Snapshot"}]},"cli":{"binding":"binding/console","factory":"NewCLI","inputs":[{"port":"host.OpenFor","forModule":true}]}}`)
 	writeTestFile(t, filepath.Join(modules, "ordered/binding/console/runtime.go"), `package ordered
-func NewRuntime(clock,snapshot string) (string,error) {return "", nil}
+func NewRuntime(first,second string) (string,error) {return "", nil}
 func NewCLI(open string) (string,error) {return "", nil}
 `)
-	writeTestManifest(t, modules, "http-runtime", `{"http":"binding/http","runtime":{"binding":"binding/console","factory":"NewRuntime"}}`)
+	writeTestManifest(t, modules, "http-runtime", `{"http":"binding/http","runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[]}}`)
 	writeTestFile(t, filepath.Join(modules, "http-runtime/binding/console/runtime.go"), "package httpRuntime\nfunc NewRuntime() (string,error){return \"\", nil}")
-	writeTestManifest(t, modules, "producer", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","provides":{"shared":"Clock"}}}`)
+	writeTestManifest(t, modules, "producer", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[{"port":"host.Clock"}],"provides":{"shared":"Clock"}}}`)
 	writeTestFile(t, filepath.Join(modules, "producer/binding/console/runtime.go"), `package producer
 type Output struct{Clock string}
 func NewRuntime(clock string) (Output,error) {return Output{Clock:clock}, nil}
 `)
-	writeTestManifest(t, modules, "consumer", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","requires":[{"parameter":"other","port":"port.shared"}]}}`)
+	writeTestManifest(t, modules, "consumer", `{"runtime":{"binding":"binding/console","factory":"NewRuntime","inputs":[{"port":"port.shared"}]}}`)
 	writeTestFile(t, filepath.Join(modules, "consumer/binding/console/runtime.go"), "package consumer\nfunc NewRuntime(other string) (string,error){return other,nil}")
 
 	name := filepath.Join(root, filepath.FromSlash(layout.GeneratedArtifacts.ConsoleWiring), "runtime.gen.go")
@@ -198,6 +199,12 @@ func NewRuntime(clock string) (Output,error) {return Output{Clock:clock}, nil}
 		t.Fatalf("生成的 CLI 必须通过窄调用端口装配：\n%s", cli)
 	}
 
+	// 同类型的两个形参交换名称后，接线仍按清单中的端口顺序。
+	orderedFile := filepath.Join(modules, "ordered/binding/console/runtime.go")
+	writeTestFile(t, orderedFile, strings.Replace(readTestFile(t, orderedFile), "first,second", "second,first", 1))
+	if err := generate(root, layout, true); err != nil {
+		t.Fatalf("形参改名改变了生成结果：%v", err)
+	}
 	const stale = "package wiring\n"
 	writeTestFile(t, name, stale)
 	if err := generate(root, layout, true); err == nil || !strings.Contains(err.Error(), "runtime.gen.go") {
@@ -217,9 +224,22 @@ func NewRuntime(clock string) (Output,error) {return Output{Clock:clock}, nil}
 	}
 }
 
+func TestExplicitInputsValidateGoArityAndVariadicModuleCall(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "runtime.go"), "package binding\nfunc Runtime(_ string, more ...string) (string,error){return \"\",nil}")
+	factory := phaseFactory{Factory: "Runtime", Inputs: []portReference{{Port: "host.First"}}}
+	if err := resolveFactory(dir, &factory, runtimePhase); err == nil || !strings.Contains(err.Error(), "1 inputs for 2 factory parameters") {
+		t.Fatalf("输入个数校验 = %v", err)
+	}
+	factory.Inputs = append(factory.Inputs, portReference{Port: "host.More", ForModule: true})
+	if err := resolveFactory(dir, &factory, runtimePhase); err == nil || !strings.Contains(err.Error(), "variadic") {
+		t.Fatalf("可变参数模块工厂 = %v", err)
+	}
+}
+
 func TestPhaseGraphReportsOwnershipErrors(t *testing.T) {
 	factory := func(inputs []portReference, outputs map[string]string) extensionFacets {
-		return extensionFacets{Runtime: &phaseFactory{arguments: inputs, Provides: outputs}}
+		return extensionFacets{Runtime: &phaseFactory{Inputs: inputs, Provides: outputs}}
 	}
 	for _, tc := range []struct {
 		name string
@@ -249,7 +269,7 @@ func TestPlanStagesDerivesActivationDependenciesFromExecutionPorts(t *testing.T)
 	factory := func(input, output string) *phaseFactory {
 		result := &phaseFactory{}
 		if input != "" {
-			result.arguments = []portReference{{Port: "port." + input}}
+			result.Inputs = []portReference{{Port: "port." + input}}
 		}
 		if output != "" {
 			result.Provides = map[string]string{output: "Port"}
@@ -285,7 +305,7 @@ func TestPlanStagesDerivesActivationDependenciesFromExecutionPorts(t *testing.T)
 
 func writeTestManifest(t *testing.T, root, id, facets string) {
 	t.Helper()
-	writeTestFile(t, filepath.Join(root, id, manifestName), fmt.Sprintf(`{"schemaVersion":2,"id":%q,"defaultEnabled":true,"facets":%s}`, id, facets))
+	writeTestFile(t, filepath.Join(root, id, manifestName), fmt.Sprintf(`{"schemaVersion":3,"id":%q,"defaultEnabled":true,"facets":%s}`, id, facets))
 }
 
 func writeTestFile(t *testing.T, path, contents string) {

@@ -1,6 +1,6 @@
 # Todo 应用模块
 
-Todo 是默认启用的纵向业务切片。HTTP 与 CLI 共享同一个 Service，数据通过 Kernel 提供的稳定 Database Access 持久化。默认配置使用 SQLite。
+Todo 是默认启用的纵向业务切片。HTTP 与 CLI 共享同一个 Service，数据通过产品提供的数据库借用端口持久化。默认配置使用 SQLite。
 
 ## 目录
 

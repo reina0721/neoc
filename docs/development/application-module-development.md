@@ -1,10 +1,10 @@
 # 应用模块开发指南
 
-本文是当前项目新增应用模块的权威开发入口。目录职责和允许依赖见 [`internal/console/modules`](../../internal/console/modules/README.md)，当前与暂缓的底层 Capability 见 [`pkg`](../../pkg/README.md)，Kernel App 组件形态和接入 API 见 [Kernel App 组件开发](../../internal/kernel/app/README.md)。
+本文是当前项目新增应用模块的权威开发入口。目录职责和允许依赖见 [`internal/console/modules`](../../internal/console/modules/README.md)，当前与暂缓的底层 Capability 见 [`pkg`](../../pkg/README.md)，资源的打开、借用和关闭见 [Console 资源适配](../../internal/kernel/app/README.md)。
 
-应用模块是由唯一 application composition root 显式选择的进程内纵向业务单元，不是 Go module、Kernel Component、动态插件或自动发现的 Provider 集合。普通 Model、Service、Repository、Adapter、Handler、binding 和 contribution 按业务名称收口，不进入 Kernel Plan。
+应用模块是一个进程内的业务单元。模块持有模型、用例及其适配器，产品组合根负责提供具体依赖并连接入口。
 
-新增业务能力必须先完整收口到 `internal/console/modules/<name>`。这里的“完整”指 model、repo、service、handler、Adapter、binding、配置、migration/运行单元与 contribution 等真实职责都由该模块拥有，不要求为不存在的职责制造空目录。只有能力评估同时证明资源跨业务复用且由进程统一选择，才允许把底层资源提升到完整 Kernel Capability 链。
+新增业务能力必须先完整收口到 `internal/console/modules/<name>`。这里的“完整”指 model、repo、service、handler、Adapter、binding、配置、migration/运行单元与 contribution 等真实职责都由该模块拥有，不要求为不存在的职责制造空目录。只有能力评估同时证明资源跨业务复用且由进程统一选择，再把资源的配置、打开和关闭集中在产品装配位置。
 
 需要幂等 / 失败重试 / 执行记录的业务操作，接入 `execution` 能力的方法见 [业务模块接入 execution 能力](./execution-capability.md)（声明式命名策略、`OperationExecutor` 用法、错误语义、观测与多实例边界）。
 
@@ -70,7 +70,7 @@ Provider 边界见[业务模块接入消息系统适配能力](./messaging-capab
 
 能力评估的第一步是核对真实代码，而不是只读能力名称：
 
-1. 从 [`composition.Capabilities`](../../internal/kernel/composition/composition.go) 确认当前进程实际选择并输出的稳定能力。
+1. 从 [Console 资源准备](../../internal/console/generation_prepare_resources.go) 和[模块装配](../../internal/console/generation_modules.go) 对照产品打开的资源与模块实际消费的端口。
 2. 从 [`pkg/README.md`](../../pkg/README.md) 确认项目能力契约、第三方边界和暂缓路线。
 3. 从[技术选型与架构复核基线](../architecture/technology-selection.md)确认成熟方案优先、候选核验、承载架构复核和决策输出要求。
 4. 追踪候选能力的构造位置、调用方、配置、资源 owner、停止和测试。
@@ -84,7 +84,7 @@ Provider 边界见[业务模块接入消息系统适配能力](./messaging-capab
 
 ### 3.1 复用现有 Capability
 
-composition root 从现有稳定能力取出模块真正需要的最小接口并显式注入。不得把完整 `Capabilities`、Kernel、Resolver 或共享可变容器传入模块。
+composition root 从现有稳定能力取出模块真正需要的最小接口并显式注入。跨模块协作由使用方定义端口，产品在构造时提供相应实现。
 
 ### 3.2 模块专属 Adapter 或运行单元
 
@@ -94,14 +94,14 @@ composition root 从现有稳定能力取出模块真正需要的最小接口并
 
 ### 3.3 跨业务且由进程统一选择的底层 Capability
 
-只有能力评估同时证明以下两项，底层资源才进入完整 `pkg/<name> -> internal/kernel/app/<name> -> internal/kernel/composition` 链：
+满足以下两项时，产品组合根统一接管共享资源。Console 的资源适配器位于 `internal/kernel/app/<name>`。
 
 1. 已有跨业务消费者或资源语义明确不属于任何单一业务模块；“未来可能复用”不算证据。
 2. 实现、配置、资源 identity、生命周期或替换策略必须由进程 composition 统一选择，模块不能各自安全构造。
 
 只满足跨业务复用但不需要进程选择的普通库，可以评估进入 `pkg`，但不得虚构 Kernel App 组件。只服务一个模块，即使拥有 SDK、Client、cache、连接或 goroutine，也继续收口在该模块并通过 contribution/Participant 管理生命周期。
 
-业务专属与底层 Capability 是互斥分类。当前 Observability 同时覆盖 Auth/Todo 业务 HTTP 与 Ops management/diagnostics，且 registry/provider/exporter 由进程统一选择和治理，因此进入 Kernel App；Ops 与 application composition 只消费项目自有契约。能力状态和验证边界见[运行能力矩阵](../operations/runtime-capabilities.md)。
+业务专属与底层 Capability 是互斥分类。当前 Observability 同时覆盖 Auth/Todo 业务 HTTP 与 Ops management/diagnostics，且 registry/provider/exporter 由进程统一选择和治理，因此 Console 打开并持有观测资源，Ops 消费指标和诊断端口。能力状态和验证边界见[运行能力矩阵](../operations/runtime-capabilities.md)。
 
 ### 3.4 证据不足
 
@@ -153,22 +153,22 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 ### 产品扩展目录
 
-每个模块的实现和 `extension.json` 都在 `internal/console/modules/<业务ID>/`。清单的 ID 等于目录名，使用 `schemaVersion: 2`。清单是否存在决定模块是否编译入产品。必备模块由 [Console 产品策略](../../internal/console/productpolicy/policy.go) 指定，缺失时生成失败。可选模块生效状态由 `extensions.<id>.enabled` 决定，省略会采用清单的默认值。关闭运行入口会保留配置、权限、翻译和迁移契约。
+每个模块的实现和 `extension.json` 都在 `internal/console/modules/<业务ID>/`。清单的 ID 等于目录名，使用 `schemaVersion: 3`。清单是否存在决定模块是否编译入产品。必备模块由 [Console 产品策略](../../internal/console/productpolicy/policy.go) 指定，缺失时生成失败。可选模块生效状态由 `extensions.<id>.enabled` 决定，省略会采用清单的默认值。关闭运行入口会保留配置、权限、翻译和迁移契约。
 
 例如，一个只发布权限的模块可以提供 `binding/permission.Definitions()`，并声明：
 
 ```json
-{"schemaVersion": 2, "id": "reports", "facets": {"permissions": true}}
+{"schemaVersion": 3, "id": "reports", "defaultEnabled": true, "facets": {"permissions": true}}
 ```
 
 | 清单字段 | 接入契约 |
 | --- | --- |
 | `defaultEnabled`、`dependsOn` | 顶层必填的布尔启用默认值，以及按需声明的模块依赖。当前候选启用模块时，声明的依赖也必须启用。 |
 | `scheduleTasks`、`messageRoutes` | 顶层声明 Task ID 和消息 Route ID 归属。运行工厂交付相应任务或消息绑定，宿主在开启准入前核对归属。 |
-| `facets.http` | 静态协议路径为 `binding/http` 或 `binding/http/contract`，提供无资源的 `Registration()`。运行工厂同时交付有处理器的 registration。 |
+| `facets.http` | 静态协议路径为 `binding/http` 或 `binding/http/contract`，提供无资源的 `Registration()`。可选模块工厂负责提供运行处理器，必备模块由 Console 组合同一声明与实际处理器。 |
 | `facets.permissions`、`migrations`、`webui`、`i18n` | 值为 `true` 时，从对应 binding 读取 `Definitions()`、`Set()`、`Binding()`、`Messages()`。 |
 | `facets.developmentGrants` | 由 `binding/console` 提供 `DevelopmentGrants()`。Blueprint 校验授权归属。 |
-| `facets.configuration`、`cli`、`runtime` | 按需声明 `binding` 与 `factory`。生成器读取 Go 形参，匹配所在阶段的宿主字段，输出确定顺序的普通 Go 调用。名称不同或依赖其他模块端口时，用 `requires` 显式写参数和 `host.<字段>` 或 `port.<端口>`。模块用 `provides` 声明结果字段可提供的窄端口。命令与运行阶段的跨模块端口会自动添加启用依赖，配置阶段的端口只参与编译期元数据装配。 |
+| `facets.configuration`、`cli`、`runtime` | 每个工厂填写 `binding`、`factory` 和有序的 `inputs`。每个 Go 形参对应一项 `{"port":"host.<字段>"}` 或 `{"port":"port.<端口>"}`，无参填写 `[]`。带 `forModule: true` 的宿主函数先接收模块 ID，如 Todo 的 `OpenFor`。`provides` 将本阶段工厂结果的字段导出为命名端口。CLI 和运行期跨模块端口同时产生启用依赖，配置端口只决定编译目录的装配次序。必备模块的运行依赖由产品根直接传给构造器。 |
 
 从 [Todo](../../internal/console/modules/todo/extension.json) 查看配置、CLI 与运行工厂的完整接线，从 [Inspection 验收模块](../../internal/tools/scaffold-verify/testdata/runtimeextension/inspection/extension.json) 查看带任务的新增模块。需要在关闭时停止的后台工作接入 Scheduler 或 Messaging，由宿主协调准入和排空。
 
@@ -185,7 +185,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 | cli binding | `binding/cli` | cmd（command）装配 | `internal/console/modules/<name>/binding/cli` |
 | migration binding | `binding/migration` 的独立 Set/版本表/checksum | composition 显式注册到 application Migration Catalog | `internal/console/modules/<name>/binding/migration` |
 | permission binding | `binding/permission` 的精确 Key/owner/description message ID | composition 显式聚合 Permission Catalog，并校验 operation/WebUI 引用 | `internal/console/modules/<name>/binding/permission` |
-| i18n binding | `binding/i18n`（`Messages() i18n.Source` 与模块内嵌资源） | composition 显式聚合进 Non-Essential I18n 装配，再按模块注入 `pkg/i18n.Translator` | `internal/console/modules/<name>/binding/i18n` 与模块内语言资源 |
+| i18n binding | `binding/i18n`（`Messages() i18n.Source` 与模块内嵌资源） | 启动蓝图聚合语言目录，再按模块注入 `pkg/i18n.Translator` | `internal/console/modules/<name>/binding/i18n` 与模块内语言资源 |
 | middleware | `middleware/`（横切策略） | composition 挂载 | `internal/console/modules/<name>/middleware` |
 | WebUI binding | `binding/webui`（Route/Navigation/Locale/MockSource + 分区注入点 HeaderActions/SidebarPanels/PageHeaderItems/FooterStatusItems 与 ActionPermissions；Route 可声明 WorkspaceTabPolicy 成独立工作区） | 产品清单选择 WebUI 声明；生成 `webuiRegistry` 与 `webuiZoneRegistry`，Manifest 按 access/availability 投影 | `internal/console/modules/<name>/binding/webui/web`（页面、zone 组件、locale、mock、CSS Module） |
 | schedule binding | `module.go` 构造 `pkg/schedule.Binding` | `module.Contribution.Schedules`，由 application composition 统一聚合 | 模块 Service 与 `module.go` |
@@ -199,7 +199,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 - 实体生命周期与乐观并发：IAM 账号资料更新/归档、角色资料更新/归档复用既有 `iam:account:write`/`iam:role:write` 与 optimistic version 协议——展示字段更新（改名）不触发授权 revision、归档走完整授权发布链路；Organization 分配改造为 `expectedVersion` 全量替换（冲突 409）。业务实体「状态/归档/改名」等生命周期操作与本模块业务规则同层实现，不开绕 Catalog 权限键或第二套授权。
 - 若 operation 使用权限：模块贡献当前真实精确权限定义；禁止通配符、未知引用、预留未来模块 key，Catalog 也不承担角色关系。授权执行由 IAM 的 Casbin evaluator（`internal/console/modules/iam/adapter/casbin`）承担：模块只定义 `binding/permission` 的 Key，管理员经 IAM 动态分配把这些 Key 授予业务角色，Auth 通过 `DecisionPoint` 逐 operation 判断；业务模块不得自建第二套授权判断或直接读取 IAM 角色关系。
 - 若拥有数据库 schema：每个模块使用自己的版本表和 source，显式注册到 Migration Catalog；执行顺序按 ModuleID 确定，不建立跨 set 事务或扫描目录自动注册。
-- 若有用户可见翻译：必须提供 i18n binding（自有语言资源 + `binding/i18n`），经 composition/kernel 聚合后通过注入的 `pkg/i18n.Translator` 消费；不得绕过注入直接读 `pkg/i18n` 默认配置。
+- 若有用户可见翻译：必须提供 i18n binding（自有语言资源 + `binding/i18n`），经产品启动蓝图聚合后通过注入的 `pkg/i18n.Translator` 消费；不得绕过注入直接读 `pkg/i18n` 默认配置。
 - `module.go` 只做纯内存装配并返回窄 Handler/Service 与 contribution；`internal/console` 是唯一跨模块连接点。
 - 配置边界：`pkg/*` 只提供通用能力和基础默认；`kernel/app/*` 负责应用层默认与装配，不隐式依赖 `pkg/*.DefaultConfig()`。
 - 若声明定时任务：业务逻辑留在模块 Service，`module.go` 只构造不可变 Binding；触发、并发、协调、Execution、Tracing、健康与 Generation 切换均由统一底层能力负责。
@@ -210,7 +210,7 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 一个功能可以同时包含底层共享资源和模块专属运行单元，必须分别确定 owner：
 
-- 共享连接、连接池、可换代 Client 或稳定能力出口只有同时跨业务复用且由进程统一选择时才由 Kernel App 管理；
+- 共享连接、连接池、可换代 Client 或稳定能力出口只有同时跨业务复用且由进程统一选择时才由产品打开并控制关闭时机；
 - 业务 Handler、migration、索引任务和模块 Cleanup 由模块 contribution 声明；统一消息 Consumer 协议循环由 Messaging Component 管理，其他模块专属运行单元由 Host/Supervisor 管理；
 - listener、Server 和进程级 runner 由 application owner 管理，模块不自行创建第二套 Server；
 - 创建资源的一方负责关闭，借用者不获得共享资源 `Close` 权；
@@ -219,29 +219,16 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 
 构造阶段只建立普通对象图，不能访问数据库、网络、打开 listener 或启动 goroutine。需要依赖已启动资源的探测、migration 和长期运行必须进入显式生命周期阶段。
 
-## 6. Kernel App 形态选择
+## 6. 资源所有权与运行期边界
 
-只有能力评估已经判定为“由当前进程选择并注入的底层 Capability”后，才进入本节。可编译 API 和完整约束以 [Kernel App 组件开发](../../internal/kernel/app/README.md) 为准。
-
-| 真实能力特征 | 当前形态 | 输出与 Reload |
+| 业务需要 | 产品如何接入 | 谁负责释放 |
 | --- | --- | --- |
-| 代码固定且无资源生命周期 | `app.Value` | 普通项目接口，不进入运行节点 |
-| 无运行期配置但需要 Start/Stop | `app.ManagedFixed` | 稳定 Lease facade，`NoReload` |
-| 配置化且新旧实例可安全并存 | `app.ManagedConfigured` | 稳定 Lease facade，`KernelInstanceSwap` |
-| 配置变化不能安全热换 | `app.ManagedConfigured` | 稳定 Lease facade，`RestartRequired` |
-| 明确替换同一既有稳定 target | `app.ManagedConfiguredReplacement` | 复用 target 输出，`KernelInstanceSwap` |
-| 影响当前同步 HTTP 模块对象图 | Application Generation | 构建候选 Router/Server。发布后新请求进入当前代，已经进入旧处理器的请求继续持有旧代资源 |
+| 时钟、ID、只读翻译目录 | 通过构造参数传递。固定值由产品选择，跟随配置改变的值在候选代创建 | 按具体类型判断，纯内存只读值随引用释放 |
+| 数据库、缓存、对象存储 | 资源适配器通过 `Configuration` 提供校验与默认值，通过 `Open` 返回本次实例的窄端口及关闭函数 | Generation 或一次命令持有关闭权。模块在受控回调内借用资源 |
+| HTTP、消息消费、定时任务 | 模块交付有类型的处理器，产品核对编译声明与有效选集，准备完毕后统一开启准入 | 产品先停止接收新工作，排空在途调用后再释放该代资源 |
+| 已有资源需要排他接管 | 在产品中明确接管顺序及失败时恢复旧入口的条件 | 支持有界排空时由相关组件接管，无法安全热切换的配置通过重启生效 |
 
-分别回答以下问题，不能因为某个 API 已存在就机械套用：
-
-- 构造参数由代码固定还是来自 typed Config；
-- 是否真正需要 Defaults、CLI、Ready、Health、Start 或 Stop；
-- 调用是否能被一次 Lease 回调完整包围，派生句柄是否可能逃逸；
-- 候选与当前实例能否并存，旧实例何时允许排空；
-- 失败时继续使用旧实例是否有明确价值；
-- 配置改变的是底层资源，还是整个模块对象图、路由或订阅关系。
-
-配置存在不等于能够热重载。当前同步 HTTP Service 已能把模块对象图、路由与底层能力放入完整 Application Generation；模块配置必须通过 composition factory 重建，而不是让 Kernel 单独接受 section。排他订阅、hijacked connection 或无法证明 admission/drain 的资源仍使用 `RestartRequired` 或先建立专用 Handoff，不能机械套用当前 HTTP 协议。
+同一个请求从鉴权到业务调用使用同一代的模块和端口。候选和当前代可以安全共用的资源由 Console 按配置身份持有租约。具体行为见[资源准备](../../internal/console/generation_prepare_resources.go)、[发布](../../internal/console/generation_publish.go)和[退役](../../internal/console/generation_retire.go)。
 
 ## 7. 当前契约不适用时
 
@@ -251,14 +238,14 @@ HTTP 的固定构造顺序是 `模块顶层 typed Handler + binding Huma registr
 - 需要排他资源 Handoff、消费者组原子交接或监听端口移交；
 - 需要资源自身 Native Atomic Reload；
 - 需要提交后的观察期、自动回切或跨代结果比较；
-- 需要当前前向 typed Input 无法表达的复杂资源依赖或多资源原子性；
+- 需要跨多个资源提交的原子性，现有产品编排无法保证；
 - 无法确定借用对象、派生句柄、活跃请求或后台任务的排空边界；
 - 失败、重试、幂等、补偿、一致性或恢复保证尚未定义。
 
 升级流程：
 
 1. 在当前模块研究中记录具体用例、缺口和受影响契约。
-2. 比较 Application Generation、`RestartRequired`、模块级受管运行单元和专用 Handoff 四条路径。
+2. 比较 Application Generation、显式重启、模块级受管运行单元和专用 Handoff 四条路径。
 3. 改变公共生命周期、依赖模型或资源切换语义时，更新对应主题并验证新边界。
 4. 难以逆转的长期决策使用 ADR。
 5. 新方案确认前，模块任务保持待确认，不增加空 Hook、静默回退或临时兼容层。
@@ -277,7 +264,7 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 
 完整接入、配置、错误映射、多实例幂等边界和后续 Provider 扩展条件以[消息系统适配能力](./messaging-capability.md)为准。
 如果真实用例要求 Kafka transaction、NATS Stream/Consumer、分区全序、数据库事务原子发布或跨进程 exactly-once，
-当前契约不适用，必须建立新的研究与变更，不得把 RabbitMQ 语义或普通 `KernelInstanceSwap` 扩大解释。
+当前契约不适用，必须建立新的研究与变更，不得把 RabbitMQ 语义或普通进程内实例切换扩大解释。
 
 ### 8.2 邮件
 
@@ -303,11 +290,11 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 - 索引 schema/version、别名和回滚；
 - 查询不可用时失败还是可观测降级。
 
-需要原子索引或别名切换时，必须验证具体搜索系统的原生保证；不能从 Kernel Swap 自动推导支持。
+需要原子索引或别名切换时，必须验证具体搜索系统的原生保证；它属于搜索服务自身的一致性语义。
 
 ### 8.4 i18n 接入规范
 
-模块在 `binding/i18n` 使用 `go:embed` 携带语言文件，提供 `Messages() i18n.Source`，并在产品清单中设置 `"i18n": true`。启动时 Blueprint 校验并冻结所选模块的语言目录，Kernel 与各代共用同一目录。Handler 使用注入的 `pkg/i18n.Translator`；消息 ID 由所属模块定义，例如 `todo.error.todo_not_found`。业务翻译随二进制交付。部署者需要覆盖文案时，通过 `i18n.messageFiles` 指定外部文件。
+模块在 `binding/i18n` 使用 `go:embed` 携带语言文件，提供 `Messages() i18n.Source`，并在产品清单中设置 `"i18n": true`。启动时 Blueprint 校验并冻结已编译模块的语言目录，各代按配置构造译者。Handler 使用注入的 `pkg/i18n.Translator`；消息 ID 由所属模块定义，例如 `todo.error.todo_not_found`。业务翻译随二进制交付。部署者需要覆盖文案时，通过 `i18n.messageFiles` 指定外部文件。
 
 ## 9. 验证与完成标准
 
@@ -318,7 +305,7 @@ confirm、ack/retry/DLX、恢复循环和 Consumer handoff。当前生产 Provid
 - HTTP/CLI/后台入口的协议边界和同一 Service 复用；
 - route、command、module ID、Participant owner 和 import 架构检查；
 - startup、ready、运行失败、反向停止、超时和资源泄漏测试；
-- 配置 strict binding、Secret、RestartRequired 或候选切换测试；
+- 严格配置校验、密钥处理、需要重启或候选切换的行为测试；
 - 真实垂直切片验收及当前文档同步；
 - 搜索确认没有旧入口、重复客户端、旁路构造或失效文档。
 

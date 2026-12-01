@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// resolveFactories 使 Go 工厂声明成为参数名、参数顺序及返回类型的唯一来源。
-func resolveFactories(modulesRoot string, manifests []extensionManifest, host map[phase]map[string]bool) error {
+// resolveFactories 只核对参数个数、可变参数和输出形状。输入顺序由清单决定，最终类型由 Go 编译器校验。
+func resolveFactories(modulesRoot string, manifests []extensionManifest) error {
 	for _, manifest := range manifests {
 		for _, stage := range phases {
 			factory := manifest.factory(stage)
@@ -19,7 +19,7 @@ func resolveFactories(modulesRoot string, manifests []extensionManifest, host ma
 				continue
 			}
 			directory := filepath.Join(modulesRoot, manifest.ID, filepath.FromSlash(factory.Binding))
-			if err := resolveFactory(directory, factory, stage, host[stage]); err != nil {
+			if err := resolveFactory(directory, factory, stage); err != nil {
 				return fmt.Errorf("extension %q phase %s factory %q: %w", manifest.ID, stage, factory.Factory, err)
 			}
 		}
@@ -27,7 +27,7 @@ func resolveFactories(modulesRoot string, manifests []extensionManifest, host ma
 	return nil
 }
 
-func resolveFactory(directory string, factory *phaseFactory, stage phase, host map[string]bool) error {
+func resolveFactory(directory string, factory *phaseFactory, stage phase) error {
 	kind, err := findFactorySignature(directory, factory.Factory)
 	if err != nil {
 		return err
@@ -39,7 +39,6 @@ func resolveFactory(directory string, factory *phaseFactory, stage phase, host m
 	if kind.Results.NumFields() != returnCount {
 		return fmt.Errorf("requires %d result values, found %d", returnCount, kind.Results.NumFields())
 	}
-	factory.arguments = nil
 	factory.resultType = ""
 	if len(factory.Provides) != 0 {
 		result, ok := kind.Results.List[0].Type.(*ast.Ident)
@@ -48,60 +47,20 @@ func resolveFactory(directory string, factory *phaseFactory, stage phase, host m
 		}
 		factory.resultType = result.Name
 	}
-	aliases := make(map[string]portReference, len(factory.Requires))
-	for _, required := range factory.Requires {
-		aliases[required.Parameter] = required
+	if count := kind.Params.NumFields(); len(factory.Inputs) != count {
+		return fmt.Errorf("declares %d inputs for %d factory parameters", len(factory.Inputs), count)
 	}
-	seenPorts := make(map[string]bool)
-	for _, field := range kind.Params.List {
-		if len(field.Names) == 0 {
-			return fmt.Errorf("each parameter needs a name for typed host binding")
-		}
-		_, expand := field.Type.(*ast.Ellipsis)
-		for _, parameter := range field.Names {
-			use, explicit := aliases[parameter.Name]
-			if !explicit {
-				fieldName, err := inferredHostField(parameter.Name, host)
-				if err != nil {
-					return err
-				}
-				use = portReference{Port: "host." + fieldName}
+	if len(kind.Params.List) != 0 {
+		last := len(kind.Params.List) - 1
+		if _, variadic := kind.Params.List[last].Type.(*ast.Ellipsis); variadic {
+			input := &factory.Inputs[len(factory.Inputs)-1]
+			if input.ForModule {
+				return fmt.Errorf("forModule port %q cannot supply a variadic parameter", input.Port)
 			}
-			delete(aliases, parameter.Name)
-			use.expand = expand
-			if use.ForModule && expand {
-				return fmt.Errorf("forModule port %q cannot supply variadic parameter %q", use.Port, parameter.Name)
-			}
-			if seenPorts[use.Port] {
-				return fmt.Errorf("factory requires port %q more than once", use.Port)
-			}
-			seenPorts[use.Port] = true
-			factory.arguments = append(factory.arguments, use)
-		}
-	}
-	for _, required := range factory.Requires {
-		if _, exists := aliases[required.Parameter]; exists {
-			return fmt.Errorf("port %q binds unknown factory parameter %q", required.Port, required.Parameter)
+			input.expand = true
 		}
 	}
 	return nil
-}
-
-func inferredHostField(parameter string, host map[string]bool) (string, error) {
-	field := ""
-	for name := range host {
-		if !strings.EqualFold(parameter, name) {
-			continue
-		}
-		if field != "" {
-			return "", fmt.Errorf("ambiguous host port for parameter %q", parameter)
-		}
-		field = name
-	}
-	if field == "" {
-		return "", fmt.Errorf("missing host port for parameter %q; use an explicit port binding when the names differ", parameter)
-	}
-	return field, nil
 }
 
 func findFactorySignature(directory, name string) (*ast.FuncType, error) {

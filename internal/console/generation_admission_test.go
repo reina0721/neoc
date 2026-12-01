@@ -19,6 +19,7 @@ import (
 	messagingfake "github.com/reina0721/neoc/internal/kernel/app/messaging/fake"
 	scheduleapp "github.com/reina0721/neoc/internal/kernel/app/schedule"
 	"github.com/reina0721/neoc/internal/kernel/config"
+	"github.com/reina0721/neoc/pkg/extension"
 	"github.com/reina0721/neoc/pkg/messaging"
 	"github.com/reina0721/neoc/pkg/schedule"
 )
@@ -50,7 +51,7 @@ func TestApplicationGenerationRejectsBackgroundAdmissionWithoutLosingCurrent(t *
 	provider := messagingfake.New()
 	factory.messagingFactories = []messagingapp.Factory{provider}
 	addTestExtension(t, factory, assembly.Module{
-		ID: "reports", DefaultEnabled: true, ScheduleTasks: []string{taskID}, MessageRoutes: []string{routeID},
+		Module: extension.Module{ID: "reports", DefaultEnabled: true}, ScheduleTasks: []string{taskID}, MessageRoutes: []string{routeID},
 	})
 
 	contract, err := messaging.DefineContract(messaging.ContractSpec{
@@ -76,7 +77,7 @@ func TestApplicationGenerationRejectsBackgroundAdmissionWithoutLosingCurrent(t *
 	currentJob := make(chan struct{}, 1)
 	preparingCandidate := false
 	factory.runtimeExtensions = func(selection assembly.Selection, deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := wiring.RuntimeExtensions(selection, deps)
+		selected, err := wiring.OptionalRuntimes(selection, deps)
 		if err != nil {
 			return nil, err
 		}

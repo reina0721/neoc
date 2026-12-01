@@ -14,6 +14,7 @@ import (
 	"github.com/reina0721/neoc/internal/console/modules"
 	"github.com/reina0721/neoc/internal/console/wiring"
 	"github.com/reina0721/neoc/internal/transport/http/humabinding"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testing.T) {
@@ -27,10 +28,10 @@ func TestApplicationGenerationRejectsExtensionHTTPDriftAndKeepsCurrent(t *testin
 		Scope: "contract-probe:read", Action: "contractProbe.read",
 	}
 	factory.blueprint.httpDefinitions = append(factory.blueprint.httpDefinitions, declared)
-	addTestExtension(t, factory, assembly.Module{ID: "contract-probe", DefaultEnabled: true})
+	addTestExtension(t, factory, assembly.Module{Module: extension.Module{ID: "contract-probe", DefaultEnabled: true}})
 	drift := false
 	factory.runtimeExtensions = func(selection assembly.Selection, deps wiring.RuntimeDependencies) ([]extensionapi.Runtime, error) {
-		selected, err := wiring.RuntimeExtensions(selection, deps)
+		selected, err := wiring.OptionalRuntimes(selection, deps)
 		if err != nil {
 			return nil, err
 		}

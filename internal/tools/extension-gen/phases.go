@@ -11,6 +11,7 @@ import (
 
 	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/productpolicy"
+	"github.com/reina0721/neoc/pkg/extension"
 )
 
 type phase string
@@ -108,7 +109,7 @@ func planStages(manifests []extensionManifest, host map[phase]map[string]bool) (
 	required := productpolicy.Required()
 	for _, manifest := range manifests {
 		item := assembly.Module{
-			ID: assembly.ID(manifest.ID), Required: slices.Contains(required, manifest.ID), DefaultEnabled: *manifest.DefaultEnabled,
+			Module:        extension.Module{ID: assembly.ID(manifest.ID), Required: slices.Contains(required, manifest.ID), DefaultEnabled: *manifest.DefaultEnabled},
 			ScheduleTasks: manifest.ScheduleTasks, MessageRoutes: manifest.MessageRoutes,
 		}
 		for _, dependency := range manifest.DependsOn {
@@ -120,7 +121,7 @@ func planStages(manifests []extensionManifest, host map[phase]map[string]bool) (
 			if factory == nil {
 				continue
 			}
-			for _, use := range factory.arguments {
+			for _, use := range factory.Inputs {
 				port, crossModule := strings.CutPrefix(use.Port, "port.")
 				if !crossModule {
 					continue
@@ -176,7 +177,7 @@ func planStage(stage phase, manifests []extensionManifest, host map[string]bool)
 				}
 			}
 		}
-		for _, use := range node.factory.arguments {
+		for _, use := range node.factory.Inputs {
 			kind, name, _ := strings.Cut(use.Port, ".")
 			if kind == "host" {
 				if !host[name] {

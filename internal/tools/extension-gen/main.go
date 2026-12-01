@@ -44,7 +44,7 @@ func generate(root string, layout projectlayout.Layout, check bool) error {
 	if err != nil {
 		return err
 	}
-	if err := resolveFactories(modules, manifests, hostPorts); err != nil {
+	if err := resolveFactories(modules, manifests); err != nil {
 		return err
 	}
 	stages, catalog, err := planStages(manifests, hostPorts)

@@ -167,7 +167,7 @@ func newApplicationGenerationFactory(logging *kernellogging.Manager, application
 		logging: logging, clock: currentClock, idGenerator: ids, blueprint: blueprint, hub: hub, managementHub: managementHub,
 		scheduleHub: scheduleapp.NewHub(), messagingHub: messagingapp.NewHub(), applicationName: applicationName,
 		messagingFactories: []messagingapp.Factory{rabbitmqapp.Factory()},
-		runtimeExtensions:  wiring.RuntimeExtensions,
+		runtimeExtensions:  wiring.OptionalRuntimes,
 		resources:          resources,
 		build:              opsmodel.BuildInfo{Version: "test", Commit: "unknown", BuildTime: "unknown", GoVersion: runtime.Version(), Dirty: true},
 		loggerPool:         newResourcePool[logger.Logger]("logger"),

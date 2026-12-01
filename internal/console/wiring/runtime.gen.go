@@ -6,82 +6,12 @@ import (
 	"fmt"
 	"github.com/reina0721/neoc/internal/assembly"
 	"github.com/reina0721/neoc/internal/console/extensionapi"
-	auth_runtime "github.com/reina0721/neoc/internal/console/modules/auth/binding/console"
-	iam_runtime "github.com/reina0721/neoc/internal/console/modules/iam/binding/console"
-	navigation_runtime "github.com/reina0721/neoc/internal/console/modules/navigation/binding/console"
-	ops_runtime "github.com/reina0721/neoc/internal/console/modules/ops/binding/console"
-	organization_runtime "github.com/reina0721/neoc/internal/console/modules/organization/binding/console"
 	todo_runtime "github.com/reina0721/neoc/internal/console/modules/todo/binding/console"
 )
 
-// RuntimeExtensions 仅构造候选代中已启用的模块贡献及 HTTP 接线。
-func RuntimeExtensions(selection assembly.Selection, host RuntimeDependencies) ([]extensionapi.Runtime, error) {
+// OptionalRuntimes 只构造本代启用的可选模块。
+func OptionalRuntimes(selection assembly.Selection, host RuntimeDependencies) ([]extensionapi.Runtime, error) {
 	var extensions []extensionapi.Runtime
-	if selection.Enabled("iam") {
-		bound, err := iam_runtime.NewRuntime(host.IAM)
-		if err != nil {
-			return nil, fmt.Errorf("compose iam runtime binding: %w", err)
-		}
-		if bound.Contribution.ID != "iam" {
-			return nil, fmt.Errorf("runtime extension iam returned contribution %q", bound.Contribution.ID)
-		}
-		if bound.HTTP == nil {
-			return nil, fmt.Errorf("runtime extension iam declares HTTP without a runtime registration")
-		}
-		extensions = append(extensions, extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP})
-	}
-	if selection.Enabled("auth") {
-		bound, err := auth_runtime.NewRuntime(host.Auth)
-		if err != nil {
-			return nil, fmt.Errorf("compose auth runtime binding: %w", err)
-		}
-		if bound.Contribution.ID != "auth" {
-			return nil, fmt.Errorf("runtime extension auth returned contribution %q", bound.Contribution.ID)
-		}
-		if bound.HTTP == nil {
-			return nil, fmt.Errorf("runtime extension auth declares HTTP without a runtime registration")
-		}
-		extensions = append(extensions, extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP})
-	}
-	if selection.Enabled("navigation") {
-		bound, err := navigation_runtime.NewRuntime(host.Navigation, host.MutationGuard)
-		if err != nil {
-			return nil, fmt.Errorf("compose navigation runtime binding: %w", err)
-		}
-		if bound.Contribution.ID != "navigation" {
-			return nil, fmt.Errorf("runtime extension navigation returned contribution %q", bound.Contribution.ID)
-		}
-		if bound.HTTP == nil {
-			return nil, fmt.Errorf("runtime extension navigation declares HTTP without a runtime registration")
-		}
-		extensions = append(extensions, extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP})
-	}
-	if selection.Enabled("ops") {
-		bound, err := ops_runtime.NewRuntime(host.Ops)
-		if err != nil {
-			return nil, fmt.Errorf("compose ops runtime binding: %w", err)
-		}
-		if bound.Contribution.ID != "ops" {
-			return nil, fmt.Errorf("runtime extension ops returned contribution %q", bound.Contribution.ID)
-		}
-		if bound.HTTP != nil {
-			return nil, fmt.Errorf("runtime extension ops returned an undeclared runtime HTTP registration")
-		}
-		extensions = append(extensions, extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP})
-	}
-	if selection.Enabled("organization") {
-		bound, err := organization_runtime.NewRuntime(host.Organization, host.MutationGuard)
-		if err != nil {
-			return nil, fmt.Errorf("compose organization runtime binding: %w", err)
-		}
-		if bound.Contribution.ID != "organization" {
-			return nil, fmt.Errorf("runtime extension organization returned contribution %q", bound.Contribution.ID)
-		}
-		if bound.HTTP == nil {
-			return nil, fmt.Errorf("runtime extension organization declares HTTP without a runtime registration")
-		}
-		extensions = append(extensions, extensionapi.Runtime{Contribution: bound.Contribution, HTTP: bound.HTTP})
-	}
 	if selection.Enabled("todo") {
 		bound, err := todo_runtime.NewRuntime(host.Snapshot, host.Database, host.Clock, host.IDGenerator, host.Execution, host.Translator, host.AuthorizeAction)
 		if err != nil {

@@ -1,12 +1,28 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "inspection",
   "defaultEnabled": true,
-  "dependsOn": ["iam"],
-  "scheduleTasks": ["inspection.inspect"],
+  "dependsOn": [
+    "iam"
+  ],
+  "scheduleTasks": [
+    "inspection.inspect"
+  ],
   "facets": {
     "http": "binding/http",
-    "cli": {"binding": "binding/cli", "factory": "New"},
-    "runtime": {"binding": "binding/console", "factory": "NewRuntime"}
+    "cli": {
+      "binding": "binding/cli",
+      "factory": "New",
+      "inputs": []
+    },
+    "runtime": {
+      "binding": "binding/console",
+      "factory": "NewRuntime",
+      "inputs": [
+        {
+          "port": "host.Database"
+        }
+      ]
+    }
   }
 }

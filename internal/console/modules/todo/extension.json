@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "defaultEnabled": true,
   "id": "todo",
   "dependsOn": [
@@ -9,7 +9,8 @@
     "http": "binding/http",
     "configuration": {
       "binding": "binding/config",
-      "factory": "Binding"
+      "factory": "Binding",
+      "inputs": []
     },
     "permissions": true,
     "migrations": true,
@@ -18,9 +19,8 @@
     "cli": {
       "binding": "binding/console",
       "factory": "NewCLI",
-      "requires": [
+      "inputs": [
         {
-          "parameter": "open",
           "port": "host.OpenFor",
           "forModule": true
         }
@@ -28,7 +28,30 @@
     },
     "runtime": {
       "binding": "binding/console",
-      "factory": "NewRuntime"
+      "factory": "NewRuntime",
+      "inputs": [
+        {
+          "port": "host.Snapshot"
+        },
+        {
+          "port": "host.Database"
+        },
+        {
+          "port": "host.Clock"
+        },
+        {
+          "port": "host.IDGenerator"
+        },
+        {
+          "port": "host.Execution"
+        },
+        {
+          "port": "host.Translator"
+        },
+        {
+          "port": "host.AuthorizeAction"
+        }
+      ]
     }
   }
 }
