@@ -9,6 +9,7 @@ import (
 	"github.com/reina0721/neoc/components/httpserver"
 	"github.com/reina0721/neoc/components/reload"
 	"github.com/reina0721/neoc/internal/assembly"
+	iamservice "github.com/reina0721/neoc/internal/console/modules/iam/service"
 	"github.com/reina0721/neoc/internal/kernel"
 	"github.com/reina0721/neoc/internal/kernel/config"
 )
@@ -46,6 +47,12 @@ func newConsoleGenerationCoordinator(loader *config.Loader, bindings []config.Bi
 		},
 		Digest: config.Snapshot.Digest, Provenance: config.Snapshot.Provenance,
 		RejectionReason: func(err error) string {
+			if errors.Is(err, iamservice.ErrCatalogSyncRequired) {
+				return iamservice.ErrCatalogSyncRequired.Error()
+			}
+			if errors.Is(err, iamservice.ErrCatalogManual) {
+				return iamservice.ErrCatalogManual.Error()
+			}
 			var selection *assembly.SelectionError
 			if errors.As(err, &selection) {
 				return selection.Error()

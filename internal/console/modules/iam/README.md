@@ -8,6 +8,21 @@ IAM（Identity and Access Management）拥有本地 Account、Credential、Sessi
 
 系统 `owner` 角色不可归档或改写权限，并始终拥有完整 Catalog；任何账号状态或角色权限变化都在同一事务内更新受影响账号的 `SecurityRevision`，旧 Session 随即失效。`Principal.AuthorizationRevision` 与 evaluator revision 不一致时，DecisionPoint 在调用方 context 下同步刷新；刷新失败、取消或仍不一致一律拒绝，不使用旧 evaluator 放行。
 
+### 编译目录变更与 IAM 数据
+
+服务启动、热重载和 `iam reset-password` 只读检查权限目录。已初始化的数据库遇到新编译的权限时，运行 `iam catalog status` 查看 JSON 报告。报告列出授权版本、缺失键、未知活跃键和预计受影响的 owner 账号数。
+
+| 状态 | 操作 |
+| --- | --- |
+| `setup-pending` | 在已迁移的空库上，通过首次设置创建 owner。 |
+| `compatible` | 服务可用现有目录启动。 |
+| `needs-sync` | 核对增量和影响人数后执行 `iam catalog sync`，再启动服务或重新提交候选。 |
+| `manual-intervention` | 根据报告核查现有授权与所用二进制，例如源码摘除后仍有活跃的旧授权，或数据库中缺少有效 owner。 |
+
+`sync` 在事务内重新检查当前目录，补齐系统 owner 的权限，更新受影响账号的安全版本、撤销其会话并递增授权版本。写入或 evaluator 构造失败会回滚整个事务。相同目录再次同步时，返回的受影响账号数为零，版本保持原值。运行时停用已编译的模块不会改变权限目录。
+
+新增编译权限并共用同一数据库时，应在同步前排空使用旧权限目录的实例。同步后旧二进制刷新 evaluator 会遇到无法识别的权限键。普通成员已有的角色和会话在目标二进制上继续有效，受影响的 owner 需要重新登录。目录检查或同步报告授权版本冲突时，重新运行 status 核对最新差异。
+
 ## 动态权限分配
 
 运行时支持创建自定义 Role、给账号分配 Role（AccountRole）与给 Role 分配 Catalog 内 PermissionKey（RolePermission），采用全量集合替换协议：读取返回 entity version、authorization revision 与完整集合快照，写入提交 `expectedVersion` + 期望集合；版本冲突返回稳定 409 且不静默覆盖，no-op 提交不改变版本/revision、不撤销 Session，有效变更返回 added/removed 计数与新版本。WebUI 角色权限页面由 Permission Catalog 按 OwnerModuleID 分组的 checkbox 矩阵生成，系统角色只读；账号角色页面使用 active/non-archived Role checklist。不支持运行时创建任意 PermissionKey、修改 Casbin model、按 URL/菜单生成后端 policy 或账号直授权。
@@ -31,7 +46,7 @@ IAM 提供只读影响分析查询：角色→持有账号（`GET /api/v1/iam/ro
 
 ## 对外边界
 
-IAM 通过窄 facet 对外输出：`Sessions`（Session 解析）、`Authorization`（evaluator 决策/投影）、`Accounts`（可指派账号校验）、`Administration`（owner reconcile/兼容/密码重置）与 `Mutation`（CSRF 校验）；根 composition 不取得 `*service.Service`，Auth 只消费 project `DecisionPoint`，HTTP/Huma 与业务模块不接触 Casbin 类型。composition 的 identity-access 子装配把 IAM `Authorization` facet 适配为 Auth `DecisionPoint`，把 IAM Session 适配为 `iam-rbac` Principal。
+IAM 对外提供 `Sessions`（Session 解析）、`Authorization`（evaluator 决策和投影）、`Accounts`（可指派账号校验）、`Administration`（权限目录检查、显式同步与密码重置）和 `Mutation`（CSRF 校验）。产品装配把 IAM `Authorization` 接到 Auth 的 `DecisionPoint`，并将 IAM Session 转换为 `iam-rbac` Principal。
 
 ## 其他
 

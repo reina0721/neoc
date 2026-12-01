@@ -42,7 +42,8 @@ type MutationGuard interface {
 // Administration 是启动与 CLI 管理所需的 IAM 生命周期能力。
 type Administration interface {
 	Compatible(context.Context) error
-	ReconcileOwnerCatalog(context.Context) error
+	CatalogStatus(context.Context) (service.CatalogStatus, error)
+	SyncOwnerCatalog(context.Context) (service.CatalogSyncResult, error)
 	ResetPasswordByUsername(context.Context, string, string) error
 }
 

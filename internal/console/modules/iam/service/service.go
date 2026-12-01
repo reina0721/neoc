@@ -550,108 +550,6 @@ func (s *Service) Login(ctx context.Context, username, password string) (Session
 	return s.projectSession(ctx, result)
 }
 
-// Compatible 在监听器启动前校验已有 IAM 状态与当前精确权限目录相容；空库保留 setup 入口。
-func (s *Service) Compatible(ctx context.Context) error {
-	return s.store.Use(ctx, func(r *repo.Unit) error {
-		count, err := r.CountAccounts(ctx, repo.AccountFilter{})
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return nil
-		}
-		owner, err := r.OwnerRole(ctx)
-		if err != nil || !owner.Active || owner.Archived || !owner.System {
-			return fmt.Errorf("%w: active system owner role is required", ErrIncompatibleState)
-		}
-		ownerCount, err := activeOwnerCount(ctx, r)
-		if err != nil || ownerCount < 1 {
-			return fmt.Errorf("%w: at least one active owner account is required", ErrIncompatibleState)
-		}
-		items, err := r.ListActiveRolePermissions(ctx)
-		if err != nil {
-			return err
-		}
-		ownerKeys := make(map[permissioncatalog.Key]struct{}, len(s.catalog.Definitions()))
-		for _, item := range items {
-			key := permissioncatalog.Key(item.PermissionKey)
-			if _, known := s.catalog.Lookup(key); !known {
-				return fmt.Errorf("%w: unknown active permission %q", ErrIncompatibleState, key)
-			}
-			if item.RoleID == owner.ID {
-				ownerKeys[key] = struct{}{}
-			}
-		}
-		for _, definition := range s.catalog.Definitions() {
-			if _, exists := ownerKeys[definition.Key]; !exists {
-				return fmt.Errorf("%w: owner is missing permission %q", ErrIncompatibleState, definition.Key)
-			}
-		}
-		return nil
-	})
-}
-
-// ReconcileOwnerCatalog 在模块目录扩展时把新增权限赋予 system owner，并使
-// 现有 owner Session 失效；无新增权限时为 no-op，不 bump revision。
-func (s *Service) ReconcileOwnerCatalog(ctx context.Context) error {
-	return s.authorizeMutation(ctx, func(txCtx context.Context, r *repo.Unit) (bool, error) {
-		count, err := r.CountAccounts(txCtx, repo.AccountFilter{})
-		if err != nil || count == 0 {
-			return false, err
-		}
-		owner, err := r.OwnerRole(txCtx)
-		if err != nil || !owner.Active || owner.Archived || !owner.System {
-			return false, fmt.Errorf("%w: active system owner role is required", ErrIncompatibleState)
-		}
-		items, err := r.ListActiveRolePermissions(txCtx)
-		if err != nil {
-			return false, err
-		}
-		ownerKeys := map[permissioncatalog.Key]struct{}{}
-		for _, item := range items {
-			key := permissioncatalog.Key(item.PermissionKey)
-			if _, known := s.catalog.Lookup(key); !known {
-				return false, fmt.Errorf("%w: unknown active permission %q", ErrIncompatibleState, key)
-			}
-			if item.RoleID == owner.ID {
-				ownerKeys[key] = struct{}{}
-			}
-		}
-		now := s.clock.Now().UTC()
-		changed := false
-		for _, definition := range s.catalog.Definitions() {
-			if _, exists := ownerKeys[definition.Key]; exists {
-				continue
-			}
-			item := repo.RolePermissionRecord{RoleID: owner.ID, PermissionKey: string(definition.Key), Active: true, UpdatedAt: now}
-			if err := r.CreateRolePermission(txCtx, &item); err != nil {
-				return false, err
-			}
-			changed = true
-		}
-		if !changed {
-			return false, nil
-		}
-		if err := touchOwner(txCtx, r, owner, now); err != nil {
-			return false, err
-		}
-		assignments, err := r.ListAccountRolesByRole(txCtx, owner.ID)
-		if err != nil {
-			return false, err
-		}
-		for _, assignment := range assignments {
-			account, err := accountByID(txCtx, r, assignment.AccountID)
-			if err != nil {
-				return false, err
-			}
-			if err := bumpAndRevoke(txCtx, r, account, now); err != nil {
-				return false, err
-			}
-		}
-		return true, nil
-	}, nil)
-}
-
 func (s *Service) Resolve(ctx context.Context, sessionID string) (Session, error) {
 	if sessionID == "" {
 		return Session{}, ErrSessionInvalid
@@ -1906,8 +1804,10 @@ func (s *Service) touchAssignedAccounts(ctx context.Context, r *repo.Unit, roleI
 func (s *Service) authorizeMutation(ctx context.Context, mutate func(context.Context, *repo.Unit) (bool, error), finalize func(context.Context, *repo.Unit) error) error {
 	return s.authorization.Mutate(func() error {
 		now := s.clock.Now().UTC()
+		var changed bool
 		err := s.store.WithinTx(ctx, func(txCtx context.Context, r *repo.Unit) error {
-			changed, err := mutate(txCtx, r)
+			var err error
+			changed, err = mutate(txCtx, r)
 			if err != nil {
 				return err
 			}
@@ -1931,7 +1831,9 @@ func (s *Service) authorizeMutation(ctx context.Context, mutate func(context.Con
 		if err != nil {
 			return err
 		}
-		s.authorization.PublishCandidate()
+		if changed {
+			s.authorization.PublishCandidate()
+		}
 		return nil
 	})
 }

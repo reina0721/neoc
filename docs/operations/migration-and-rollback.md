@@ -8,11 +8,13 @@
 2. 使用与目标二进制相同版本的 artifact 执行 `db migrate status`。
 3. 在受控 one-shot job 中执行 `db migrate up`。
 4. 再次执行 `status`，要求每个 set 的 version 精确等于各自 target、`dirty=false`、completion 已完成且聚合 `compatible=true`。
-5. 启动 Service；Service 只读检查兼容性，不执行 DDL。
+5. 用目标二进制执行 `iam catalog status` 检查编译权限目录。`setup-pending` 表示可以开始首次设置，`compatible` 表示可以启动。`needs-sync` 时核对缺失权限和受影响的 owner 数量，排空共享此数据库且无法识别新权限的旧实例，再执行 `iam catalog sync`。旧实例读取新授权版本时会拒绝未知权限。`manual-intervention` 要求先处理输出的状态异常。
+6. 启动 Service。冷启动、热切换数据库和重置密码都会检查目录兼容性。只有显式同步会补齐系统 owner 的权限并撤销受影响账号的会话。
 
 ```powershell
 ./neo-c.exe db migrate status
 ./neo-c.exe db migrate up
+./neo-c.exe iam catalog status
 ```
 
 `status` 和 `up` 都会在 one-shot operation 边界输出结构化日志：start 为 Debug，成功兼容完成为 Info，
@@ -22,6 +24,8 @@ dirty/incompatible 等需要人工动作的完成态为 Warn，最终失败为 E
 CLI 输出 `sets[]`，每项包含 `moduleId`、`setName` 和版本及兼容状态。默认产品包含 Auth、IAM、Organization、Navigation 和 Todo，应用要求当前二进制包含的 set 精确兼容。运行期关闭 Todo 仍检查其迁移 set，并保留已有数据。源码裁剪后，新库只登记编译保留的 set。
 
 产品级预检独立于 Todo 的选择。若检测到已退休的 `schema_migrations`、`webui_users` 或 `webui_sessions`，`status/up` 会在创建 runner 或执行 SQL 前返回 `pre_release_baseline_reset_required`。项目不会自动删除、改写或迁移本地数据；先停止操作，确认是否保留数据并制定显式方案。
+
+同步与授权版本更新在同一事务内完成。成功后重复运行 `sync` 会保留现有 revision 和会话。同步已经撤销的会话在换回旧二进制后仍然失效。回退前需核对旧版本和当前权限目录、schema 的兼容性。
 
 ## 失败处理
 

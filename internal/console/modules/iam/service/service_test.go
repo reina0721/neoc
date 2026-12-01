@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -252,20 +253,54 @@ func TestOwnerCatalogExpansionIsReconciledAndInvalidatesSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	member, err := iam.CreateAccount(t.Context(), "reader", "Reader", "abcdefghijklmno")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := iam.CreateRole(t.Context(), "reader", "Reader", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := iam.ReplaceRolePermissions(t.Context(), reader.ID, reader.Version, []permissioncatalog.Key{iampermission.SelfRead}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := iam.ReplaceAccountRoles(t.Context(), member.ID, member.Version, []string{reader.ID}); err != nil {
+		t.Fatal(err)
+	}
+	memberSession, err := iam.Login(t.Context(), "reader", "abcdefghijklmno")
+	if err != nil {
+		t.Fatal(err)
+	}
 	definitions := iampermission.Definitions()
 	definitions = append(definitions, permissioncatalog.Definition{Key: "example:read", OwnerModuleID: "example", DescriptionMessageID: "permission.example.read", Risk: permissioncatalog.RiskStandard})
 	expanded := serviceForResource(t, resource, definitions)
 	if err := expanded.Compatible(t.Context()); !errors.Is(err, service.ErrIncompatibleState) {
 		t.Fatalf("missing owner permission compatibility error = %v", err)
 	}
-	if err := expanded.ReconcileOwnerCatalog(t.Context()); err != nil {
-		t.Fatal(err)
+	status, err := expanded.CatalogStatus(t.Context())
+	if err != nil || status.State != service.CatalogNeedsSync || !slices.Equal(status.Missing, []permissioncatalog.Key{"example:read"}) || status.AffectedOwners != 1 {
+		t.Fatalf("目录状态 = %+v, %v", status, err)
+	}
+	if _, err := iam.Resolve(t.Context(), session.ID); err != nil {
+		t.Fatalf("只读检查影响了已有会话: %v", err)
+	}
+	result, err := expanded.SyncOwnerCatalog(t.Context())
+	if err != nil || result.AffectedOwners != 1 || !slices.Equal(result.Added, status.Missing) || result.Revision != status.Revision+1 {
+		t.Fatalf("同步结果 = %+v, %v", result, err)
+	}
+	repeated, err := expanded.SyncOwnerCatalog(t.Context())
+	if err != nil || len(repeated.Added) != 0 || repeated.AffectedOwners != 0 || repeated.Revision != result.Revision {
+		t.Fatalf("重复同步 = %+v, %v", repeated, err)
 	}
 	if err := expanded.Compatible(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := expanded.Resolve(t.Context(), session.ID); !errors.Is(err, service.ErrSessionInvalid) {
 		t.Fatalf("owner session after catalog expansion = %v", err)
+	}
+	current, err := expanded.Resolve(t.Context(), memberSession.ID)
+	if err != nil || current.Identity.SecurityRevision != memberSession.Identity.SecurityRevision || !slices.Equal(current.Identity.Permissions, []permissioncatalog.Key{iampermission.SelfRead}) {
+		t.Fatalf("目录同步意外改变普通角色的会话或授权：%v", err)
 	}
 }
 

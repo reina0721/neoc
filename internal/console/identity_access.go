@@ -72,7 +72,7 @@ type identityAccess struct {
 }
 
 // composeIdentityAccess 是有边界的 identity-access 子装配：构造 IAM
-// module-local composition，完成 owner reconcile、evaluator 加载与
+// module-local composition，完成权限目录只读校验、evaluator 加载与
 // 兼容性检查，把 IAM Session/Authorization facet 适配为 Auth
 // SessionSource/DecisionPoint，构造 Auth Module 与 OperationGate。
 // 它不构造平台资源、业务模块或监听器。
@@ -96,14 +96,11 @@ func composeIdentityAccess(ctx context.Context, input identityAccessInput) (iden
 	if err != nil {
 		return identityAccess{}, fmt.Errorf("compose iam module: %w", err)
 	}
-	if err := iamModule.Administration.ReconcileOwnerCatalog(ctx); err != nil {
-		return identityAccess{}, fmt.Errorf("reconcile iam owner catalog: %w", err)
+	if err := iamModule.Administration.Compatible(ctx); err != nil {
+		return identityAccess{}, fmt.Errorf("verify iam catalog compatibility: %w", err)
 	}
 	if err := iamModule.Authorization.Load(ctx); err != nil {
 		return identityAccess{}, fmt.Errorf("load iam authorization evaluator: %w", err)
-	}
-	if err := iamModule.Administration.Compatible(ctx); err != nil {
-		return identityAccess{}, fmt.Errorf("verify iam catalog compatibility: %w", err)
 	}
 	sessionSource, err := newIAMSessionAuthAdapter(iamModule.Sessions)
 	if err != nil {
